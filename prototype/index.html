@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fresh-adventure — Concept Prototype</title>
+  <meta name="description" content="fresh-adventure concept prototype (synthetic data only, simulated AI)">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Persistent disclosure: every screen is synthetic + simulated -->
+  <div class="proto-banner" role="note">
+    <strong>Concept Prototype — Synthetic Data Only</strong>
+    <span>모든 수치·문서·등급은 가상 데이터이며, AI 응답은 사전 정의된 시뮬레이션입니다. 실제 분석·AI 연구가 수행되지 않습니다. 기준: PTS v0.3 초안(미승인)</span>
+  </div>
+
+  <div class="app">
+    <aside class="sidebar" aria-label="주 메뉴">
+      <a class="brand" href="#/ai">
+        <span class="brand-mark" aria-hidden="true">fa</span>
+        <span>
+          <b>fresh-adventure</b>
+          <small>Intelligent Sourcing</small>
+        </span>
+      </a>
+      <nav class="nav">
+        <a href="#/ai" data-nav="ai">AI 소싱</a>
+        <a href="#/explorer" data-nav="explorer">상품 탐색</a>
+        <a href="#/intel" data-nav="intel">상품 인텔리전스</a>
+        <a href="#/compare" data-nav="compare">후보 비교</a>
+        <a href="#/reports" data-nav="reports">소싱 리포트</a>
+      </nav>
+      <nav class="nav nav-sub" aria-label="보조 메뉴">
+        <a href="#/sources" data-nav="sources">데이터 출처</a>
+        <a href="#/help" data-nav="help">안내</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div>데이터 기준월 <b id="asof"></b></div>
+        <div>관찰 기간 <span id="period"></span></div>
+      </div>
+    </aside>
+
+    <main id="main" class="main" tabindex="-1"></main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Plain scripts (no modules) so the prototype runs from file:// without a server -->
+  <script src="mock-data.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
