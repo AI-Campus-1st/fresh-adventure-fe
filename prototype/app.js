@@ -787,7 +787,7 @@
         <ul class="limitations">${missing.length ? missing.map(m => `<li>${esc(m)}</li>`).join('') : '<li>필수 입력 누락 없음</li>'}</ul>
         <h3 style="margin-top:10px">해석 한계</h3>
         <ul class="limitations">
-          <li>예시 점수는 등급 발급 후보 ${GRADED.length}개 내 백분위 순위입니다. 후보 구성이 바뀌면 점수와 등급도 바뀌 수 있습니다.</li>
+          <li>예시 점수는 등급 발급 후보 ${GRADED.length}개 내 백분위 순위입니다. 후보 구성이 바뀌면 점수와 등급도 바뀔 수 있습니다.</li>
           <li>등급은 조사·검토 우선순위이며 판매 가능성, 수익성, 상품 성공, 매입 수량을 의미하지 않습니다.</li>
           <li>계산 정확성은 사업적 타당성을 증명하지 않습니다 (PTS v0.3 초안 §8.4).</li>
         </ul>
