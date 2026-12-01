@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | **Concept Prototype — Synthetic Data Only** (not a PRD, not an approved MVP) |
-| Conceptual basis | PTS v0.3 draft (`DRAFT`, revision 2, 2026-11-30) — authorized as the basis for this prototype only. PTS v0.2 (`APPROVED`) remains the strategy baseline. |
+| Conceptual basis | Built on the PTS v0.3 draft (revision 2, 2026-11-30). The strategy baseline is now PTS v1.0 (`APPROVED` 2026-12-01, Intelligent Sourcing), which keeps the same product concept; the section numbers cited below are unchanged. |
 | Date | 2026-11-30 |
 | Scope | Isolated UI prototype for team discussion, concept validation, proposal presentation, and MVP scoping |
 | Location | `fresh-adventure-fe/prototype/` (independent of the provisional `src/` skeleton) |
@@ -65,8 +65,8 @@ No external libraries, fonts, CDNs, storage APIs, or network requests are used.
 - Rule-based and deterministic: the same request always yields the same result. No LLM, RAG, vector store, or external API.
 - **Intents** (keyword rules): consumer-interest growth, interest momentum, market growth, price stability, seasonality (next 3 months: Dec–Feb).
 - **Filters**: categories (유제품, 냉동식품, 건강간식, 음료, 간편식, 건조식품), attributes (건강, 고단백, 저당, 가공식품, 대체유, 과일), and candidate names.
-- **Ordering** uses existing indicator values only. It never computes or alters grades (PTS v0.3 draft §7.4, §8.3-5).
-- **Out of scope** (PTS v0.3 draft §7.3, §12.1): purchase orders, sales/volume forecasting, quantities/inventory, margin/cost, supplier negotiation, ad execution, final introduction decisions → explicit refusal message.
+- **Ordering** uses existing indicator values only. It never computes or alters grades (PTS v1.0 §7.4, §8.3-5).
+- **Out of scope** (PTS v1.0 §7.3, §12.1): purchase orders, sales/volume forecasting, quantities/inventory, margin/cost (the PTS v1.0 Introduction Simulation, §7.2, is not implemented in this prototype), supplier negotiation, ad execution, final introduction decisions → explicit refusal message.
 - **Unsupported** requests (no recognizable sourcing condition, or empty input) → explicit "exceeds the prototype's simulated capabilities" message.
 - Every AI surface carries a visible "시뮬레이션" label.
 
@@ -85,7 +85,7 @@ No external libraries, fonts, CDNs, storage APIs, or network requests are used.
 - **Illustrative grading only**: sub-scores are percentile ranks among the 9 graded candidates; `compositeExample` is their plain mean; grades are assigned by rank (1 S, 3 A, 2 B, 2 C, 1 D). This is **not** an approved formula, weighting, threshold, or number of levels.
 - **N/A example**: C10 귀리 음료 — no price data, 7 months of interest data, 12 months of market data → no grade, with reasons shown.
 - **Partial evidence examples**: C07 has a two-month price gap (2026-01–02); C02, C05, C07, C09 lack a market-report-type document.
-- Data sources (KOSIS, FIS, NAVER DataLab, KAMIS, 한국소비자원 참가격, 식품안전나라) are **candidate sources, not integrations**. No value originates from them, and usage rights are not assumed (PTS v0.3 draft §11.2).
+- Data sources (KOSIS, FIS, NAVER DataLab, KAMIS, 한국소비자원 참가격, 식품안전나라) are **candidate sources, not integrations**. No value originates from them, and usage rights are not assumed (PTS v1.0 §11.2).
 - All documents are fictional and labeled "가상".
 - Five saved sample reports (RPT-SAMPLE-1…5, 2026-11-24 to 2026-11-28) are generated at load time by the same engine, so research history is never hand-entered. Reports generated during the session are added in memory.
 - Sourcing Briefing signals are fixed selection rules over existing indicators (top momentum, top upcoming seasonal index, growth ≥ 10% and interest growth ≥ 15%, any evidence gap). Thresholds are briefing examples, not grade criteria.
@@ -153,7 +153,7 @@ Not verified: real browsers other than Chromium, screen-reader behavior, actual 
 ## 10. Recommended Next Steps (MVP / PRD)
 
 1. Run DATA_FEASIBILITY first: confirm evaluation unit, candidate categories, and provider terms (DA1–DA4) before any screen is promoted to MVP scope.
-2. Use this prototype in B1–B3 discovery interviews and an early PV1 walkthrough with MDs; record which screens are actually used.
+2. Use this prototype in an early PV1 walkthrough with MDs or proxy users; record which screens are actually used (B1–B3 discovery interviews are out of scope under PTS v1.0 §16.4).
 3. Decide MVP screen scope — validate with MDs whether the Sourcing Briefing is used as a daily starting point; consider keeping Data Sources as a panel.
 4. Define the analytical specification (indicators, normalization, levels, thresholds) and V2–V4 tests; replace illustrative sub-scores.
 5. Define the AI tool interface (which Product Intelligence functions the assistant may call) and V6–V7 evaluation sets.
