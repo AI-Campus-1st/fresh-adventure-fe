@@ -55,6 +55,7 @@ Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 
 - Evaluation set: 16 representative items (D-005).
 - Market size and growth are labeled as wholesale-market volume (D-005). 고추 market size and growth are shown as N/A with a reason (확정안 §4).
+- Screen display rules recorded in 확정안 §4 apply: peak months (seasonal index of 120 or more), issue-week marks, garlic scope by indicator, and the "season-limited calculation" label for price volatility. Follow that section rather than restating the rules here.
 - Display results received from the backend. Do not calculate or redefine authoritative results in the frontend.
 - NAVER DataLab raw values are never displayed or bundled; only derived indicators.
 - The `prototype/` folder uses synthetic data. Its numbers are not analytical results.
@@ -78,6 +79,14 @@ Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 | Grade presentation details, evidence-status labels | ANALYTICS, DESIGN |
 | Response format and N/A representation | API_SPEC |
 | Approval of RULES, conventions, D-001, D-002 | Project lead |
+
+## 5. Known Discrepancies at the Source Commit
+
+- This repository's `CLAUDE.md` (rule 7) refers to "Golden Time in PTS §8". PTS v1.0 §8 defines the Sourcing Grade instead.
+- `prototype/` follows PTS v0.2/v0.3 and treats margin and cost questions as out of scope. PTS v1.0 §7.2 includes the Introduction Simulation (MD-entered assumptions).
+- `prototype/` candidates are processed-food product groups (for example, Greek yogurt). D-005 sets the evaluation set to the 16 fresh-produce representative items.
+
+The local context owner (지혜인) handles the `CLAUDE.md` and prototype updates separately.
 
 ## Revision History
 
