@@ -5,7 +5,7 @@ Authoritative AI execution protocol for this repository (decision D-001). Claude
 ## Repository
 
 - Name: `fresh-adventure-fe` (Public)
-- Role: Frontend repository — user interface, dashboard, and BI data visualization.
+- Role: Frontend repository — AI sourcing, Product Intelligence, Introduction Simulation, and sourcing report screens, with BI data visualization.
 - Shared project documentation is canonical in the main repository: https://github.com/AI-Campus-1st/fresh-adventure
 - Strategy baseline: PTS v1.0 (Intelligent Sourcing, approved 2026-12-01) in the main repository `docs/planning/PTS.md`.
 
