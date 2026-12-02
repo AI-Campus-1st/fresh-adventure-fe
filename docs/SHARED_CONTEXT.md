@@ -6,7 +6,7 @@
 | Version | 0.1 |
 | Status | PROPOSED |
 | Source repository | [AI-Campus-1st/fresh-adventure](https://github.com/AI-Campus-1st/fresh-adventure) (`main`) |
-| Source commit | `ed1e43aaf23be70b029d4189f115634f6c043568` (2026-12-02) |
+| Source commit | `10a05dfc02f8abb848bcf2070d7d219c56868b35` (2026-12-02, after proposal v4.4 merge) |
 | Synchronization date | 2026-12-02 |
 | Synchronization status | Verified against the source commit above |
 | Global context owner | 김한승 (updates by pull request, TEAM_ROLES §6) |
@@ -37,7 +37,7 @@ Status is as of the source commit. Only `APPROVED` documents and recorded team d
 | DECISION_LOG D-001, D-002 | `docs/DECISION_LOG.md` | 0.5 | PROPOSED |
 | RULES | `RULES.md` | 0.7 | PROPOSED |
 | Conventions | `docs/conventions.md` | 0.3 | PROPOSED |
-| Proposal v4.3 (screens; proposal only) | `docs/proposal/proposal_v4.3.md` | 4.3 | Proposal, not approved. v4.4 is in review (PR #10) |
+| Proposal v4.4 (screens; proposal only) | `docs/proposal/proposal_v4.4.md` | 4.4 | Proposal, not approved (merged 2026-12-02, PR #10). A follow-up version is under discussion in issue #20 |
 
 Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 
@@ -82,14 +82,13 @@ Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 
 ## 5. Known Discrepancies at the Source Commit
 
-- This repository's `CLAUDE.md` (rule 7) refers to "Golden Time in PTS §8". PTS v1.0 §8 defines the Sourcing Grade instead.
 - `prototype/` follows PTS v0.2/v0.3 and treats margin and cost questions as out of scope. PTS v1.0 §7.2 includes the Introduction Simulation (MD-entered assumptions).
 - `prototype/` candidates are processed-food product groups (for example, Greek yogurt). D-005 sets the evaluation set to the 16 fresh-produce representative items.
 
-The local context owner (지혜인) handles the `CLAUDE.md` and prototype updates separately.
+The local context owner (지혜인) handles the prototype updates separately. The `CLAUDE.md` rule 7 wording was fixed in PR #4.
 
 ## Revision History
 
 | Version | Date | Status at Revision | Description |
 | --- | --- | --- | --- |
-| 0.1 | 2026-12-02 | PROPOSED | Initial snapshot from main repository commit `ed1e43a` (issue AI-Campus-1st/fresh-adventure#15). |
+| 0.1 | 2026-12-02 | PROPOSED | Initial snapshot from main repository commit `10a05df` (issue AI-Campus-1st/fresh-adventure#15). |
