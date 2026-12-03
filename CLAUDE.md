@@ -5,8 +5,9 @@ Authoritative AI execution protocol for this repository (decision D-001). Claude
 ## Repository
 
 - Name: `fresh-adventure-fe` (Public)
-- Role: Frontend repository — user interface, dashboard, and BI data visualization.
+- Role: Frontend repository — AI sourcing, Product Intelligence, Introduction Simulation, and sourcing report screens, with BI data visualization.
 - Shared project documentation is canonical in the main repository: https://github.com/AI-Campus-1st/fresh-adventure
+- Strategy baseline: PTS v1.0 (Intelligent Sourcing, approved 2026-12-01) in the main repository `docs/planning/PTS.md`.
 
 ## Read Before Work
 
@@ -31,4 +32,5 @@ Authoritative AI execution protocol for this repository (decision D-001). Claude
 - This repository is public. Never place API keys, tokens, or credentials in browser-side code, public environment variables, or build artifacts.
 - Call external services only through the backend.
 - Display analytical results from the backend. Do not calculate or redefine authoritative analytical results in the frontend.
+- Show Sourcing Grades with their evidence and N/A reasons. Label Introduction Simulation results as calculations under user-entered assumptions; never auto-fill inputs from market prices (PTS v1.0 §8, §11.2, §12.2).
 - The `src/` structure is provisional until TECHSTACK is approved. `src/app/` and `src/pages/` coexist until the routing approach is decided.
