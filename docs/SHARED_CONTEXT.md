@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Document | docs/SHARED_CONTEXT.md |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | PROPOSED |
 | Source repository | [AI-Campus-1st/fresh-adventure](https://github.com/AI-Campus-1st/fresh-adventure) (`main`) |
-| Source commit | `10a05dfc02f8abb848bcf2070d7d219c56868b35` (2026-12-02, after proposal v4.4 merge) |
-| Synchronization date | 2026-12-02 |
+| Source commit | `4f9134b50bf8121da720a12f00be79bc4a2be902` (2026-12-03, after D-006 and governance approvals, PR #32) |
+| Synchronization date | 2026-12-03 |
 | Synchronization status | Verified against the source commit above |
 | Global context owner | 김한승 (updates by pull request, TEAM_ROLES §6) |
 | Local context owner | 지혜인 (reviews) |
@@ -33,11 +33,14 @@ Status is as of the source commit. Only `APPROVED` documents and recorded team d
 | PTS (product strategy) | `docs/planning/PTS.md` | 1.0 | APPROVED (2026-12-01) |
 | TEAM_ROLES | `docs/planning/TEAM_ROLES.md` | 0.8 | APPROVED (2026-12-02). v0.9 is PROPOSED (no assignment changes) |
 | Representative items | `docs/analytics/대표품목_16개_확정안.md` | — | Team decision record (확정) |
-| DECISION_LOG D-003, D-004, D-005 | `docs/DECISION_LOG.md` | 0.5 | APPROVED |
-| DECISION_LOG D-001, D-002 | `docs/DECISION_LOG.md` | 0.5 | PROPOSED |
-| RULES | `RULES.md` | 0.7 | PROPOSED |
-| Conventions | `docs/conventions.md` | 0.3 | PROPOSED |
-| Proposal v4.4 (screens; proposal only) | `docs/proposal/proposal_v4.4.md` | 4.4 | Proposal, not approved (merged 2026-12-02, PR #10). A follow-up version is under discussion in issue #20 |
+| DECISION_LOG | `docs/DECISION_LOG.md` | 0.7 | APPROVED (2026-12-03). D-001–D-006 APPROVED (D-005 as a team decision) |
+| RULES | `RULES.md` | 0.7 | APPROVED (2026-12-03) |
+| Conventions (Git, secrets, data files) | `docs/conventions.md` | 0.3 | APPROVED (2026-12-03) |
+| Proposal v5.2 (planning document) | `docs/proposal/proposal_v5.2.md` | 5.2 | APPROVED (2026-12-03, D-006) |
+| Proposal v4.5 and earlier | `docs/proposal/` | — | Non-binding reference (D-006) |
+| BUSINESS_ANALYTICS (BS01–BS03) | `docs/analytics/BUSINESS_ANALYTICS.md` | 0.1 | DRAFT |
+| MARKETING_ANALYTICS (MK01–MK04) | `docs/analytics/MARKETING_ANALYTICS.md` | 0.2 | DRAFT |
+| Document index | `docs/README.md` | — | Versions and statuses of all documents |
 
 Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 
@@ -50,6 +53,8 @@ Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 - Market prices are not purchase costs. Interest indices are not sales or market share (PTS §12.2).
 - Missing data is shown as missing, never as 0.
 - Do not claim business outcomes (PTS §2.4).
+- Briefing principles (proposal v5.2 §4-2, D-006): keywords come only from the 16 representative items; the briefing, AI summary, and keywords are review signals, not purchase recommendations; the AI summary does not create numbers.
+- Proposal v4.5 and earlier are non-binding (D-006). Their decisions and detailed rules apply only when adopted in an approved context document or recorded in DECISION_LOG.
 
 ### 3.2 Data on Screens (team decisions)
 
@@ -64,7 +69,7 @@ Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 
 - Repository lead and local context owner: 지혜인. Contributor: 김민지 (chart components).
 
-### 3.4 Credentials and Engineering (conventions v0.3 and D-002, PROPOSED)
+### 3.4 Credentials and Engineering (conventions v0.3 and D-002, APPROVED)
 
 - No keys, tokens, or credentials in browser-side code, public environment variables, or build artifacts. Call external services only through the backend.
 - `src/` is provisional until TECHSTACK is approved. Do not install dependencies or initialize frameworks before approval.
@@ -78,12 +83,13 @@ Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 | Screen scope (P0/P1) and 12/18 demo scope | MVP, PRD |
 | Grade presentation details, evidence-status labels | ANALYTICS, DESIGN |
 | Response format and N/A representation | API_SPEC |
-| Approval of RULES, conventions, D-001, D-002 | Project lead |
 
 ## 5. Known Discrepancies at the Source Commit
 
-- `prototype/` follows PTS v0.2/v0.3 and treats margin and cost questions as out of scope. PTS v1.0 §7.2 includes the Introduction Simulation (MD-entered assumptions).
+- `prototype/README.md` now cites PTS v1.0 (PR #5), but the prototype does not implement the Introduction Simulation (PTS v1.0 §7.2, MD-entered assumptions).
 - `prototype/` candidates are processed-food product groups (for example, Greek yogurt). D-005 sets the evaluation set to the 16 fresh-produce representative items.
+- The prototype briefing does not yet follow proposal v5.2 §4-2 (one-line AI summary, three keyword buttons in the question box, detailed briefing tab).
+- MARKETING_ANALYTICS cites proposal v4.5 §4-1 for the briefing layout; its owner updates the citation to v5.2 §4-2 (D-006 follow-up).
 
 The local context owner (지혜인) handles the prototype updates separately. The `CLAUDE.md` rule 7 wording was fixed in PR #4.
 
@@ -92,3 +98,4 @@ The local context owner (지혜인) handles the prototype updates separately. Th
 | Version | Date | Status at Revision | Description |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-02 | PROPOSED | Initial snapshot from main repository commit `10a05df` (issue AI-Campus-1st/fresh-adventure#15). |
+| 0.2 | 2026-12-03 | PROPOSED | Synchronized to main repository commit `4f9134b` (PR #32): proposal v5.2 APPROVED and D-006; RULES, conventions, DECISION_LOG v0.7, D-001, D-002 APPROVED; BUSINESS_ANALYTICS and MARKETING_ANALYTICS drafts added; briefing principles and the non-binding status of proposal v4.5 added; resolved discrepancies removed. |
