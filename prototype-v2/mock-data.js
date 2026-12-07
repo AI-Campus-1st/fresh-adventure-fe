@@ -25,23 +25,38 @@ window.FA_DATA = (function () {
   var items = [
     // 과일 8
     { id: 'strawberry', name: '딸기', group: '과일', grade: 'B', marketGrowth: 4.2, relInterest: 5.1, yoyInterest: -32.7, volatility: 21.4, base: 14800, peak: [12, 1, 2, 3, 4, 5], prep: [11] },
-    { id: 'watermelon', name: '수박', group: '과일', grade: 'C', marketGrowth: -1.8, relInterest: -12.4, yoyInterest: -43.9, volatility: 26.0, base: 2600, peak: [5, 6, 7, 8], prep: [4] },
+    { id: 'watermelon', name: '수박', group: '과일', grade: 'D', marketGrowth: -1.8, relInterest: -12.4, yoyInterest: -43.9, volatility: 26.0, base: 2600, peak: [5, 6, 7, 8], prep: [4] },
     { id: 'melon', name: '참외', group: '과일', grade: 'C', marketGrowth: 1.5, relInterest: -8.2, yoyInterest: -41.2, volatility: 19.8, base: 9200, peak: [3, 4, 5, 6, 7], prep: [2] },
-    { id: 'apple', name: '사과', group: '과일', grade: 'B', marketGrowth: 2.6, relInterest: -2.0, yoyInterest: -37.3, volatility: 14.1, base: 7600, peak: [9, 10, 11, 12], prep: [8] },
-    { id: 'grape', name: '포도', group: '과일', grade: 'B', marketGrowth: 3.1, relInterest: 1.1, yoyInterest: -35.3, volatility: 17.5, base: 11200, peak: [8, 9, 10], prep: [7] },
+    { id: 'apple', name: '사과', group: '과일', grade: 'C', marketGrowth: 2.6, relInterest: -2.0, yoyInterest: -37.3, volatility: 14.1, base: 7600, peak: [9, 10, 11, 12], prep: [8] },
+    { id: 'grape', name: '포도', group: '과일', grade: 'C', marketGrowth: 3.1, relInterest: 1.1, yoyInterest: -35.3, volatility: 17.5, base: 11200, peak: [8, 9, 10], prep: [7] },
     { id: 'tangerine', name: '감귤', group: '과일', grade: 'A', marketGrowth: 5.4, relInterest: 7.8, yoyInterest: -31.0, volatility: 12.9, base: 4300, peak: [11, 12, 1, 2], prep: [10] },
-    { id: 'peach', name: '복숭아', group: '과일', grade: 'C', marketGrowth: -0.6, relInterest: -6.5, yoyInterest: -40.2, volatility: 22.7, base: 8900, peak: [7, 8, 9], prep: [6] },
-    { id: 'persimmon', name: '단감', group: '과일', grade: 'B', marketGrowth: 6.8, relInterest: 12.3, yoyInterest: -28.1, volatility: 15.6, base: 5100, peak: [10, 11, 12], prep: [9] },
+    { id: 'peach', name: '복숭아', group: '과일', grade: 'D', marketGrowth: -0.6, relInterest: -6.5, yoyInterest: -40.2, volatility: 22.7, base: 8900, peak: [7, 8, 9], prep: [6] },
+    { id: 'persimmon', name: '단감', group: '과일', grade: 'A', marketGrowth: 6.8, relInterest: 12.3, yoyInterest: -28.1, volatility: 15.6, base: 5100, peak: [10, 11, 12], prep: [9] },
     // 채소 8
-    { id: 'cabbage', name: '배추', group: '채소', grade: 'B', marketGrowth: 2.2, relInterest: 4.0, yoyInterest: -33.4, volatility: 31.2, base: 3100, peak: [11, 12, 1], prep: [10] },
+    { id: 'cabbage', name: '배추', group: '채소', grade: 'C', marketGrowth: 2.2, relInterest: 4.0, yoyInterest: -33.4, volatility: 31.2, base: 3100, peak: [11, 12, 1], prep: [10] },
     { id: 'minari', name: '미나리', group: '채소', grade: 'C', marketGrowth: 1.2, relInterest: 2.4, yoyInterest: -34.5, volatility: 18.3, base: 9800, peak: [2, 3, 4], prep: [1] },
-    { id: 'radish', name: '무', group: '채소', grade: 'B', marketGrowth: 3.6, relInterest: -1.5, yoyInterest: -37.0, volatility: 24.4, base: 1700, peak: [11, 12, 1], prep: [10] },
+    { id: 'radish', name: '무', group: '채소', grade: 'C', marketGrowth: 3.6, relInterest: -1.5, yoyInterest: -37.0, volatility: 24.4, base: 1700, peak: [11, 12, 1], prep: [10] },
     { id: 'potato', name: '감자', group: '채소', grade: 'B', marketGrowth: 2.4, relInterest: 9.6, yoyInterest: -29.9, volatility: 16.2, base: 3900, peak: [6, 7, 8], prep: [5] },
-    { id: 'onion', name: '양파', group: '채소', grade: 'A', marketGrowth: 8.6, relInterest: 2.1, yoyInterest: -34.7, volatility: 20.5, base: 2200, peak: [4, 5, 6], prep: [3] },
-    { id: 'greenonion', name: '대파', group: '채소', grade: 'C', marketGrowth: -2.4, relInterest: -9.8, yoyInterest: -42.3, volatility: 28.9, base: 3600, peak: [], prep: [], priceGap: '2026-03 ~ 2026-05 가격 결측 (3개월)' },
+    { id: 'onion', name: '양파', group: '채소', grade: 'B', marketGrowth: 8.6, relInterest: 2.1, yoyInterest: -34.7, volatility: 20.5, base: 2200, peak: [4, 5, 6], prep: [3] },
+    { id: 'greenonion', name: '대파', group: '채소', grade: 'D', marketGrowth: -2.4, relInterest: -9.8, yoyInterest: -42.3, volatility: 28.9, base: 3600, peak: [], prep: [], priceGap: '2026-03 ~ 2026-05 가격 결측 (3개월)' },
     { id: 'garlic', name: '마늘', group: '채소', grade: 'A', marketGrowth: 9.2, relInterest: 14.7, yoyInterest: -26.6, volatility: 13.4, base: 12500, peak: [6, 7, 8], prep: [5] },
     { id: 'pepper', name: '고추', group: '채소', grade: 'N/A', marketGrowth: null, relInterest: 11.0, yoyInterest: -29.0, volatility: 19.1, base: 21000, peak: [8, 9, 10], prep: [7], naReason: '시장 성장률 값 없음 — 이 기간 시장 데이터가 수집되지 않음' }
   ];
+
+  // 관심 급상승 (시연용): 예년 같은 주 대비 배수
+  var surge = { greenonion: 2.8, apple: 2.2, grape: 1.9 };
+  // 최근 8주: 예년 같은 주 대비 관심 배수 (1.0 = 예년과 같음). 시연용 합성 값.
+  var surgeWeeks = ['10/19', '10/26', '11/02', '11/09', '11/16', '11/23', '11/30', '12/07'];
+  items.forEach(function (it, n) {
+    it.surge = surge[it.id] || null;
+    if (!it.surge) return;
+    it.surgeWeeks = surgeWeeks.map(function (w, i) {
+      var t = Math.pow(i / 7, 2.2);
+      var v = 1 + (it.surge - 1) * t + 0.06 * Math.sin((i + 2) * (n + 1));
+      return { week: w, ratio: Math.round((i === 7 ? it.surge : v) * 10) / 10 };
+    });
+    it.surgeSince = surgeWeeks[5];
+  });
 
   // 24 months: 2024-11 .. 2026-10
   var months = [];
