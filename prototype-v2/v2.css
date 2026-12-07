@@ -621,3 +621,44 @@ a.conv-all { text-decoration: none; }
 .rep-state.busy { color: var(--text-2); background: var(--surface-2); border-color: var(--border); }
 .rep-go { color: var(--text-3); font-size: 20px; }
 @media (max-width: 640px) { .rep-link { grid-template-columns: 36px minmax(0, 1fr); } .rep-state { grid-column: 2; justify-self: start; } .rep-go { display: none; } .rep-no { width: 34px; height: 34px; font-size: 15px; } }
+
+/* ---- 도입 검토 기록 / 내 가정으로 계산하기 ---- */
+.sim-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.sim-field { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.sim-field > label { font-weight: 700; font-size: 14px; }
+.sim-row { display: flex; align-items: center; gap: 8px; }
+.sim-row .input { flex: 1; font-size: 16px; padding: 9px 12px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+.sim-row .unit { font-size: 13px; color: var(--text-2); min-width: 36px; }
+.sim-src { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 6px; }
+.sim-src .input { font-size: 13px; padding: 6px 8px; border-radius: 8px; }
+.sim-ref { margin: 0; font-size: 12px; color: var(--text-3); }
+.sim-na { margin: 0; font-size: 14px; color: var(--text-2); background: var(--surface-2); padding: 10px 12px; border-radius: 10px; }
+.sim-na.warn { color: var(--warn-text); background: var(--warn-bg); margin-top: 8px; }
+.sim-out { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.so { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.so span { font-size: 12px; color: var(--text-2); }
+.so b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.so i { font-style: normal; font-size: 11px; color: var(--text-3); }
+.rk-c { width: 170px; color: var(--text-2); white-space: nowrap; }
+.rv-points { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+.rv-points li { font-size: 13.5px; padding: 6px 10px; border-radius: 8px; }
+.rv-points li.hit { background: var(--warn-bg); color: var(--warn-text); }
+.rv-points li b { display: inline-block; width: 28px; }
+.ai-op { border: 1px dashed var(--border-strong); border-radius: 12px; padding: 12px 14px; }
+.ai-op-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.ai-op-head .btn { margin-left: auto; }
+.md-op { width: 100%; font-size: 14px; }
+.md-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.md-row .input { width: auto; }
+.rv-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rv-versions { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); display: grid; gap: 3px; }
+.it-actions { gap: 8px; }
+@media (max-width: 760px) { .sim-grid { grid-template-columns: minmax(0, 1fr); } .sim-out { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media print { .no-print, #back { display: none !important; } .review-doc { border: 0; padding: 0; } .sim-src select, .sim-src input { border: 0; } }
+
+/* ---- Simulation inside draft / report ---- */
+.sim-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; margin-top: 10px; }
+.sim-inline label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
+.sim-inline .input { font-size: 14px; padding: 7px 9px; border-radius: 8px; }
+.sim-inline .btn { justify-content: center; }
+@media (max-width: 760px) { .sim-inline { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
