@@ -3,14 +3,14 @@
 | Field | Value |
 | --- | --- |
 | Document | docs/SHARED_CONTEXT.md |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | PROPOSED |
 | Source repository | [AI-Campus-1st/fresh-adventure](https://github.com/AI-Campus-1st/fresh-adventure) (`main`) |
-| Source commit | `4f9134b50bf8121da720a12f00be79bc4a2be902` (2026-12-03, after D-006 and governance approvals, PR #32) |
-| Synchronization date | 2026-12-03 |
+| Source commit | `afaa6dd5089f2aafd848ddd3b7e3d9a8607b93d0` (2026-12-07, after the conventions v0.4, TEAM_ROLES v0.10, D-007, and D-008 approvals, PR #47) |
+| Synchronization date | 2026-12-07 |
 | Synchronization status | Verified against the source commit above |
 | Global context owner | 김한승 (updates by pull request, TEAM_ROLES §6) |
-| Local context owner | 지혜인 (reviews) |
+| Repository owner and local context owner | 지혜인 (TEAM_ROLES §6) |
 | Approved by | Pending |
 | Approval Date | Pending |
 
@@ -31,18 +31,18 @@ Status is as of the source commit. Only `APPROVED` documents and recorded team d
 | Document | Path in main repository | Version | Status |
 | --- | --- | --- | --- |
 | PTS (product strategy) | `docs/planning/PTS.md` | 1.0 | APPROVED (2026-12-01) |
-| TEAM_ROLES | `docs/planning/TEAM_ROLES.md` | 0.8 | APPROVED (2026-12-02). v0.9 is PROPOSED (no assignment changes) |
+| TEAM_ROLES | `docs/planning/TEAM_ROLES.md` | 0.10 | APPROVED (2026-12-07) |
 | Representative items | `docs/analytics/대표품목_16개_확정안.md` | — | Team decision record (확정) |
-| DECISION_LOG | `docs/DECISION_LOG.md` | 0.7 | APPROVED (2026-12-03). D-001–D-006 APPROVED (D-005 as a team decision) |
+| DECISION_LOG | `docs/DECISION_LOG.md` | 0.9 | APPROVED (2026-12-07). D-001–D-008 APPROVED (D-005 as a team decision; D-002 placement amended by D-008) |
 | RULES | `RULES.md` | 0.7 | APPROVED (2026-12-03) |
-| Conventions (Git, secrets, data files) | `docs/conventions.md` | 0.3 | APPROVED (2026-12-03) |
+| Conventions (Git, secrets, data files, merge conditions) | `docs/conventions.md` | 0.4 | APPROVED (2026-12-07) |
 | Proposal v5.2 (planning document) | `docs/proposal/proposal_v5.2.md` | 5.2 | APPROVED (2026-12-03, D-006) |
 | Proposal v4.5 and earlier | `docs/proposal/` | — | Non-binding reference (D-006) |
-| BUSINESS_ANALYTICS (BS01–BS03) | `docs/analytics/BUSINESS_ANALYTICS.md` | 0.1 | DRAFT |
+| BUSINESS_ANALYTICS (BS01–BS03) | `docs/analytics/BUSINESS_ANALYTICS.md` | 0.2 | DRAFT |
 | MARKETING_ANALYTICS (MK01–MK04) | `docs/analytics/MARKETING_ANALYTICS.md` | 0.2 | DRAFT |
 | Document index | `docs/README.md` | — | Versions and statuses of all documents |
 
-Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
+Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC. Locations follow D-002 as amended by D-008 (main repository `docs/CONTEXT_REGISTRY.md` §2).
 
 ## 3. Shared Constraints for This Repository
 
@@ -65,15 +65,18 @@ Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC.
 - NAVER DataLab raw values are never displayed or bundled; only derived indicators.
 - The `prototype/` folder uses synthetic data. Its numbers are not analytical results.
 
-### 3.3 Ownership (TEAM_ROLES v0.8)
+### 3.3 Ownership (TEAM_ROLES v0.10)
 
-- Repository lead and local context owner: 지혜인. Contributor: 김민지 (chart components).
+- Repository owner and local context owner: 지혜인 (TEAM_ROLES §6). Contributor: 김민지 (chart components).
 
-### 3.4 Credentials and Engineering (conventions v0.3 and D-002, APPROVED)
+### 3.4 Credentials and Engineering (conventions v0.4 and D-002, APPROVED)
 
 - No keys, tokens, or credentials in browser-side code, public environment variables, or build artifacts. Call external services only through the backend.
 - `src/` is provisional until TECHSTACK is approved. Do not install dependencies or initialize frameworks before approval.
 - Branch, commit, and PR rules follow `docs/conventions.md` in the main repository.
+- Merge conditions by RULES §4 level (conventions v0.4 §3): Level 1 low-risk documentation may be pushed to `main`; Level 2 in one's own repository is self-merged by the repository owner, and in another owner's repository needs that owner's verbal approval recorded in the PR; Level 3 needs GitHub Review → Approve by the repository owner (for the owner's own PR, by one related member). This repository's owner: 지혜인.
+- Record a verbal approval only when the user explicitly confirms it was received; self-merge permission does not extend AI Git authorization.
+- Document placement (D-002 as amended by D-008): detailed technical documents for this repository (DESIGN, USER_TEST (publishable materials)) are created in this repository's `docs/` when their phase begins. Shared contracts and common definitions (MVP, PRD, DATA_CONTRACT, API_SPEC, TECHSTACK, system-level ARCHITECTURE, ANALYTICS, TEST_PLAN) stay canonical in the main repository; reference them through this snapshot and its source commit, and follow the source if they differ.
 
 ## 4. Pending Items That Affect This Repository
 
@@ -99,3 +102,4 @@ The local context owner (지혜인) handles the prototype updates separately. Th
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-02 | PROPOSED | Initial snapshot from main repository commit `10a05df` (issue AI-Campus-1st/fresh-adventure#15). |
 | 0.2 | 2026-12-03 | PROPOSED | Synchronized to main repository commit `4f9134b` (PR #32): proposal v5.2 APPROVED and D-006; RULES, conventions, DECISION_LOG v0.7, D-001, D-002 APPROVED; BUSINESS_ANALYTICS and MARKETING_ANALYTICS drafts added; briefing principles and the non-binding status of proposal v4.5 added; resolved discrepancies removed. |
+| 0.3 | 2026-12-07 | PROPOSED | Synchronized to main repository commit `afaa6dd` (PR #47): conventions v0.4, TEAM_ROLES v0.10, DECISION_LOG v0.9 (D-007, D-008) APPROVED; BUSINESS_ANALYTICS v0.2; repository owner, merge conditions by risk level, and D-008 document placement added. |
