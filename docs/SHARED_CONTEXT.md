@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Document | docs/SHARED_CONTEXT.md |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | PROPOSED |
 | Source repository | [AI-Campus-1st/fresh-adventure](https://github.com/AI-Campus-1st/fresh-adventure) (`main`) |
-| Source commit | `afaa6dd5089f2aafd848ddd3b7e3d9a8607b93d0` (2026-12-07, after the conventions v0.4, TEAM_ROLES v0.10, D-007, and D-008 approvals, PR #47) |
-| Synchronization date | 2026-12-07 |
+| Source commit | `019bbadd023f8ce584c6a214ccbbc5e30d609841` (2026-12-08, after the TECHSTACK v0.4 approval, PR #57, and the MVP v0.5 canonical item labels, PR #62) |
+| Synchronization date | 2026-12-08 |
 | Synchronization status | Verified against the source commit above |
 | Global context owner | 김한승 (updates by pull request, TEAM_ROLES §6) |
 | Repository owner and local context owner | 지혜인 (TEAM_ROLES §6) |
@@ -38,11 +38,13 @@ Status is as of the source commit. Only `APPROVED` documents and recorded team d
 | Conventions (Git, secrets, data files, merge conditions) | `docs/conventions.md` | 0.4 | APPROVED (2026-12-07) |
 | Proposal v5.2 (planning document) | `docs/proposal/proposal_v5.2.md` | 5.2 | APPROVED (2026-12-03, D-006) |
 | Proposal v4.5 and earlier | `docs/proposal/` | — | Non-binding reference (D-006) |
-| BUSINESS_ANALYTICS (BS01–BS03) | `docs/analytics/BUSINESS_ANALYTICS.md` | 0.2 | DRAFT |
-| MARKETING_ANALYTICS (MK01–MK04) | `docs/analytics/MARKETING_ANALYTICS.md` | 0.2 | DRAFT |
+| TECHSTACK | `docs/architecture/TECHSTACK.md` | 0.4 | APPROVED (2026-12-08). Proposed items only; [Open] items need their own approval (§7) |
+| MVP | `docs/planning/MVP.md` | 0.5 | DRAFT. §2.1 is the single source for item English labels |
+| BUSINESS_ANALYTICS (BS01–BS03) | `docs/analytics/BUSINESS_ANALYTICS.md` | 0.4 | DRAFT |
+| MARKETING_ANALYTICS (MK01–MK04) | `docs/analytics/MARKETING_ANALYTICS.md` | 0.4 | DRAFT |
 | Document index | `docs/README.md` | — | Versions and statuses of all documents |
 
-Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC. Locations follow D-002 as amended by D-008 (main repository `docs/CONTEXT_REGISTRY.md` §2).
+Not yet created: PRD, DESIGN, API_SPEC. Locations follow D-002 as amended by D-008 (main repository `docs/CONTEXT_REGISTRY.md` §2).
 
 ## 3. Shared Constraints for This Repository
 
@@ -72,17 +74,20 @@ Not yet created: TECHSTACK, MVP, PRD, DESIGN, API_SPEC. Locations follow D-002 a
 ### 3.4 Credentials and Engineering (conventions v0.4 and D-002, APPROVED)
 
 - No keys, tokens, or credentials in browser-side code, public environment variables, or build artifacts. Call external services only through the backend.
-- `src/` is provisional until TECHSTACK is approved. Do not install dependencies or initialize frameworks before approval.
+- TECHSTACK v0.4 is APPROVED (2026-12-08). Proposed items may be installed and initialized in this repository: React with Vite (single-page app), TypeScript, Node.js 24 LTS with npm (`package-lock.json` committed; `.nvmrc` `24`, `package.json` `engines.node` `>=24 <25`), Apache ECharts (needed modules only), Docker build on a `node:24` image served by Nginx. The API base URL variable is `VITE_API_BASE_URL`; rename `API_BASE_URL` in `.env.example` (TECHSTACK §4.1, §4.7). `prototype/` stays a reference only. [Open] items are not installed or initialized until their own decision and approval (TECHSTACK §6, §7): frontend test tools (candidates Vitest, Playwright), code quality tools, frontend hosting.
 - Branch, commit, and PR rules follow `docs/conventions.md` in the main repository.
 - Merge conditions by RULES §4 level (conventions v0.4 §3): Level 1 low-risk documentation may be pushed to `main`; Level 2 in one's own repository is self-merged by the repository owner, and in another owner's repository needs that owner's verbal approval recorded in the PR; Level 3 needs GitHub Review → Approve by the repository owner (for the owner's own PR, by one related member). This repository's owner: 지혜인.
 - Record a verbal approval only when the user explicitly confirms it was received; self-merge permission does not extend AI Git authorization.
 - Document placement (D-002 as amended by D-008): detailed technical documents for this repository (DESIGN, USER_TEST (publishable materials)) are created in this repository's `docs/` when their phase begins. Shared contracts and common definitions (MVP, PRD, DATA_CONTRACT, API_SPEC, TECHSTACK, system-level ARCHITECTURE, ANALYTICS, TEST_PLAN) stay canonical in the main repository; reference them through this snapshot and its source commit, and follow the source if they differ.
+- Item names: use the canonical labels in main repository `docs/planning/MVP.md` §2.1 (for example 배추 Cabbage, 대파 Korean leek) in documents, data files, code, and screens. Do not introduce other English names (main repository CLAUDE.md).
 
 ## 4. Pending Items That Affect This Repository
 
 | Item | Where it will be decided |
 | --- | --- |
-| Framework and routing | TECHSTACK |
+| Routing approach (`src/app/` and `src/pages/`) | Repository owner (지혜인) |
+| Frontend test and code quality tools | TECHSTACK §6 item 11 (each owner) |
+| Frontend hosting | TECHSTACK §6 item 5 (deployment owner, R21) |
 | Screen scope (P0/P1) and 12/18 demo scope | MVP, PRD |
 | Grade presentation details, evidence-status labels | ANALYTICS, DESIGN |
 | Response format and N/A representation | API_SPEC |
@@ -103,3 +108,4 @@ The local context owner (지혜인) handles the prototype updates separately. Th
 | 0.1 | 2026-12-02 | PROPOSED | Initial snapshot from main repository commit `10a05df` (issue AI-Campus-1st/fresh-adventure#15). |
 | 0.2 | 2026-12-03 | PROPOSED | Synchronized to main repository commit `4f9134b` (PR #32): proposal v5.2 APPROVED and D-006; RULES, conventions, DECISION_LOG v0.7, D-001, D-002 APPROVED; BUSINESS_ANALYTICS and MARKETING_ANALYTICS drafts added; briefing principles and the non-binding status of proposal v4.5 added; resolved discrepancies removed. |
 | 0.3 | 2026-12-07 | PROPOSED | Synchronized to main repository commit `afaa6dd` (PR #47): conventions v0.4, TEAM_ROLES v0.10, DECISION_LOG v0.9 (D-007, D-008) APPROVED; BUSINESS_ANALYTICS v0.2; repository owner, merge conditions by risk level, and D-008 document placement added. |
+| 0.4 | 2026-12-08 | PROPOSED | Synchronized to main repository commit `019bbad`: TECHSTACK v0.4 APPROVED with the approved scope for this repository; MVP v0.5 (DRAFT) with the canonical item-label rule (§2.1, PR #62), BUSINESS_ANALYTICS v0.4, MARKETING_ANALYTICS v0.4; pending items updated (issue AI-Campus-1st/fresh-adventure#58). |
