@@ -87,5 +87,70 @@ window.FA_DATA = (function () {
     if (it.peak.length) it.needs.push('성수기 ' + it.peak[0] + '월 전 산지 일정 확인');
   });
 
-  return { meta: meta, months: months, items: items };
+  // ---- 상품 인텔리전스용 합성 값 (12/8): 거래량·관심 시계열, 계절 지수, 키워드, 근거 문서 ----
+  var sources = [
+    { id: 'trade', name: '도매시장 거래량', status: '후보 (미연동)' },
+    { id: 'interest', name: 'NAVER 데이터랩', status: '후보 (미연동, 약관 검증 전)' },
+    { id: 'price', name: 'KAMIS 가격', status: '후보 (미연동)' }
+  ];
+  var volume = { strawberry: 3100, watermelon: 5200, melon: 2400, apple: 6800, grape: 2900, tangerine: 7400, peach: 3300, persimmon: 2600,
+    cabbage: 9800, minari: 700, radish: 8300, potato: 6100, onion: 11200, greenonion: 4700, garlic: 2300, pepper: 1500 };
+  var keywords = {
+    strawberry: ['설향 딸기', '딸기 케이크', '킹스베리'], watermelon: ['애플수박', '수박 화채', '조각 수박'], melon: ['성주 참외', '참외 장아찌', '꿀참외'],
+    apple: ['부사 사과', '사과 선물세트', '못난이 사과'], grape: ['샤인머스캣', '캠벨 포도', '씨없는 포도'], tangerine: ['제주 감귤', '귤 한 박스', '타이벡 감귤'],
+    peach: ['딱딱이 복숭아', '천도복숭아', '황도'], persimmon: ['부유 단감', '단감 1박스', '감말랭이'], cabbage: ['절임배추', '김장 배추', '알배추'],
+    minari: ['청도 미나리', '미나리 삼겹살', '돌미나리'], radish: ['김장 무', '동치미 무', '무 생채'], potato: ['햇감자', '분이 감자', '감자 샐러드'],
+    onion: ['햇양파', '양파 장아찌', '자색 양파'], greenonion: ['대파 가격', '대파 손질', '쪽파'], garlic: ['햇마늘', '깐마늘', '흑마늘'], pepper: ['청양고추', '고춧가루', '꽈리고추']
+  };
+  items.forEach(function (it, n) {
+    var hasPeak = it.peak.length > 0;
+    var amp = hasPeak ? 0.18 + (n % 4) * 0.04 : 0.02;
+    var seasonOf = function (mon) {
+      if (it.peak.indexOf(mon) >= 0) return 1 + amp;
+      if (it.prep.indexOf(mon) >= 0) return 1 + amp * 0.4;
+      return 1 - amp * 0.35;
+    };
+    // 월별 계절 지수 (100 = 평균)
+    var raw = []; for (var m = 1; m <= 12; m++) raw.push(seasonOf(m) * (1 + 0.012 * Math.sin(m * (n + 3))));
+    var mean = raw.reduce(function (a, b) { return a + b; }, 0) / 12;
+    it.seasonalIndex = raw.map(function (v) { return Math.round(v / mean * 1000) / 10; });
+    it.seasonality = Math.round((Math.max.apply(null, it.seasonalIndex) - Math.min.apply(null, it.seasonalIndex)) / 200 * 100) / 100;
+    // 도매 거래량 (톤/월): 같은 달끼리 1년 뒤 = (1 + 거래 성장) 이 되도록
+    var g = it.marketGrowth === null ? null : it.marketGrowth / 100;
+    it.market = months.map(function (mm, i) {
+      if (g === null) return null;
+      var mon = +mm.slice(5);
+      return Math.round(volume[it.id] * seasonOf(mon) * Math.pow(1 + g, i / 12) * (1 + 0.02 * Math.sin((i + 1) * (n + 1))));
+    });
+    // 관심 지수 (0–100 상대 값): 최근 3개월 / 작년 같은 3개월 = 1 + 작년 대비 관심 증가율
+    var r = 1 + it.yoyInterest / 100;
+    var iv = months.map(function (mm, i) {
+      var mon = +mm.slice(5);
+      var f = i <= 11 ? 1 : i >= 21 ? r : 1 + (r - 1) * (i - 11) / 10;
+      var bump = it.surge && i >= 22 ? 1 + (it.surge - 1) * 0.25 : 1;
+      return seasonOf(mon) * f * bump * (1 + 0.025 * Math.sin((i + 2) * (n + 2)));
+    });
+    var top = Math.max.apply(null, iv);
+    it.interest = iv.map(function (v) { return Math.round(v / top * 1000) / 10; });
+    var avg = function (arr, a, b) { var t = 0, c = 0; for (var k = a; k <= b; k++) if (arr[k] !== null) { t += arr[k]; c++; } return c ? t / c : null; };
+    it.interestLatest = Math.round(avg(it.interest, 21, 23) * 10) / 10;
+    it.momentum = Math.round((avg(it.interest, 21, 23) / avg(it.interest, 18, 20) - 1) * 1000) / 10;
+    it.volumeLast12 = g === null ? null : it.market.slice(12).reduce(function (a, b) { return a + b; }, 0);
+    var p3 = avg(it.price, 21, 23), p3y = avg(it.price, 9, 11);
+    it.price3 = p3 === null ? null : Math.round(p3 / 10) * 10;
+    it.priceYoY = p3 === null || p3y === null ? null : Math.round((p3 / p3y - 1) * 1000) / 10;
+    var filled = it.price.concat(it.market, it.interest).filter(function (v) { return v !== null; }).length;
+    it.coverage = Math.round(filled / 72 * 100);
+    it.keywords = keywords[it.id];
+    it.environment = hasPeak
+      ? it.name + '은(는) ' + it.peak[0] + '~' + it.peak[it.peak.length - 1] + '월에 출하가 몰리고, 비수기에는 저장·수입 물량이 가격을 좌우한다는 가정(예시).'
+      : it.name + '은(는) 연중 출하되지만 기상에 따라 산지 물량이 크게 흔들린다는 가정(예시).';
+    it.docs = [];
+    if (['greenonion', 'pepper', 'minari'].indexOf(it.id) < 0) it.docs.push({ type: '시장 리포트', title: it.name + ' 산지·출하 동향 2026 (가상)', publisher: '가상 농업관측 리포트', date: '2026-09',
+      snippet: hasPeak ? '올해 ' + it.name + ' 출하는 ' + it.peak[0] + '월부터 늘어날 것으로 가정한 가상 요약이다.' : '산지 작황에 따라 출하량이 달라진다고 가정한 가상 요약이다.' });
+    it.docs.push({ type: '규격·표시', title: it.name + ' 표준규격·원산지 표시 요약 (가상 요약본)', publisher: '가상 규격 문서', date: '2026-05',
+      snippet: '등급·포장 단위와 원산지 표시 방법을 가정해 정리한 가상 문서다. 실제 기준은 원문으로 확인해야 한다.' });
+  });
+
+  return { meta: meta, months: months, items: items, sources: sources };
 })();
