@@ -10,13 +10,20 @@
  *   relInterest   작년 대비 상대 관심 증가율 (16개 품목 중앙값 대비, %) — 화면 기본 값
  *   yoyInterest   작년 대비 관심 증가율 (원래 값, %) — [근거 보기]에만 표시
  *   volatility    가격 변동성 (24개월 변동계수, %)
- *   peak / prep   성수기 월 / 준비 시작 월
+ *   peak / prep   성수기 월 / 준비 시작 월 (상품 인텔리전스 시즌 띠용)
+ *   surge         관심 급상승 배수: 다른 품목 대비 관심의 최근 2주 평균 ÷ 직전 12주 평균 (시연용 합성 값).
+ *                 1.6 이상이고 저검색량이 아니면 이 필드가 있어요 (MARKETING_ANALYTICS v0.8 §5.2.1)
+ *   onset         예년 상승 시작 주 (ISO 주) · basis 쇼핑/검색 — MARKETING_ANALYTICS v0.8 §3 결과(공개 문서)
+ *   ship          출하 시즌 (BUSINESS_ANALYTICS §4.10 결과, 공개 문서): 배지 '제철'·'제철 끝물'과 [근거 보기] 출하 시기
  */
 window.FA_DATA = (function () {
   var meta = {
     label: 'Concept Prototype v2 — Synthetic Data Only',
     dataAsOf: '2026-10',
     briefingWeek: '2026-12-07 (월)',
+    briefingMonth: 12,
+    briefingIsoWeek: 50,                 // 2026-12-07 = ISO 50주
+    surgeRefWeeks: '11/23~12/6',         // 최근 다 끝난 2주 (12/7 주는 아직 진행 중)
     marketPeriod: '2025-11 ~ 2026-10 (12개월)',
     interestPeriod: '2026-08 ~ 2026-10 (3개월)',
     interestMedianYoY: -36.0
@@ -43,19 +50,33 @@ window.FA_DATA = (function () {
     { id: 'pepper', name: '고추', group: '채소', grade: 'N/A', marketGrowth: null, relInterest: 11.0, yoyInterest: -29.0, volatility: 19.1, base: 21000, peak: [8, 9, 10], prep: [7], naReason: '시장 성장률 값 없음 — 이 기간 시장 데이터가 수집되지 않음' }
   ];
 
-  // 관심 급상승 (시연용): 예년 같은 주 대비 배수
-  var surge = { greenonion: 2.8, apple: 2.2, grape: 1.9 };
-  // 최근 8주: 예년 같은 주 대비 관심 배수 (1.0 = 예년과 같음). 시연용 합성 값.
-  var surgeWeeks = ['10/19', '10/26', '11/02', '11/09', '11/16', '11/23', '11/30', '12/07'];
-  items.forEach(function (it, n) {
-    it.surge = surge[it.id] || null;
-    if (!it.surge) return;
-    it.surgeWeeks = surgeWeeks.map(function (w, i) {
-      var t = Math.pow(i / 7, 2.2);
-      var v = 1 + (it.surge - 1) * t + 0.06 * Math.sin((i + 2) * (n + 1));
-      return { week: w, ratio: Math.round((i === 7 ? it.surge : v) * 10) / 10 };
-    });
-    it.surgeSince = surgeWeeks[5];
+  // 관심 급상승 (시연용 합성 값): 다른 품목 대비 관심의 최근 2주 ÷ 직전 12주. 주별 값·예년 평균 같은 중간 값은 두지 않아요.
+  // 1.6배 이상만 후보, 저검색량(직전 12주가 그 앞 52주 평균의 25% 미만)은 제외 (MARKETING_ANALYTICS v0.8 §5.2.1)
+  var surgeRaw = { tangerine: 2.2, greenonion: 1.9, apple: 1.65, watermelon: 1.8 };
+  var surgeCaution = { watermelon: true };
+  var surgeExcluded = [];
+  items.forEach(function (it) {
+    var r = surgeRaw[it.id];
+    it.surge = r && r >= 1.6 && !surgeCaution[it.id] ? r : null;
+    if (r && r >= 1.6 && surgeCaution[it.id]) surgeExcluded.push({ name: it.name, ratio: r, reason: '저검색량 — 직전 12주 관심이 평소보다 낮아 배수가 크게 흔들릴 수 있어요' });
+  });
+  meta.surgeExcluded = surgeExcluded;
+
+  // 예년 상승 시작 주 (MARKETING_ANALYTICS v0.8 §3 · 근거 문서 §11.3·§11.6). null = 예년 시작 주가 일정하지 않음
+  var onset = { strawberry: [43, '쇼핑'], watermelon: [17, '쇼핑'], melon: [9, '쇼핑'], apple: [35, '쇼핑'], grape: [31, '쇼핑'],
+    tangerine: [40, '쇼핑'], peach: [22, '쇼핑'], persimmon: [37, '검색'], cabbage: [32, '쇼핑'], minari: [4, '쇼핑'], radish: null,
+    potato: [11, '쇼핑'], onion: null, greenonion: [41, '쇼핑'], garlic: [18, '검색'], pepper: [31, '쇼핑'] };
+  // 출하 시즌 (BUSINESS_ANALYTICS §4.10): [시작 월, 끝 월, 근거] · 'year' = 연중 출하 · 'na' = 판단하지 않음
+  var ship = { strawberry: [12, 5, 'kamis'], watermelon: [5, 7, 'settlement'], melon: [3, 8, 'kamis'], apple: 'year', grape: [7, 10, 'kamis'],
+    tangerine: [10, 2, 'kamis'], peach: [7, 9, 'kamis'], persimmon: [10, 2, 'kamis'], cabbage: 'year', minari: 'year', radish: 'year',
+    potato: 'year', onion: 'year', greenonion: 'year', garlic: 'year', pepper: 'na' };
+  items.forEach(function (it) {
+    var o = onset[it.id];
+    it.onset = o ? { week: o[0], basis: o[1] } : null;
+    var s = ship[it.id];
+    it.ship = s === 'year' ? { type: 'year' } : s === 'na'
+      ? { type: 'na', reason: '건조·저장 품목이라 출하 시즌을 판단하지 않음' }
+      : { type: 'season', start: s[0], end: s[1], basis: s[2] };
   });
 
   // 24 months: 2024-11 .. 2026-10

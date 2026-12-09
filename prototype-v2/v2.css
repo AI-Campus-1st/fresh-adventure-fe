@@ -333,7 +333,11 @@ html, body { background: #ffffff; color: var(--text); }
 .ask-chips .chip { font-size: 13px; padding: 7px 14px; color: var(--text); background: #fff; }
 @media (max-width: 600px) { .page-intro h1 { font-size: 23px; } .headline { font-size: 16px; } .ai-page { gap: 20px; } }
 
-/* ---- Surge: 8-week bars ---- */
+/* ---- Shipping-season badge (BUSINESS_ANALYTICS §4.10): supply side, kept apart from interest ---- */
+.ship-badge { display: inline-block; margin-left: 4px; font-size: 11.5px; font-weight: 600; color: #166534; background: #dcfce7; border-radius: 6px; padding: 1px 6px; cursor: help; white-space: nowrap; vertical-align: middle; }
+.ship-badge.end { color: #9a3412; background: #ffedd5; }
+
+/* ---- Surge: 8-week bars (no longer used by the surge signal) ---- */
 .wk-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 28px; vertical-align: middle; }
 .wk-bars i { display: block; width: 8px; min-height: 3px; border-radius: 2px 2px 0 0; background: #bbf7d0; }
 .wk-bars i.hi { background: var(--primary); }

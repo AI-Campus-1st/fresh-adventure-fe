@@ -25,7 +25,6 @@
   const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
   const GRADE_RANK = { S: 0, A: 1, B: 2, C: 3, D: 4, 'N/A': 5 };
   const GRADE_MEANING = { S: '최우선 검토', A: '높은 검토 우선순위', B: '일반 검토 우선순위', C: '신중한 검토 필요', D: '낮은 검토 우선순위', 'N/A': '근거 부족 — 등급 미발급' };
-  const UPCOMING = [12, 1, 2];
   const PAL = window.FACharts.PALETTE;
 
   /* ================================================================
@@ -65,6 +64,24 @@
     const starts = it.prep.concat(it.peak.length ? [it.peak[0]] : []);
     return starts.length ? Math.min.apply(null, starts.map(monthsUntil)) : 12;
   };
+  /* Signal display rules (MARKETING_ANALYTICS v0.8 §3, §5.2.1–5.2.2; BUSINESS_ANALYTICS §4.10) */
+  const NOW_MONTH = D.meta.briefingMonth, NOW_WEEK = D.meta.briefingIsoWeek;
+  const SURGE_MIN = 1.6, SURGE_BOUNDARY = 1.7;
+  const inShip = (s, m) => (s.start <= s.end ? m >= s.start && m <= s.end : m >= s.start || m <= s.end);
+  /** '제철' within the shipping season, '제철 끝물' in its last month; year-round, na, and off-season items get none. */
+  const shipBadgeOf = it => (it.ship.type !== 'season' || !inShip(it.ship, NOW_MONTH) ? null : NOW_MONTH === it.ship.end ? '제철 끝물' : '제철');
+  const BADGE_HELP = {
+    '제철': '지금이 이 품목이 많이 출하되는 시기예요. 출하 기록으로 정했고, 관심도와는 따로 봐요.',
+    '제철 끝물': '이번 달이 출하 시기의 마지막 달이에요. 다음 달부터 출하가 크게 줄어요.'
+  };
+  const shipBadge = it => { const b = shipBadgeOf(it); return b ? `<span class="ship-badge${b === '제철 끝물' ? ' end' : ''}" title="${esc(BADGE_HELP[b])}">${b} ⓘ</span>` : ''; };
+  const shipText = it => (it.ship.type === 'year' ? '연중 출하' : it.ship.type === 'na' ? '— ' + it.ship.reason : `${it.ship.start}~${it.ship.end}월`);
+  const shipSrc = it => (it.ship.type !== 'season' ? '' : it.ship.basis === 'kamis' ? 'KAMIS 가격 조사 월 기준' : '도매시장 출하 물량 기준');
+  /** Weeks from the briefing week to the item's typical rising start week (0–51). */
+  const weeksAhead = it => (it.onset ? (it.onset.week - NOW_WEEK + 52) % 52 : null);
+  const onsetText = it => { const n = weeksAhead(it); return n <= 4 ? '지금 준비' : n + '주 뒤 시작'; };
+  const surgeText = it => `직전 12주의 ${it.surge.toFixed(1)}배`;
+
   /** Korean particle by final consonant: josa('감자','이','가') → '가'. */
   const josa = (word, withF, withoutF) => {
     const c = String(word).charCodeAt(String(word).length - 1);
@@ -84,30 +101,34 @@
 
   /* ================================================================
    * 3. Briefing signals (display rules over the synthetic data)
-   *    Only 성장·관심 동반 상승 follows the approved rule (MARKETING_ANALYTICS v0.4 §5.1).
-   *    The other three use demo definitions so every state can be shown.
+   *    성장·관심 동반 상승 (§5.1), 관심 급상승 (§5.2.1), 다가오는 시즌 (§5.2.2) follow MARKETING_ANALYTICS v0.8.
+   *    근거 보강 필요 still uses a demo definition (DQ01 pending).
    * ================================================================ */
   function buildSignals() {
     const growthJudge = ITEMS.filter(i => i.marketGrowth === null);
     const growth = ITEMS.filter(i => i.marketGrowth !== null && i.marketGrowth > 0 && i.relInterest > 0)
       .sort((a, b) => b.relInterest - a.relInterest).slice(0, 3);
-    const season = ITEMS.filter(i => i.peak.length && (UPCOMING.includes(i.peak[0]) || i.prep.some(m => UPCOMING.includes(m))))
-      .sort((a, b) => soonest(a) - soonest(b)).slice(0, 3);
+    // 다가오는 시즌: 예년 상승 시작 주가 앞으로 1–12주 안, 가까운 순 최대 3개 (배지 없음)
+    const season = ITEMS.filter(i => i.onset && weeksAhead(i) >= 1 && weeksAhead(i) <= 12)
+      .sort((a, b) => weeksAhead(a) - weeksAhead(b)).slice(0, 3);
     const gaps = ITEMS.filter(i => i.grade === 'N/A' || i.priceGap);
     const boundary = growth.find(isBoundary);
-    const surge = ITEMS.filter(i => i.surge).sort((a, b) => b.surge - a.surge).slice(0, 3);
+    // 관심 급상승: 1.6배 이상(저검색량 제외), 3개를 넘으면 '제철 끝물'이 아닌 품목부터, 높은 순 표시
+    const surge = ITEMS.filter(i => i.surge && i.surge >= SURGE_MIN)
+      .sort((a, b) => (shipBadgeOf(a) === '제철 끝물') - (shipBadgeOf(b) === '제철 끝물') || b.surge - a.surge).slice(0, 3)
+      .sort((a, b) => b.surge - a.surge);
     return [
-      { id: 'surge', title: '관심이 갑자기 늘었어요', demo: true, metric: '예년 같은 주 대비 관심',
-        desc: '예년 같은 시기보다 관심이 크게 높은 품목',
-        basis: '관심: 예년 같은 주 대비 1.8배 이상 (계절 효과 제거)',
+      { id: 'surge', title: '관심이 갑자기 늘었어요', metric: '다른 품목 대비 관심 · 최근 2주 ÷ 직전 12주',
+        desc: '다른 품목보다 관심이 갑자기 늘어난 품목',
+        basis: `다른 품목 대비 관심(예년 같은 주 대비, 16개 품목 중앙값으로 나눈 값)의 최근 2주 평균 ÷ 직전 12주 평균 ${SURGE_MIN}배 이상 · 기준 주 ${D.meta.surgeRefWeeks}`,
         items: surge, judge: [],
-        row: i => `예년 대비 ×${i.surge.toFixed(1)}`, val: i => `예년의 ${i.surge.toFixed(1)}배`,
+        row: i => `다른 품목보다 갑자기 늘었어요 · ${surgeText(i)}`, val: i => `×${i.surge.toFixed(1)}`,
         questions: [`관심 급상승 품목(${names(surge)})의 근거를 보여 줘`, `${surge[0] ? surge[0].name : ''} 관심이 갑자기 오른 이유를 정리해 줘`] },
-      { id: 'season', title: '곧 제철이 시작돼요', demo: true, metric: '준비·성수기 시작까지',
-        desc: '앞으로 3개월(12~2월) 안에 준비나 성수기가 시작되는 품목',
-        basis: '성수기·준비 시작 월 (과거 2년 패턴)',
+      { id: 'season', title: '곧 찾는 사람이 늘어나는 시기예요', metric: '예년 관심 상승 시작까지',
+        desc: '예년에 관심이 오르기 시작한 주가 앞으로 1~12주 안인 품목',
+        basis: `예년 상승 시작 주 (과거 연도 중앙값, 쇼핑 클릭 · 단감·마늘은 검색) · 이번 주 ISO ${NOW_WEEK}주 기준 1~12주 뒤`,
         items: season, judge: [],
-        row: i => `준비 ${range(i.prep)} · 성수기 ${range(i.peak)}`, val: i => (soonest(i) === 0 ? '지금 준비' : soonest(i) + '개월 뒤 준비'),
+        row: i => `예년 ${i.onset.week}주부터 관심 상승 · ${onsetText(i)}`, val: i => onsetText(i),
         questions: [`다가오는 시즌 품목(${names(season)})의 준비 시기를 비교해 줘`, `${season[0] ? season[0].name : ''} 성수기 전에 확인할 점을 정리해 줘`] },
       { id: 'growth', title: '거래와 관심이 함께 늘고 있어요', metric: '시장 성장률 / 관심(다른 품목 대비)',
         desc: '시장도 커지고, 관심도 다른 품목보다 높은 품목',
@@ -133,11 +154,11 @@
   const uNames = sigById.surge.items;
   const last = l => l[l.length - 1].name;
   const HEADLINE_HTML = uNames.length
-    ? `이번 주 <b>${esc(dotNames(uNames))}</b>의 관심이 예년 같은 시기보다 크게 올랐어요.`
+    ? `이번 주 <b>${esc(dotNames(uNames))}</b>의 관심이 다른 품목보다 갑자기 늘었어요.`
     : `이번 주 <b>${esc(dotNames(gNames))}</b>${josa(last(gNames), '은', '는')} 시장과 관심이 함께 오르고 있어요.`;
-  const SUMMARY_HTML = `<b>${esc(dotNames(uNames))}</b>${josa(last(uNames), '은', '는')} 예년 같은 시기보다 관심이 크게 올랐어요. ` +
+  const SUMMARY_HTML = `<b>${esc(dotNames(uNames))}</b>${josa(last(uNames), '은', '는')} 다른 품목보다 관심이 갑자기 늘었어요. ` +
     `<b>${esc(dotNames(gNames))}</b>${josa(last(gNames), '은', '는')} 시장과 관심이 함께 오르는 흐름이고, ` +
-    `<b>${esc(dotNames(sNames))}</b>${josa(last(sNames), '은', '는')} 준비 시기가 다가와요.`;
+    `<b>${esc(dotNames(sNames))}</b>${josa(last(sNames), '은', '는')} 곧 찾는 사람이 늘어나는 시기예요.`;
 
   /* ================================================================
    * 4. Simulated research engine
@@ -328,7 +349,7 @@
     if (list.length) charts.push({ id: chartId, items: list });
     SECS.push(['비즈니스 분석', `<ul>${list.map(it => `<li>${esc(it.name)}: 시장 성장 ${pctText(it.marketGrowth)} (최근 12개월), 최근 가격 ${won(it.priceLatest)}, 가격 변동성 ${it.volatility.toFixed(1)}% ${ev(it, 'biz')}${it.priceGap ? ` · <span class="neg">${esc(it.priceGap)}</span>` : ''}</li>`).join('')}</ul>
       ${list.length ? `<div class="card chart-card"><div class="small">월별 시장 가격 (원/kg, 24개월) ${syn}</div><div class="chart" id="${chartId}"></div></div>` : ''}
-      <p class="small">시장 가격은 시장 평균 판매가이며 매입 원가나 마진이 아니에요.</p>`]);
+      <p class="small">시장 가격은 KAMIS 도매가 기준이며 매입 원가나 마진이 아니에요.</p>`]);
 
     SECS.push(['마케팅 분석', `<ul>${all.map(it => `<li>${esc(it.name)}: 관심 다른 품목 대비 ${pctText(it.relInterest)} (작년 대비 원래 값 ${pctText(it.yoyInterest)}) ${ev(it, 'mkt')}</li>`).join('')}</ul>
       <div class="season-table">${seasonHead()}${all.map(it => `<div class="season-row"><span>${esc(it.name)}</span>${seasonBand(it)}</div>`).join('')}${seasonLegend}</div>
@@ -375,8 +396,8 @@
         ${ids.length >= 2 ? `<a class="rcmp-link" href="#compare" data-cmp-set="${ids.join(',')}">후보 비교에서 열기 ›</a>` : ''}</div>`;
     return top + groups.map(g => {
       return `<div class="rcmp-group"><div class="rcmp-head"><b>${esc(g.name)}</b> <span class="small">${g.items.length}개</span></div>
-        <div class="table-wrap"><table><thead><tr><th>품목</th><th>소싱 등급</th><th class="num">시장 성장</th><th class="num">관심 (다른 품목 대비)</th><th class="num">관심 모멘텀 (3개월)</th><th>최근 주 관심</th><th>성수기</th><th class="num">데이터 커버리지</th><th>근거 상태</th></tr></thead>
-        <tbody>${g.items.map(it => `<tr id="row-${r.id}-${it.id}"><td>${itemLink(it)}</td><td>${gradeBadge(it.grade)}</td><td class="num">${pct(it.marketGrowth)}</td><td class="num">${pct(it.relInterest)}</td><td class="num">${pct(it.momentum)}</td><td>${it.surge ? `예년의 ${it.surge.toFixed(1)}배` : '<span class="na-text">급상승 아님</span>'}</td><td>${range(it.peak)}</td><td class="num">${it.coverage}%</td><td>${evidenceState(it)}</td></tr>`).join('')}</tbody></table></div></div>`;
+        <div class="table-wrap"><table><thead><tr><th>품목</th><th>소싱 등급</th><th class="num">시장 성장</th><th class="num">관심 (다른 품목 대비)</th><th class="num">관심 모멘텀 (3개월)</th><th>최근 2주 관심 (다른 품목 대비)</th><th>성수기</th><th class="num">데이터 커버리지</th><th>근거 상태</th></tr></thead>
+        <tbody>${g.items.map(it => `<tr id="row-${r.id}-${it.id}"><td>${itemLink(it)}</td><td>${gradeBadge(it.grade)}</td><td class="num">${pct(it.marketGrowth)}</td><td class="num">${pct(it.relInterest)}</td><td class="num">${pct(it.momentum)}</td><td>${it.surge ? surgeText(it) : '<span class="na-text">급상승 아님</span>'}</td><td>${range(it.peak)}</td><td class="num">${it.coverage}%</td><td>${evidenceState(it)}</td></tr>`).join('')}</tbody></table></div></div>`;
     }).join('') + `<p class="small">${all.length > 4 ? '후보 비교에는 N/A를 뺀 앞 4개 품목이 담겨요.' : 'N/A 품목은 후보 비교에 담지 않아요.'}</p>`;
   }
   /** 리포트 '품목 요약' — 상품 인텔리전스 핵심 숫자를 품목별 카드로. */
@@ -410,10 +431,10 @@
         `${n}개 품목(${nm})을 다뤄요.`,
         run.simulation ? '마진·손익은 예측하지 않고 도입 시뮬레이션으로 안내해요.' : ''
       ], '보고용 결론 문장, 출처 표기'),
-      sec('후보 비교 요약', `${n}개 품목 비교 표`, [], '대분류별 표, 관심 모멘텀·최근 주 관심·커버리지·근거 상태 열, [후보 비교에서 열기]'),
+      sec('후보 비교 요약', `${n}개 품목 비교 표`, [], '대분류별 표, 관심 모멘텀·최근 2주 관심·커버리지·근거 상태 열, [후보 비교에서 열기]'),
       sec('품목 요약', '상품 인텔리전스 핵심', [], '대표 키워드, [상품 인텔리전스에서 자세히]'),
       sec('비즈니스 분석', '거래(시장) 성장과 시장 가격', list.map(it => `${it.name}: 거래 ${pctText(it.marketGrowth)} · 시장 가격 ${it.priceLatest.toLocaleString('ko-KR')}원/kg · 가격 ${lv(it, 'stable') === '상위' ? '안정적' : lv(it, 'stable') === '하위' ? '변동 큼' : '보통'}`), '24개월 시장 가격 그래프, 해석 문장'),
-      sec('마케팅 분석', '관심과 시즌', all.map(it => `${it.name}: 관심 ${pctText(it.relInterest)} (다른 품목 대비)${it.surge ? ` · 최근 주 예년의 ${it.surge.toFixed(1)}배` : ''} · 성수기 ${range(it.peak)}${it.prep.length ? ` · ${range(it.prep)} 준비` : ''}`), '12개월 시즌 띠, 원래 값(작년 대비) 설명'),
+      sec('마케팅 분석', '관심과 시즌', all.map(it => `${it.name}: 관심 ${pctText(it.relInterest)} (다른 품목 대비)${it.surge ? ` · 최근 2주 관심 급상승(${surgeText(it)})` : ''} · 성수기 ${range(it.peak)}${it.prep.length ? ` · ${range(it.prep)} 준비` : ''}`), '12개월 시즌 띠, 원래 값(작년 대비) 설명'),
       sec('소싱 등급 설명', '품목별 등급과 이유', list.map(it => `${it.name}: ${it.grade} — 거래 ${lv(it, 'growth')} · 관심 ${lv(it, 'interest')} · 가격 안정 ${lv(it, 'stable')}`).concat(naList.map(it => `${it.name}: N/A — ${it.naReason}`)), '기준별 순위와 설명'),
       sec('근거 자료·출처', '사용할 데이터', [`거래(시장): BS01 · ${D.meta.marketPeriod}`, `관심: MK01 데이터랩 쇼핑인사이트 파생 · ${D.meta.interestPeriod}`, '시장 가격: KAMIS · 24개월'], '문장마다 출처 표기'),
       sec('리스크·한계', '확인할 점', all.filter(it => it.concerns.length).map(it => `${it.name}: ${it.concerns.join(' · ')}`).concat(['공통: 관심 지수는 판매량이 아니고, 시장 가격은 매입 원가가 아니에요']), ''),
@@ -448,7 +469,7 @@
         ${tbl(['품목', '거래 (시장 성장)', '최근 시장 가격', '가격 안정'], list.map(it => [`<b>${esc(it.name)}</b>`, pct(it.marketGrowth), won(it.priceLatest), `${lv(it, 'stable')} · 변동성 ${it.volatility.toFixed(1)}%`]), [1, 2])}</section>
 
       <section class="ol-sec">${head(5, '마케팅 분석')}
-        ${tbl(['품목', '관심 (다른 품목 대비)', '최근 주 (예년 대비)', '성수기', '준비 시작'], all.map(it => [`<b>${esc(it.name)}</b>`, pct(it.relInterest), it.surge ? `${it.surge.toFixed(1)}배` : '—', range(it.peak), it.prep.length ? range(it.prep) : '—']), [1])}</section>
+        ${tbl(['품목', '관심 (다른 품목 대비)', '최근 2주 (직전 12주 대비)', '성수기', '준비 시작'], all.map(it => [`<b>${esc(it.name)}</b>`, pct(it.relInterest), it.surge ? `${it.surge.toFixed(1)}배` : '—', range(it.peak), it.prep.length ? range(it.prep) : '—']), [1])}</section>
 
       <section class="ol-sec">${head(6, '소싱 등급 설명')}
         ${tbl(['품목', '등급', '거래', '관심', '가격 안정'], all.map(it => it.grade === 'N/A'
@@ -656,15 +677,12 @@
     const lead = (signals.length
       ? `이번 주 ${signals.map(sg => `<b>'${esc(sg.title)}'</b>`).join(', ')} 브리핑에 올랐어요.`
       : '이번 주 브리핑에는 오르지 않았어요.')
-      + (it.surge ? ` <span class="lead-sub">최근 주 관심이 예년 같은 주의 <b>${it.surge.toFixed(1)}배</b>예요(${esc(it.surgeSince)} 주부터).</span>` : '');
-    const maxR = it.surge ? Math.max.apply(null, it.surgeWeeks.map(w => w.ratio)) : 0;
+      + (it.surge ? ` <span class="lead-sub">최근 2주 관심이 다른 품목보다 갑자기 늘었어요 (<b>${surgeText(it)}</b>, ${esc(D.meta.surgeRefWeeks)}).</span>` : '');
     const surgeBox = it.surge ? `
       <div class="surge-box">
-        <div class="surge-text"><b>최근 몇 주 사이 관심이 갑자기 늘었어요</b>
+        <div class="surge-text"><b>최근 2주 사이 다른 품목보다 관심이 갑자기 늘었어요 ${shipBadge(it)}</b>
+          <span>${surgeText(it)} (다른 품목과 비교한 값) · 기준 주 ${esc(D.meta.surgeRefWeeks)}${it.surge < SURGE_BOUNDARY ? ' · 경계 품목: 다음 주 계산에서 빠질 수 있어요' : ''}</span>
           <span>아래 '관심'은 최근 3개월 평균이라, 최근 몇 주의 급상승이 아직 덜 반영됐어요.</span></div>
-        <div class="surge-chart"><span class="wk-bars lg" role="img" aria-label="최근 8주 예년 대비 ${it.surgeWeeks.map(w => w.ratio).join(', ')}배">${it.surgeWeeks.map(w => `<i style="height:${Math.round(w.ratio / maxR * 100)}%" class="${w.ratio >= 1.8 ? 'hi' : ''}" title="${w.week} 예년의 ${w.ratio}배"></i>`).join('')}</span>
-          <span class="wk-axis"><span>${esc(it.surgeWeeks[0].week)}</span><span>${esc(it.surgeWeeks[it.surgeWeeks.length - 1].week)}</span></span>
-          <span class="small">최근 8주 · 예년 같은 주 대비</span></div>
       </div>` : '';
     const st = levelOf(RANKS.stable(it));
     const rows = [
@@ -705,7 +723,7 @@
         <div>
           <h3 class="it-h">시장 가격 <span class="it-verdict">최근 ${won(it.priceLatest)}</span></h3>
           <div class="chart" id="${chartId}"></div>
-          <p class="it-note">${it.priceGap ? esc(it.priceGap) + ' · ' : ''}시장 평균 판매가이며 매입 원가가 아니에요.</p>
+          <p class="it-note">${it.priceGap ? esc(it.priceGap) + ' · ' : ''}KAMIS 도매가 기준이며 매입 원가가 아니에요.</p>
         </div>
         <div>
           <h3 class="it-h">시즌 <span class="it-verdict">${it.peak.length ? `성수기 ${range(it.peak)}${it.prep.length ? ` · ${range(it.prep)} 준비` : ''}` : '연중'}</span></h3>
@@ -853,7 +871,7 @@
     const card = (sg, k) => `
       <button type="button" class="sig-card sig-${sg.id}" data-open="${sg.id}" data-pos="${k}" aria-label="${esc(sg.title)} 브리핑 상세 보기">
         ${head(sg)}
-        ${sg.items.length ? `<ul class="sig-top">${sg.items.map((it, i) => `<li><span class="nm-wrap"><span class="nm">${esc(it.name)}</span>${gradeBadge(it.grade)}</span><span class="sv">${esc(sg.val(it))}</span></li>`).join('')}</ul>`
+        ${sg.items.length ? `<ul class="sig-top">${sg.items.map((it, i) => `<li><span class="nm-wrap"><span class="nm">${esc(it.name)}</span>${gradeBadge(it.grade)}${sg.id === 'surge' ? shipBadge(it) : ''}</span><span class="sv">${esc(sg.val(it))}</span></li>`).join('')}</ul>`
           : '<span class="sig-empty">이번 주 해당 품목이 없어요</span>'}
       </button>`;
     const ORDER = ['surge', 'season', 'growth'];
@@ -992,18 +1010,20 @@
     }
     let table = '', notes = '';
     if (sg.id === 'surge') {
-      const maxR = Math.max.apply(null, sg.items.flatMap(it => it.surgeWeeks.map(w => w.ratio)));
-      table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th class="num">예년 같은 주 대비</th><th>최근 8주 추이</th><th>오르기 시작</th><th class="num">관심 (다른 품목 대비, 3개월)</th><th>비고</th></tr></thead><tbody>
+      table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th class="num">최근 2주 ÷ 직전 12주</th><th>출하 시즌</th><th class="num">관심 (다른 품목 대비, 3개월)</th><th>비고</th></tr></thead><tbody>
         ${sg.items.map(it => `<tr><td>${itemBadge(it)}</td><td class="num"><b class="pos">×${it.surge.toFixed(1)}</b></td>
-          <td><span class="wk-bars" role="img" aria-label="${esc(it.name)} 최근 8주 예년 대비 ${it.surgeWeeks.map(w => w.ratio).join(', ')}배">${it.surgeWeeks.map(w => `<i style="height:${Math.round(w.ratio / maxR * 100)}%" class="${w.ratio >= 1.8 ? 'hi' : ''}" title="${w.week} ×${w.ratio}"></i>`).join('')}</span></td>
-          <td>${esc(it.surgeSince)} 주부터</td><td class="num">${pct(it.relInterest)}</td>
-          <td class="small">${it.peak.length && it.peak.includes(12) ? '제철과 겹침 — 계절 효과를 뺀 값' : '제철 아님'}</td></tr>`).join('')}
-        </tbody></table></div><span class="small legend-row"><i class="wk-key"></i>예년 같은 주 대비 배수 (막대가 진할수록 1.8배 이상)</span>`;
+          <td>${shipBadge(it) || '<span class="small">배지 없음</span>'} <span class="small">${esc(shipText(it))}${shipSrc(it) ? ' · ' + shipSrc(it) : ''}</span></td>
+          <td class="num">${pct(it.relInterest)}</td>
+          <td>${it.surge < SURGE_BOUNDARY ? `<span class="boundary" title="기준(${SURGE_MIN}배)에 가까워 다음 주 계산에서 빠질 수 있어요">경계 품목 ⓘ</span>` : ''}</td></tr>`).join('')}
+        ${D.meta.surgeExcluded.length ? `<tr class="group-row"><td colspan="5">기준을 넘었지만 뺀 품목</td></tr>${D.meta.surgeExcluded.map(x => `<tr class="judge"><td>${esc(x.name)}</td><td class="num">×${x.ratio.toFixed(1)}</td><td colspan="3" class="small">${esc(x.reason)}</td></tr>`).join('')}` : ''}
+        </tbody></table></div>`;
       notes = `<ul class="ev-notes">
-        <li>ⓘ 예년 같은 주와 비교해서 매년 반복되는 제철 상승(계절 효과)은 빼고 봐요. 그래서 제철 시작만으로는 급상승에 잡히지 않아요.</li>
-        <li>ⓘ 선정 규칙: 이번 주 관심이 예년 같은 주의 1.8배 이상, 높은 순 최대 3개.</li>
-        <li>ⓘ 왜 올랐는지(뉴스·가격 변동·방송 등)는 데이터에 없어요. 원인은 질문해서 근거 문서로 확인하세요.</li>
-        <li>ⓘ 급상승은 가격·재고가 금방 움직일 수 있어 가장 먼저 확인할 신호예요. 관심 지수는 판매량이 아니에요.</li></ul>`;
+        <li>ⓘ 예년 같은 주와 비교해 매년 반복되는 계절 상승을 빼고, 16개 품목 중앙값으로 나눠 다른 품목과 비교해요. 그래서 시즌 시작만으로는 급상승에 잡히지 않아요.</li>
+        <li>ⓘ 선정 규칙: 최근 2주(${esc(D.meta.surgeRefWeeks)}) 평균이 직전 12주 평균의 ${SURGE_MIN}배 이상, 높은 순 최대 3개. 저검색량 품목은 빼요. 다 끝난 주만 써요.</li>
+        <li>ⓘ 모든 품목의 관심이 예년보다 낮아서 "예년의 n배"로 읽으면 안 돼요. 배수는 다른 품목과 비교한 값의 변화예요.</li>
+        <li>ⓘ 경계 품목: ${SURGE_MIN}~${SURGE_BOUNDARY}배 미만이라 다음 주 계산에서 빠질 수 있어요. 선정에는 영향이 없어요.</li>
+        <li>ⓘ 배지는 출하 기준이에요. <b>제철</b>: ${esc(BADGE_HELP['제철'])} <b>제철 끝물</b>: ${esc(BADGE_HELP['제철 끝물'])} 연중 출하 품목과 시즌이 끝난 품목에는 붙지 않아요.</li>
+        <li>ⓘ 왜 올랐는지(뉴스·가격 변동·방송 등)는 데이터에 없어요. 원인은 질문해서 근거 문서로 확인하세요. 관심 지수는 판매량이 아니에요.</li></ul>`;
     } else if (sg.id === 'growth') {
       table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th class="num">시장 성장</th><th class="num">관심 (다른 품목 대비)</th><th class="num">관심 (작년 대비, 원래 값)</th><th>비고</th></tr></thead><tbody>
         ${sg.items.map(it => `<tr><td>${itemBadge(it)}</td><td class="num">${pct(it.marketGrowth)}</td><td class="num">${pct(it.relInterest)}</td><td class="num">${pct(it.yoyInterest)}</td><td>${isBoundary(it) ? '<span class="boundary" title="값이 0에 가까워 다음 계산에서 바뀔 수 있어요">경계 품목 ⓘ</span>' : ''}</td></tr>`).join('')}
@@ -1015,10 +1035,14 @@
         <li>ⓘ 경계 품목: 시장이나 관심이 +3%p 미만이라 값이 0에 가까워 다음 계산에서 바뀔 수 있어요. 선정에는 영향이 없어요.</li>
         <li>선정 규칙: 시장 성장 &gt; 0 이고 관심(다른 품목 대비) &gt; 0, 관심 높은 순 최대 3개. 시장 값이 없는 품목은 후보가 아니에요.</li></ul>`;
     } else if (sg.id === 'season') {
-      table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th>준비 시작</th><th>성수기</th><th>시작까지</th><th>12개월</th></tr></thead><tbody>
-        ${sg.items.map(it => { const n = soonest(it); return `<tr><td>${itemBadge(it)}</td><td>${range(it.prep)}</td><td>${range(it.peak)}</td><td>${n === 0 ? '지금' : n + '개월 뒤'}</td><td>${seasonBand(it)}</td></tr>`; }).join('')}
-        </tbody></table></div>${seasonLegend}`;
-      notes = '<ul class="ev-notes"><li>ⓘ 과거 2년 패턴 기준이에요. 올해 수요를 예측하지 않아요.</li></ul>';
+      table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th>예년 상승 시작</th><th>시작까지</th><th>기준</th><th>출하 시기</th></tr></thead><tbody>
+        ${sg.items.map(it => `<tr><td>${itemBadge(it)}</td><td>ISO ${it.onset.week}주</td><td><b>${esc(onsetText(it))}</b></td><td class="small">${esc(it.onset.basis)}</td>
+          <td class="small">${esc(shipText(it))}${shipSrc(it) ? ' · ' + shipSrc(it) : ''}</td></tr>`).join('')}
+        </tbody></table></div>`;
+      notes = `<ul class="ev-notes">
+        <li>ⓘ 카드는 관심(수요) 기준이에요. 관심이 출하보다 먼저 오르면 준비할 시간이 생겨요. 출하 시기는 [근거 보기]에만 보여 주고 배지는 붙이지 않아요.</li>
+        <li>ⓘ 과거 연도의 상승 시작 주 중앙값이에요. 올해 수요를 예측하지 않아요. 4주 안이면 '지금 준비'로 보여요.</li>
+        <li>ⓘ 단감·마늘은 검색이 쇼핑보다 먼저 올라서 검색 기준이에요. 해마다 시작 주가 일정하지 않은 품목(무·양파)은 빼요.</li></ul>`;
     } else if (sg.id === 'gaps') {
       table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th>비어 있는 값</th><th>사유</th><th>영향</th></tr></thead><tbody>
         ${sg.items.map(it => `<tr><td>${itemBadge(it)}</td><td>${it.naReason ? '시장 성장률' : '시장 가격'}</td><td class="small">${esc(it.naReason || it.priceGap)}</td><td class="small">${it.naReason ? '등급 N/A · 동반 상승 판단 불가' : '변동성은 나머지 21개월로 계산'}</td></tr>`).join('')}
@@ -1671,7 +1695,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
       if (it.volatility < 15) why.push(`가격 변동성(${it.volatility.toFixed(1)}%)이 낮아 가격 흐름이 안정적이에요.`);
       if (it.momentum > 5) why.push(`최근 3개월 모멘텀(${pctText(it.momentum)})이 강해요.`);
     }
-    if (it.surge) why.push(`최근 주 관심이 예년 같은 주의 ${it.surge.toFixed(1)}배예요.`);
+    if (it.surge) why.push(`최근 2주 관심이 다른 품목보다 갑자기 늘었어요(${surgeText(it)}).`);
     if (it.momentum < -15) concern.push(`최근 3개월 모멘텀이 ${pctText(it.momentum)}로 줄었어요. 성수기(${range(it.peak)})가 지난 영향인지 확인이 필요해요.`);
     if (it.seasonality >= 0.18) concern.push(`계절성이 강해요(강도 ${it.seasonality}, 성수기 ${range(it.peak)}).`);
     it.concerns.forEach(x => concern.push(x + '.'));
@@ -1774,7 +1798,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
         <div class="grid g5">
           ${tile('최근 12개월 거래량', num0(it.volumeLast12), '톤', '2025-11 ~ 2026-10')}
           ${tile('거래 성장률', pct(it.marketGrowth), '', '직전 12개월 대비')}
-          ${tile('최근 3개월 평균 가격', num0(it.price3), '원/kg', '시장 평균 판매가')}
+          ${tile('최근 3개월 평균 가격', num0(it.price3), '원/kg', 'KAMIS 도매가 기준')}
           ${tile('가격 전년 동기 대비', pct(it.priceYoY), '', '최근 3개월')}
           ${tile('가격 변동성', it.volatility.toFixed(1) + '%', '', '24개월 변동계수(CV)')}
         </div>
@@ -1782,7 +1806,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           <div class="card chart-card"><h3>월별 도매 거래량</h3><p class="small">톤/월 · 데이터 범위 ${it.marketGrowth === null ? '없음' : per}</p><div id="ch-mkt"></div></div>
           <div class="card chart-card"><h3>시장 가격 추이</h3><p class="small">원/kg · 데이터 범위 ${per}${it.priceGap ? ' · 빈 구간은 결측' : ''}</p><div id="ch-price"></div></div>
         </div>
-        <div class="card" style="margin-top:16px"><h3>시장 환경</h3><p>${esc(it.environment)}</p><p class="small">시장 가격은 시장 평균 판매가이며, 개별 사업자의 매입 원가나 마진으로 해석하지 않아요.</p></div>
+        <div class="card" style="margin-top:16px"><h3>시장 환경</h3><p>${esc(it.environment)}</p><p class="small">시장 가격은 KAMIS 도매가 기준이며, 개별 사업자의 매입 원가나 마진으로 해석하지 않아요.</p></div>
       </section>
 
       <section class="section intel-sec" id="sec-mkt">
@@ -1794,7 +1818,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           ${tile('계절성 강도', it.seasonality, '', '0 = 계절성 없음')}
           ${tile('관심 피크 월', it.peak.length ? range(it.peak) : '연중', '', '계절 지수 기준')}
         </div>
-        ${it.surge ? `<div class="notice warn" style="margin-top:12px"><b>최근 주 관심 급상승</b> · 예년 같은 주의 ${it.surge.toFixed(1)}배예요(${esc(it.surgeSince)} 주부터). 위 지표는 3개월 평균이라 최근 몇 주의 급상승이 덜 반영됐어요.</div>` : ''}
+        ${it.surge ? `<div class="notice warn" style="margin-top:12px"><b>최근 2주 관심 급상승</b> · 다른 품목보다 갑자기 늘었어요(${surgeText(it)}, ${esc(D.meta.surgeRefWeeks)}). 위 지표는 3개월 평균이라 최근 몇 주의 급상승이 덜 반영됐어요.</div>` : ''}
         <div class="grid g2" style="margin-top:16px">
           <div class="card chart-card"><h3>소비자 관심 추이</h3><p class="small">상대 지수 · 데이터 범위 ${per} · 판매량·구매 확률·점유율 아님</p><div id="ch-int"></div></div>
           <div class="card chart-card"><h3>월별 계절 지수</h3><p class="small">100 = 평균 수준</p><div id="ch-season"></div><p class="small">막대 = 계절 지수 − 100 (기준선 0 = 평균 수준)</p></div>
@@ -2040,7 +2064,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           ${row('최근 12개월 거래량', c => (c.volumeLast12 === null ? NA : num0(c.volumeLast12) + '톤'))}
           ${row('관심 (다른 품목 대비)', c => pct(c.relInterest))}
           ${row('관심 모멘텀 (3개월)', c => pct(c.momentum))}
-          ${row('최근 주 관심', c => (c.surge ? `<b>예년의 ${c.surge.toFixed(1)}배</b>` : '<span class="na-text">급상승 아님</span>'))}
+          ${row('최근 2주 관심 (다른 품목 대비)', c => (c.surge ? `<b>${surgeText(c)}</b>` : '<span class="na-text">급상승 아님</span>'))}
           ${row('가격 변동성 (CV)', c => c.volatility.toFixed(1) + '%')}
           ${row('최근 3개월 평균 가격', c => (c.price3 === null ? NA : num0(c.price3) + '원/kg'))}
           ${row('계절성 강도 · 피크', c => `${c.seasonality} · ${c.peak.length ? range(c.peak) : '연중'}`)}
@@ -2184,6 +2208,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
         <div class="card"><h2>반영한 결정</h2><ul class="plain">
           <li>왼쪽 메뉴는 AI 소싱 · 대화 기록 두 개 (상품 탐색·상품 인텔리전스·후보 비교 메뉴 삭제)</li>
           <li>이번 주 AI 요약 아래에 신호 카드 3개(관심 급상승 · 다가오는 시즌 · 성장·관심 동반 상승) · 품목 이름이 곧 키워드</li>
+          <li>신호 기준 (MARKETING_ANALYTICS v0.8): 관심 급상승 = 다른 품목 대비 관심의 최근 2주 ÷ 직전 12주 1.6배 이상(저검색량 제외, 1.6~1.7배 경계 품목) · '제철'·'제철 끝물' 배지는 출하 시즌(BS02) 기준 · 다가오는 시즌 = 예년 상승 시작 주가 1~12주 뒤(4주 안 '지금 준비', 그 뒤 'n주 뒤 시작'), 배지 없이 [근거 보기]에 출하 시기</li>
           <li>[근거 보기] = 신호 하나를 크게 펼친 화면 + 위쪽 가로 탭 + 탭에 맞춘 예상 질문</li>
           <li>브리핑 질문을 누르면 질문창에 들어감 (쓰던 내용이 있으면 제안 줄로), 자동 실행 없음</li>
           <li>질문하면 대화 기록의 새 대화 › [초안]으로 이동 — 초안은 10개 섹션에 무엇이 들어갈지 보여 주는 구성안, [리포트 생성하기]를 누르면 내용을 채움</li>
