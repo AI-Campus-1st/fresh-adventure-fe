@@ -256,12 +256,12 @@
     const rec = S.reviews[it.id];
     const newer = sm.source === 'review' && rec && rec.versions.length > sm.version;
     const srcLine = sm.source === 'question' ? '가정 출처: 질문에 입력한 값' : sm.source === 'draft' ? '가정 출처: 초안에서 입력한 값' : `가정 출처: 도입 검토 기록 v${sm.version} (${esc(sm.at)} 저장)${newer ? ' · <b class="neg">더 최신 기록 있음</b>' : ''}`;
-    const diff = res.state === 'ok' && k ? (res.C - k.wholesale) / k.wholesale : null;
+    const diff = res.state === 'ok' && kamisReal(k) ? (res.C - k.wholesale) / k.wholesale : null;
     return `<p class="small">${esc(it.name)} · ${srcLine}</p>
       <div class="table-wrap"><table><tbody>
         <tr><td class="rk-c">가정</td><td>판매가 ${a.P ? won0(+a.P) + '/kg' : '—'} (${esc(a.srcP)}) · 매입가 ${a.C ? won0(+a.C) + '/kg' : '—'} (${esc(a.srcC)}) · 예상 판매량 ${a.Q ? (+a.Q).toLocaleString('ko-KR') + 'kg' : '—'} (${esc(a.srcQ)}) · ${a.F ? '고정비 ' + won0(+a.F) : '고정비 미반영'}</td></tr>
         <tr><td class="rk-c">계산</td><td>${res.state === 'ok' ? `예상 매출 ${won0(res.rev)} · 마진율 ${pct1(res.margin)} · 참고 초도 발주 ${won0(res.amt)} (확정 아님) · 손익분기 ${res.be.toLocaleString('ko-KR')}kg (${pct1(res.beRate)})` : '계산할 수 없어요 (값 확인 필요)'}</td></tr>
-        <tr><td class="rk-c">시장 참고값</td><td>${k ? `KAMIS 도매가 ${won0(k.wholesale)}/kg${diff !== null ? ` · 입력 매입가가 ${Math.abs(diff * 100).toFixed(1)}% ${diff >= 0 ? '높아요' : '낮아요'} (참고)` : ''} · 시장 도매가 ≠ 매입 원가` : '참고값 없음'}</td></tr>
+        <tr><td class="rk-c">시장 참고값</td><td>${k ? `KAMIS 도매가 ${won0(k.wholesale)}/kg${k.sample ? ' (예시 값 · 실제 값 연결 전)' : ''}${diff !== null ? ` · 입력 매입가가 ${Math.abs(diff * 100).toFixed(1)}% ${diff >= 0 ? '높아요' : '낮아요'} (참고)` : ''} · 시장 도매가 ≠ 매입 원가` : '참고값 없음'}</td></tr>
         <tr><td class="rk-c">검토 포인트</td><td>${pts.length ? pts.map(x => `<b>${x.id}</b> ${esc(x.text)}`).join('<br>') : '해당 없음 (도입해도 된다는 뜻은 아니에요)'}</td></tr>
       </tbody></table></div>
       <p class="small">MD가 입력한 가정에 따른 계산이며, 예측이나 추천이 아니에요. 등급과 검토 구분에는 쓰지 않아요.${mode === 'report' ? '' : ` <a href="#review-${it.id}">도입 검토 기록에서 자세히 ›</a>`}</p>`;
@@ -1063,7 +1063,10 @@
    * Results are "MD 입력 가정에 따른 계산", never predictions. Not used for grades or briefing. */
   const TODAY = new Date('2026-12-07T00:00:00');
   const KAMIS_DATE = '2026-10-31';
-  const kamisOf = it => (it.priceLatest ? { retail: it.priceLatest, wholesale: Math.round(it.priceLatest * 0.68 / 10) * 10 } : null);
+  // KAMIS reference = wholesale only (API_SPEC prices/monthly; fe #14). Until the API is connected the value is the
+  // synthetic market price, marked as an example: no retail price, no estimate, and no comparison (P5) against it.
+  const kamisOf = it => (it.priceLatest ? { wholesale: it.priceLatest, sample: true } : null);
+  const kamisReal = k => !!k && !k.sample;
   const SRC_OPTS = { P: ['경쟁몰 조사', '기존 판매가', '내 추정'], C: ['공급사 견적', '기존 거래 단가', '내 추정'], Q: ['비슷한 상품 실적', '내 추정'], F: ['견적', '내 추정'] };
   const STATUS = ['초안', '검토 중', '보류', '결재 요청'];
   const won0 = v => Math.round(v).toLocaleString('ko-KR') + '원';
@@ -1084,7 +1087,7 @@
     if (r.state === 'ok' && r.beRate >= 0.7 && r.beRate <= 1) out.push({ id: 'P2', cell: '③', text: `손익분기 판매율이 ${pct1(r.beRate)}로 70% 이상이에요.` });
     if (r.state === 'ok' && r.P <= r.C) out.push({ id: 'P3', cell: '②③', text: '판매가가 매입가 이하예요. 가정한 조건에서 마진율이 0% 이하예요.' });
     if (r.state === 'ok' && r.beRate > 1) out.push({ id: 'P4', cell: '③', text: `손익분기 판매율이 ${pct1(r.beRate)}예요. 가정한 수량을 모두 팔아도 손익분기에 못 미치는 계산이에요.` });
-    if (r.state === 'ok' && k) { const d = (r.C - k.wholesale) / k.wholesale; if (Math.abs(d) >= 0.3) out.push({ id: 'P5', cell: '②④', text: `입력 매입가와 시장 도매가 차이가 ${d > 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)}%예요 (참고).` }); }
+    if (r.state === 'ok' && kamisReal(k)) { const d = (r.C - k.wholesale) / k.wholesale; if (Math.abs(d) >= 0.3) out.push({ id: 'P5', cell: '②④', text: `입력 매입가와 시장 도매가 차이가 ${d > 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)}%예요 (참고).` }); }
     if (it.grade === 'N/A') out.push({ id: 'P6', cell: '①', text: `소싱 등급이 N/A예요 (${it.naReason}).` });
     const old = ['P', 'C', 'Q', 'F'].filter(x => { const g = age(a['date' + x]); return g !== null && g >= 30 && !(x === 'F' && (a.F === '' || a.F == null)); });
     if (old.length) out.push({ id: 'P7', cell: '②', text: `확인 날짜가 30일 이상 지난 가정이 있어요 (${old.map(x => ({ P: '판매가', C: '매입가', Q: '예상 판매량', F: '고정비' }[x])).join(', ')}).` });
@@ -1130,8 +1133,8 @@
 
         <section class="it-sec"><h3 class="it-h">② 내 가정으로 계산하기 <span class="it-verdict">모두 MD가 직접 입력</span></h3>
           <div class="sim-grid">
-            ${field('P', '판매가 P', '원/kg', k ? `<p class="sim-ref">참고: KAMIS 소매가 ${won0(k.retail)}/kg · ${KAMIS_DATE} 조사 · 자동으로 채우지 않아요</p>` : '<p class="sim-ref">참고값 없음</p>')}
-            ${field('C', '매입가 C', '원/kg', k ? `<p class="sim-ref">참고: KAMIS 도매가 ${won0(k.wholesale)}/kg · ${KAMIS_DATE} 조사 · <b>시장 도매가 ≠ 매입 원가</b></p>` : '<p class="sim-ref">참고값 없음 · 시장 도매가 ≠ 매입 원가</p>')}
+            ${field('P', '판매가 P', '원/kg', '<p class="sim-ref">참고값 없음</p>')}
+            ${field('C', '매입가 C', '원/kg', k ? `<p class="sim-ref">참고: KAMIS 도매가 ${won0(k.wholesale)}/kg · ${k.sample ? '예시 값 (실제 값 연결 전)' : `${KAMIS_DATE} 조사`} · 자동으로 채우지 않아요 · <b>시장 도매가 ≠ 매입 원가</b></p>` : '<p class="sim-ref">참고값 없음 · 시장 도매가 ≠ 매입 원가</p>')}
             ${field('Q', '예상 판매량 Q', 'kg', '<p class="sim-ref">참고값 없음 — 서비스에는 실제 판매 데이터가 없어요</p>')}
             ${field('F', '고정비 F', '원', '<p class="sim-ref">상세페이지 제작·촬영·입점비 등</p>')}
           </div></section>
@@ -1172,16 +1175,15 @@
           ${r.P <= r.C ? '<p class="sim-na warn">가정한 조건에서 마진율 0% 이하예요.</p>' : ''}
           ${r.beRate > 1 ? '<p class="sim-na warn">가정한 수량을 모두 팔아도 손익분기에 못 미치는 계산이에요.</p>' : ''}`);
       const refEl = document.getElementById('rv-ref');
-      const diff = r.state === 'ok' && k ? (r.C - k.wholesale) / k.wholesale : null;
+      const diff = r.state === 'ok' && kamisReal(k) ? (r.C - k.wholesale) / k.wholesale : null;
       refEl.innerHTML = `<h3 class="it-h">④ 시장 참고값 <span class="it-verdict">시장 도매가 ≠ 매입 원가</span></h3>
         ${k ? `<div class="table-wrap"><table><tbody>
-          <tr><td class="rk-c">KAMIS 소매가</td><td>${won0(k.retail)}/kg · ${KAMIS_DATE} 조사</td></tr>
-          <tr><td class="rk-c">KAMIS 도매가</td><td>${won0(k.wholesale)}/kg · ${KAMIS_DATE} 조사</td></tr>
-          <tr><td class="rk-c">입력 매입가와 차이</td><td>${diff === null ? '<span class="small">매입가를 넣으면 표시해요</span>' : `입력 매입가가 시장 도매가보다 ${Math.abs(diff * 100).toFixed(1)}% ${diff >= 0 ? '높아요' : '낮아요'} (참고)`}</td></tr>
+          <tr><td class="rk-c">KAMIS 도매가</td><td>${won0(k.wholesale)}/kg · ${k.sample ? '예시 값 (실제 값 연결 전)' : `${KAMIS_DATE} 조사`}</td></tr>
+          <tr><td class="rk-c">입력 매입가와 차이</td><td>${diff === null ? `<span class="small">${k.sample ? '실제 도매가가 연결되면 비교해요' : '매입가를 넣으면 표시해요'}</span>` : `입력 매입가가 시장 도매가보다 ${Math.abs(diff * 100).toFixed(1)}% ${diff >= 0 ? '높아요' : '낮아요'} (참고)`}</td></tr>
         </tbody></table></div>` : '<p class="small">참고값 없음</p>'}`;
       const ptEl = document.getElementById('rv-points');
       ptEl.innerHTML = `<h3 class="it-h">검토 포인트 <span class="it-verdict">${pts.length ? `${pts.length}개 해당` : '해당 없음'}</span></h3>
-        <ul class="rv-points">${['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].map(pid => { const hit = pts.find(x => x.id === pid); return `<li class="${hit ? 'hit' : ''}"><b>${pid}</b> ${hit ? esc(hit.text) : `<span class="small">${{ P1: "가정 출처가 '내 추정'인 값", P2: '손익분기 판매율 70% 이상', P3: '판매가 ≤ 매입가', P4: '손익분기 판매율 100% 초과', P5: '매입가와 KAMIS 도매가 차이 ±30% 이상', P6: '등급 N/A 또는 필수 지표 누락', P7: '확인 날짜 30일 이상 지남' }[pid]} — 해당 없음</span>`}</li>`; }).join('')}</ul>
+        <ul class="rv-points">${['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].map(pid => { const hit = pts.find(x => x.id === pid); return `<li class="${hit ? 'hit' : ''}"><b>${pid}</b> ${hit ? esc(hit.text) : pid === 'P5' && !kamisReal(k) ? '<span class="small">매입가와 KAMIS 도매가 차이 ±30% 이상 — 참고값 없음 (실제 도매가 연결 전이라 판정하지 않아요)</span>' : `<span class="small">${{ P1: "가정 출처가 '내 추정'인 값", P2: '손익분기 판매율 70% 이상', P3: '판매가 ≤ 매입가', P4: '손익분기 판매율 100% 초과', P5: '매입가와 KAMIS 도매가 차이 ±30% 이상', P6: '등급 N/A 또는 필수 지표 누락', P7: '확인 날짜 30일 이상 지남' }[pid]} — 해당 없음</span>`}</li>`; }).join('')}</ul>
         <div class="ai-op"><div class="ai-op-head"><b>⑤-1 AI 참고 의견</b> <span class="small">결정 아님</span>
           <button type="button" class="btn sm" id="ai-op-btn">AI 의견 보기</button></div>
           <div id="ai-op-body">${S.aiOpFor === id ? (pts.length
