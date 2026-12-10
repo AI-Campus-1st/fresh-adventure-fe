@@ -1,0 +1,661 @@
+// API response -> chart props (CHART_INTERFACE v0.1 §1, §4, §5; C1–C5). Pure functions: no React, no fetch.
+// The only value change is the display unit (kg -> tonnes, C1); everything else is passed through from the marts.
+// Worked examples with mart values: adapters.examples.md.
+
+import type {
+  ApiMeta,
+  ApiUnits,
+  EvidenceRow,
+  InterestResponse,
+  ItemApi,
+  MarketMonthlyResponse,
+  MarketResponse,
+  OnsetInput,
+  PriceIndexMonthlyResponse,
+  PricesMonthlyResponse,
+  PriceVolatilityResponse,
+} from './apiTypes';
+import type {
+  ChartSourceMeta,
+  CompareBarItem,
+  CompareBarProps,
+  CompareMetric,
+  EvidenceBadge,
+  HeatmapCell,
+  MonthlyPriceLineProps,
+  MonthlyVolumeLineProps,
+  NaCode,
+  Point,
+  PriceIndexHeatmapProps,
+  PriceIndexHeatmapRow,
+  SeasonalityCalendarProps,
+  SeasonalityInterest,
+  SeasonalityShipping,
+  Series,
+  SlotIndex,
+  ValueStatus,
+  Ym,
+  YmPeriod,
+} from './types';
+
+// ---- UI strings (CHART_INTERFACE §4, §5; DESIGN §7) ----
+
+export const NO_TRADE_NOTE = '거래 없음';
+export const NO_DATA_LABEL = '데이터 없음';
+export const PARTIAL_EVIDENCE_LABEL = '근거 일부';
+/** C5 interest row when MK02 has no onset week (무·양파). The mart na_reason stays in `naReason` for the tooltip. */
+export const INTEREST_NA_LABEL = '해마다 시작하는 때가 달라요';
+
+export const DEFAULT_HEATMAP_BREAKS: [number, number, number, number] = [85, 95, 105, 115];
+
+export const COMPARE_METRIC_LABEL: Record<CompareMetric, string> = {
+  growth_pct: '거래 성장률',
+  interest_growth_yoy_rel_pct: '지속 관심 (3개월)', // DESIGN §14.4 screen name (MK01 relative)
+  cv_pct: '가격 변동성',
+};
+
+/** DQ01 indicator_id whose evidence belongs to each C4 metric. */
+export const EVIDENCE_INDICATOR_BY_METRIC: Record<CompareMetric, string> = {
+  growth_pct: 'bs01',
+  interest_growth_yoy_rel_pct: 'mk01_rel',
+  cv_pct: 'bs02',
+};
+
+// ---- Month helpers ----
+
+const YM_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+/** Parse 'YYYY-MM'; throws on any other form. */
+export function parseYm(ym: string): { year: number; month: number } {
+  const m = YM_RE.exec(ym);
+  if (!m) throw new Error(`Invalid ym '${ym}' (expected YYYY-MM)`);
+  return { year: Number(m[1]), month: Number(m[2]) };
+}
+
+export function addMonths(ym: Ym, n: number): Ym {
+  const { year, month } = parseYm(ym);
+  const idx = year * 12 + (month - 1) + n;
+  const y = Math.floor(idx / 12);
+  const mo = (idx % 12) + 1;
+  return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}`;
+}
+
+/** Every month from `from` to `to`, both inclusive. */
+export function monthRange(from: Ym, to: Ym): Ym[] {
+  parseYm(from);
+  parseYm(to);
+  if (from > to) throw new Error(`monthRange: from ${from} is after to ${to}`);
+  const out: Ym[] = [];
+  for (let ym = from; ym <= to; ym = addMonths(ym, 1)) out.push(ym);
+  return out;
+}
+
+function periodOf(yms: Ym[]): YmPeriod | null {
+  if (yms.length === 0) return null;
+  const sorted = [...yms].sort();
+  return { from: sorted[0]!, to: sorted[sorted.length - 1]! };
+}
+
+function samePeriod(a: YmPeriod, b: YmPeriod): boolean {
+  return a.from === b.from && a.to === b.to;
+}
+
+// ---- Small guards ----
+
+function slotAt(i: number): SlotIndex {
+  if (!Number.isInteger(i) || i < 0 || i > 3) throw new Error(`Slot ${i} out of range (max 4 series)`);
+  return i as SlotIndex;
+}
+
+/** Never draw a value under the wrong unit: fail loudly if the API unit map changes. */
+function assertUnit(units: ApiUnits, column: string, expected: string): void {
+  const got = units[column];
+  if (got !== expected) throw new Error(`Unit of ${column} is ${String(got)}, expected ${expected}`);
+}
+
+function assertUniqueYm(yms: Ym[], context: string): void {
+  const seen = new Set<Ym>();
+  for (const ym of yms) {
+    parseYm(ym);
+    if (seen.has(ym)) throw new Error(`${context}: duplicate ym ${ym}`);
+    seen.add(ym);
+  }
+}
+
+// ---- Caption meta ----
+
+/** API meta -> Caption meta. `as_of` null (no fetched_at) becomes '' so the caption can omit it. */
+export function toSourceMeta(meta: ApiMeta, period: YmPeriod): ChartSourceMeta {
+  const out: ChartSourceMeta = { source: meta.sources.join(' · '), period, asOf: meta.as_of ?? '' };
+  if (meta.notes.length > 0) out.notes = [...meta.notes];
+  return out;
+}
+
+/** Combine metas of several responses (multi-row charts): sources and notes de-duplicated in order, latest as_of. */
+export function mergeApiMeta(metas: ApiMeta[]): ApiMeta {
+  const sources: string[] = [];
+  const notes: string[] = [];
+  let asOf: string | null = null;
+  for (const m of metas) {
+    for (const s of m.sources) if (!sources.includes(s)) sources.push(s);
+    for (const n of m.notes) if (!notes.includes(n)) notes.push(n);
+    if (m.as_of !== null && (asOf === null || m.as_of > asOf)) asOf = m.as_of;
+  }
+  return { as_of: asOf, sources, notes };
+}
+
+// ---- Evidence (§5) ----
+
+export function toEvidenceBadge(row: EvidenceRow): EvidenceBadge {
+  return {
+    indicatorId: row.indicator_id,
+    status: row.evidence_status,
+    naCode: row.na_code as NaCode | null, // DATA_SPEC §7.2.3 codes; passed through
+    naReason: row.na_reason,
+    coveragePct: row.coverage_pct,
+    note: row.evidence_note,
+  };
+}
+
+/**
+ * MK01 `partial` that comes only from the low-volume caution (all observations present, coverage_pct = 100).
+ * §5: such a partial is not shown in the chart; the page puts the low-volume note in [근거 보기] instead.
+ */
+export function isCautionOnlyMk01Partial(row: EvidenceRow): boolean {
+  return (
+    row.indicator_id.startsWith('mk01_') &&
+    row.evidence_status === 'partial' &&
+    row.caution === true &&
+    row.coverage_pct === 100
+  );
+}
+
+/** Evidence badge as the chart should see it (§5 priority applied); undefined = nothing to show in the chart. */
+export function chartEvidence(row: EvidenceRow | undefined): EvidenceBadge | undefined {
+  if (!row || isCautionOnlyMk01Partial(row)) return undefined;
+  return toEvidenceBadge(row);
+}
+
+// ---- Missing ranges (§5 footnote) ----
+
+export interface MissingRange {
+  from: Ym;
+  to: Ym;
+  label: string; // 'YYYY-MM~YYYY-MM 데이터 없음' (single month: 'YYYY-MM 데이터 없음')
+}
+
+/**
+ * Runs of consecutive months with value null, for the footnote under a broken line (§5).
+ * `shippingMonths` (C5 `toSeasonalityShipping(item).months`): a run made only of months outside the shipping season
+ * is a normal off-season gap and is left out. Omitted, empty (no season, e.g. 고추) or all 12 months: every run stays.
+ */
+export function missingRanges(points: Point[], shippingMonths?: number[]): MissingRange[] {
+  const season = shippingMonths && shippingMonths.length > 0 && shippingMonths.length < 12 ? new Set(shippingMonths) : null;
+  const out: MissingRange[] = [];
+  let start: Ym | null = null;
+  let prev: Ym | null = null;
+  const close = () => {
+    if (start !== null && prev !== null) {
+      const offSeasonOnly = season !== null && monthRange(start, prev).every((ym) => !season.has(parseYm(ym).month));
+      if (!offSeasonOnly) {
+        const label = start === prev ? `${start} ${NO_DATA_LABEL}` : `${start}~${prev} ${NO_DATA_LABEL}`;
+        out.push({ from: start, to: prev, label });
+      }
+    }
+    start = null;
+  };
+  for (const p of points) {
+    const gap = prev !== null && addMonths(prev, 1) !== p.ym; // non-adjacent months end a run
+    if (p.value === null) {
+      if (start === null || gap) {
+        close();
+        start = p.ym;
+      }
+    } else {
+      close();
+    }
+    prev = p.ym;
+  }
+  close();
+  return out;
+}
+
+// ---- Shared options ----
+
+export interface ChartOptions {
+  ariaLabel?: string; // default: generated from item name, metric and period
+  testId?: string;
+  evidence?: EvidenceRow; // the /evidence row for this chart's indicator (single-item charts)
+}
+
+function optionalProps(opts: ChartOptions): { testId?: string; evidence?: EvidenceBadge } {
+  const out: { testId?: string; evidence?: EvidenceBadge } = {};
+  if (opts.testId !== undefined) out.testId = opts.testId;
+  const evidence = chartEvidence(opts.evidence);
+  if (evidence) out.evidence = evidence;
+  return out;
+}
+
+// ---- C1 MonthlyVolumeLine ----
+
+export interface MonthlyVolumeOptions extends ChartOptions {
+  /** Chart period. Default: first..last row ym (pass it when the first or last month may have no trades). */
+  period?: YmPeriod;
+}
+
+/**
+ * /market/monthly -> C1. volume_kg / 1000 = tonnes. A month inside the period with no row had no trades
+ * (DATA_SPEC §7.2.1): value 0, available, note '거래 없음'. A null volume_kg stays null (status 'na').
+ */
+export function toMonthlyVolume(resp: MarketMonthlyResponse, opts: MonthlyVolumeOptions = {}): MonthlyVolumeLineProps {
+  const { data } = resp;
+  assertUnit(data.units, 'volume_kg', 'kg');
+  assertUniqueYm(
+    data.rows.map((r) => r.ym),
+    `${data.item_id} market/monthly`,
+  );
+  const period = opts.period ?? periodOf(data.rows.map((r) => r.ym));
+  if (!period) throw new Error(`${data.item_id} market/monthly: no rows and no period`);
+
+  const byYm = new Map(data.rows.map((r) => [r.ym, r.volume_kg]));
+  const points: Point[] = monthRange(period.from, period.to).map((ym) => {
+    if (!byYm.has(ym)) return { ym, value: 0, status: 'available', note: NO_TRADE_NOTE };
+    const kg = byYm.get(ym) ?? null;
+    return kg === null ? { ym, value: null, status: 'na', naReason: null } : { ym, value: kg / 1000, status: 'available' };
+  });
+
+  const series: Series = { itemId: data.item_id, name: data.item_name_ko, slot: 0, points };
+  return {
+    meta: toSourceMeta(resp.meta, period),
+    ariaLabel: opts.ariaLabel ?? `${data.item_name_ko} 월별 도매 거래량 (톤), ${period.from}~${period.to}`,
+    ...optionalProps(opts),
+    series: [series],
+    unitLabel: '톤',
+  };
+}
+
+// ---- C2 MonthlyPriceLine ----
+
+export interface MonthlyPriceOptions extends ChartOptions {
+  /** Chart period. Default: first..last ym over all varieties, so every variety shares the x axis. */
+  period?: YmPeriod;
+}
+
+/**
+ * /prices/monthly -> C2, one line per variety.
+ *
+ * Units: varieties are grouped by their row `unit`, and each group becomes its own chart, so different units are
+ * never overlaid on one axis (DESIGN §8.3). Returns one props object per unit group, in first-seen order; today
+ * every item has a single unit, so the array has length 1 (empty only if the API returns no rows).
+ * A variety whose unit changes between rows is a data error and throws. With several groups, `testId` gets `-0`, `-1`, … .
+ *
+ * Months without a row (off season or no survey) are null / 'na' so the line breaks; never 0.
+ * price_days differs between varieties in the same month, so `priceDays` (one value per month) is set only for a
+ * single-series chart; with several varieties each available point carries `note: '조사 n일'` instead.
+ */
+export function toMonthlyPrice(resp: PricesMonthlyResponse, opts: MonthlyPriceOptions = {}): MonthlyPriceLineProps[] {
+  const { data } = resp;
+  if (data.rows.length === 0) return [];
+  assertUnit(data.units, 'month_avg', 'krw');
+
+  // variety -> rows, first-seen order (API orders by variety, then ym)
+  const varieties = new Map<string, typeof data.rows>();
+  for (const r of data.rows) {
+    const list = varieties.get(r.variety) ?? [];
+    list.push(r);
+    varieties.set(r.variety, list);
+  }
+
+  // unit -> varieties
+  const groups = new Map<string, string[]>();
+  for (const [variety, rows] of varieties) {
+    const units = new Set(rows.map((r) => r.unit));
+    if (units.size > 1) throw new Error(`${data.item_id} ${variety}: several units (${[...units].join(', ')})`);
+    assertUniqueYm(
+      rows.map((r) => r.ym),
+      `${data.item_id} ${variety} prices/monthly`,
+    );
+    const unit = rows[0]!.unit;
+    groups.set(unit, [...(groups.get(unit) ?? []), variety]);
+  }
+
+  const period = opts.period ?? periodOf(data.rows.map((r) => r.ym))!;
+  const yms = monthRange(period.from, period.to);
+  const meta = toSourceMeta(resp.meta, period);
+
+  return [...groups].map(([unit, groupVarieties], g) => {
+    const single = groupVarieties.length === 1;
+    const priceDays: Record<Ym, number | null> = {};
+    const series: Series[] = groupVarieties.map((variety, i) => {
+      const byYm = new Map(varieties.get(variety)!.map((r) => [r.ym, r]));
+      const points: Point[] = yms.map((ym) => {
+        const r = byYm.get(ym);
+        if (single) priceDays[ym] = r ? r.price_days : null;
+        if (!r) return { ym, value: null, status: 'na', naReason: null };
+        const p: Point = { ym, value: r.month_avg, status: 'available' };
+        if (!single) p.note = `조사 ${r.price_days}일`;
+        return p;
+      });
+      return { itemId: data.item_id, name: `${data.item_name_ko} ${variety}`, slot: slotAt(i), points };
+    });
+
+    const unitLabel = `원/${unit}`;
+    const split = groups.size > 1 ? ` · ${groupVarieties.join(', ')}` : '';
+    const props: MonthlyPriceLineProps = {
+      meta,
+      ariaLabel:
+        opts.ariaLabel ?? `${data.item_name_ko} 월평균 도매가격 (${unitLabel})${split}, ${period.from}~${period.to}`,
+      ...optionalProps(groups.size > 1 && opts.testId !== undefined ? { ...opts, testId: `${opts.testId}-${g}` } : opts),
+      series,
+      unitLabel,
+    };
+    if (single) props.priceDays = priceDays;
+    return props;
+  });
+}
+
+// ---- C3 PriceIndexHeatmap ----
+
+export interface PriceIndexHeatmapOptions extends ChartOptions {
+  breaks?: [number, number, number, number];
+}
+
+/**
+ * /price-index/monthly for 1–4 items (chip order) -> C3. Columns = union of ym across items, ascending
+ * (24 each today, identical windows). na_reason is the mart value as is.
+ * A ym that one item lacks (not expected) becomes an 'na' cell with naReason '데이터 없음'.
+ * `evidence` applies only to a single-row heatmap; the props have no per-row evidence.
+ */
+export function toPriceIndexHeatmap(
+  resps: PriceIndexMonthlyResponse[],
+  opts: PriceIndexHeatmapOptions = {},
+): PriceIndexHeatmapProps {
+  if (resps.length < 1 || resps.length > 4) throw new Error(`Heatmap takes 1–4 items, got ${resps.length}`);
+  const ids = resps.map((r) => r.data.item_id);
+  if (new Set(ids).size !== ids.length) throw new Error(`Heatmap: duplicate items ${ids.join(', ')}`);
+
+  const columns = new Set<Ym>();
+  for (const { data } of resps) {
+    assertUnit(data.units, 'index_pct', 'index');
+    assertUniqueYm(
+      data.rows.map((r) => r.ym),
+      `${data.item_id} price-index/monthly`,
+    );
+    for (const r of data.rows) columns.add(r.ym);
+  }
+  const yms = [...columns].sort();
+  const period = periodOf(yms);
+  if (!period) throw new Error('Heatmap: no rows');
+
+  const rows: PriceIndexHeatmapRow[] = resps.map(({ data }, i) => {
+    const byYm = new Map(data.rows.map((r) => [r.ym, r]));
+    const cells: HeatmapCell[] = yms.map((ym) => {
+      const r = byYm.get(ym);
+      if (!r) {
+        return { ym, month: parseYm(ym).month, shippingMonth: false, status: 'na', indexPct: null, naReason: NO_DATA_LABEL };
+      }
+      return {
+        ym: r.ym,
+        month: r.month,
+        shippingMonth: r.shipping_month,
+        status: r.status,
+        indexPct: r.index_pct,
+        naReason: r.na_reason,
+      };
+    });
+    return { itemId: data.item_id, name: data.item_name_ko, slot: slotAt(i), cells };
+  });
+
+  const names = rows.map((r) => r.name).join(', ');
+  const optional = optionalProps(resps.length === 1 ? opts : { ...opts, evidence: undefined });
+  return {
+    meta: toSourceMeta(mergeApiMeta(resps.map((r) => r.meta)), period),
+    ariaLabel: opts.ariaLabel ?? `${names} 월별 가격 지수 히트맵, ${period.from}~${period.to}`,
+    ...optional,
+    rows,
+    breaks: opts.breaks ?? DEFAULT_HEATMAP_BREAKS,
+  };
+}
+
+// ---- C4 CompareBar ----
+
+export interface CompareResponseByMetric {
+  growth_pct: MarketResponse;
+  interest_growth_yoy_rel_pct: InterestResponse;
+  cv_pct: PriceVolatilityResponse;
+}
+
+export interface CompareInput<M extends CompareMetric> {
+  resp: CompareResponseByMetric[M];
+  /** All /evidence rows for this item; the adapter picks EVIDENCE_INDICATOR_BY_METRIC[metric]. */
+  evidenceRows?: EvidenceRow[];
+}
+
+interface MetricReading {
+  value: number | null;
+  status: ValueStatus;
+  naReason: string | null;
+  period: YmPeriod;
+  units: ApiUnits;
+}
+
+function readMetric(resp: CompareResponseByMetric[CompareMetric], metric: CompareMetric): MetricReading {
+  switch (metric) {
+    case 'growth_pct': {
+      const d = (resp as MarketResponse).data;
+      return { value: d.growth_pct, status: d.status, naReason: d.na_reason, period: { from: d.recent_from, to: d.recent_to }, units: d.units };
+    }
+    case 'interest_growth_yoy_rel_pct': {
+      const d = (resp as InterestResponse).data;
+      return {
+        value: d.interest_growth_yoy_rel_pct,
+        status: d.rel_status,
+        naReason: d.rel_na_reason,
+        period: { from: d.latest_from, to: d.latest_to },
+        units: d.units,
+      };
+    }
+    case 'cv_pct': {
+      const d = (resp as PriceVolatilityResponse).data;
+      return { value: d.cv_pct, status: d.status, naReason: d.na_reason, period: { from: d.window_from, to: d.window_to }, units: d.units };
+    }
+  }
+}
+
+/**
+ * 2–4 candidates (chip order) -> C4. Bars keep the input order; never sorted by value (BI02).
+ * comparable = false when any candidate's period differs; the caption period then spans all of them.
+ * Evidence is attached per bar (insufficient affects only that bar); MK01 caution-only partial is dropped (§5).
+ * Values are not changed by evidence status.
+ */
+export function toCompareBar<M extends CompareMetric>(
+  inputs: CompareInput<M>[],
+  metric: M,
+  opts: Omit<ChartOptions, 'evidence'> = {},
+): CompareBarProps {
+  if (inputs.length < 2 || inputs.length > 4) throw new Error(`CompareBar takes 2–4 items, got ${inputs.length}`);
+  const ids = inputs.map((x) => x.resp.data.item_id);
+  if (new Set(ids).size !== ids.length) throw new Error(`CompareBar: duplicate items ${ids.join(', ')}`);
+
+  const indicatorId = EVIDENCE_INDICATOR_BY_METRIC[metric];
+  const bars: CompareBarItem[] = inputs.map((input, i) => {
+    const m = readMetric(input.resp, metric);
+    assertUnit(m.units, metric, 'pct');
+    const bar: CompareBarItem = {
+      itemId: input.resp.data.item_id,
+      name: input.resp.data.item_name_ko,
+      slot: slotAt(i),
+      value: m.value,
+      status: m.status,
+      naReason: m.naReason,
+      period: m.period,
+    };
+    const evidence = chartEvidence(input.evidenceRows?.find((r) => r.indicator_id === indicatorId));
+    if (evidence) bar.evidence = evidence;
+    return bar;
+  });
+
+  const first = bars[0]!.period;
+  const comparable = bars.every((b) => samePeriod(b.period, first));
+  const period: YmPeriod = comparable
+    ? first
+    : { from: bars.map((b) => b.period.from).sort()[0]!, to: bars.map((b) => b.period.to).sort().at(-1)! };
+
+  const props: CompareBarProps = {
+    meta: toSourceMeta(mergeApiMeta(inputs.map((x) => x.resp.meta)), period),
+    ariaLabel: opts.ariaLabel ?? `${COMPARE_METRIC_LABEL[metric]} 비교: ${bars.map((b) => b.name).join(', ')}`,
+    metric,
+    unitLabel: '%',
+    bars,
+    comparable,
+  };
+  if (opts.testId !== undefined) props.testId = opts.testId;
+  return props;
+}
+
+// ---- C5 SeasonalityCalendar ----
+
+const WEEK_ORDINAL = ['첫째', '둘째', '셋째', '넷째', '다섯째'] as const;
+
+/** Thursday of ISO week `week` in ISO year `year` (UTC). Week 1 is the week with 4 January. */
+export function isoWeekThursday(year: number, week: number): Date {
+  if (!Number.isInteger(week) || week < 1 || week > 53) throw new Error(`ISO week ${week} out of range`);
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const mondayWeek1 = Date.UTC(year, 0, 4 - ((jan4.getUTCDay() + 6) % 7));
+  const thursday = new Date(mondayWeek1 + ((week - 1) * 7 + 3) * 86_400_000);
+  if (week === 53 && thursday.getUTCFullYear() !== year) throw new Error(`${year} has no ISO week 53`);
+  return thursday;
+}
+
+/** Week of the month from the day of the month: ⌈day ÷ 7⌉ -> '첫째 주' … '다섯째 주'. */
+export function weekOfMonthLabel(day: number): string {
+  return `${WEEK_ORDINAL[Math.ceil(day / 7) - 1]!} 주`;
+}
+
+/** Shipping season -> months from start to end, across the year end when start > end. */
+export function seasonMonths(start: number, end: number): number[] {
+  for (const m of [start, end]) if (!Number.isInteger(m) || m < 1 || m > 12) throw new Error(`Month ${m} out of range`);
+  const out: number[] = [];
+  for (let m = start; ; m = (m % 12) + 1) {
+    out.push(m);
+    if (m === end) return out;
+  }
+}
+
+export function toSeasonalityShipping(item: ItemApi): SeasonalityShipping {
+  const s = item.shipping_season;
+  if (s === null) return { status: 'na', seasonType: null, months: [], naReason: NO_DATA_LABEL };
+  if (s.status === 'na') return { status: 'na', seasonType: s.season_type, months: [], naReason: s.na_reason };
+  if (s.season_type === 'year_round') {
+    return { status: 'available', seasonType: 'year_round', months: seasonMonths(1, 12), naReason: null };
+  }
+  if (s.season_start_month === null || s.season_end_month === null) {
+    throw new Error(`${item.item_id} shipping season: seasonal without start/end month`);
+  }
+  return {
+    status: 'available',
+    seasonType: s.season_type,
+    months: seasonMonths(s.season_start_month, s.season_end_month),
+    naReason: null,
+  };
+}
+
+/** MK02 onset -> interest row. No input yet (API not connected) -> 'pending'. */
+export function toSeasonalityInterest(onset: OnsetInput | undefined, baseYear: number): SeasonalityInterest {
+  if (onset === undefined) return { status: 'pending' };
+  if (onset.status === 'na') return { status: 'na', naReason: onset.na_reason ?? NO_DATA_LABEL };
+  if (onset.onset_week === null || onset.basis === null) throw new Error('MK02 onset: available without week or basis');
+  const thursday = isoWeekThursday(baseYear, onset.onset_week);
+  return {
+    status: 'available',
+    onsetWeek: onset.onset_week,
+    onsetMonth: thursday.getUTCMonth() + 1,
+    weekLabel: weekOfMonthLabel(thursday.getUTCDate()),
+    onsetDate: thursday.toISOString().slice(0, 10),
+    basis: onset.basis,
+  };
+}
+
+/** Last 12 months of /price-index/monthly, placed in month order 1–12 (values as is, not averaged). */
+export function lastTwelvePriceCells(resp: PriceIndexMonthlyResponse): { cells: HeatmapCell[]; period: YmPeriod } {
+  const { data } = resp;
+  assertUnit(data.units, 'index_pct', 'index');
+  assertUniqueYm(
+    data.rows.map((r) => r.ym),
+    `${data.item_id} price-index/monthly`,
+  );
+  const last = [...data.rows].sort((a, b) => (a.ym < b.ym ? -1 : 1)).slice(-12);
+  if (last.length !== 12) throw new Error(`${data.item_id} price-index/monthly: ${last.length} rows, need 12`);
+  const cells: HeatmapCell[] = last
+    .map((r) => ({
+      ym: r.ym,
+      month: r.month,
+      shippingMonth: r.shipping_month,
+      status: r.status,
+      indexPct: r.index_pct,
+      naReason: r.na_reason,
+    }))
+    .sort((a, b) => a.month - b.month);
+  if (new Set(cells.map((c) => c.month)).size !== 12) throw new Error(`${data.item_id}: last 12 rows are not 12 months`);
+  return { cells, period: { from: last[0]!.ym, to: last[11]!.ym } };
+}
+
+export interface SeasonalityCalendarInput {
+  item: ItemApi; // one entry of /items data
+  itemsMeta: ApiMeta;
+  priceIndex?: PriceIndexMonthlyResponse; // same item; required for 'calendar', not used by 'band'
+  onset?: OnsetInput; // MK02, when the API carries it
+  onsetMeta?: ApiMeta;
+}
+
+export interface SeasonalityCalendarOptions extends ChartOptions {
+  variant?: 'calendar' | 'band'; // default 'calendar'
+  /** Caption period for 'band' (no price row). 'calendar' uses the last 12 months of the price index. */
+  period?: YmPeriod;
+  /** Year for the ISO week -> date. Default: year of the latest as_of among the inputs. */
+  baseYear?: number;
+  breaks?: [number, number, number, number];
+}
+
+/**
+ * /items + /price-index/monthly (+ MK02 onset) -> C5 (DESIGN §8.5).
+ * calendar: interest start, shipping months, and the price row (last 12 months of the C3 cells, same colours);
+ * band (report season band): interest start and shipping only, price = null; priceIndex not needed, pass opts.period.
+ */
+export function toSeasonalityCalendar(
+  input: SeasonalityCalendarInput,
+  opts: SeasonalityCalendarOptions = {},
+): SeasonalityCalendarProps {
+  const { item, priceIndex } = input;
+  const variant = opts.variant ?? 'calendar';
+  if (variant === 'calendar' && !priceIndex) throw new Error(`C5 calendar ${item.item_id}: price index required`);
+  if (priceIndex && priceIndex.data.item_id !== item.item_id) {
+    throw new Error(`C5: price index is for ${priceIndex.data.item_id}, item is ${item.item_id}`);
+  }
+  const usePrice = variant === 'calendar' ? priceIndex : undefined;
+  const metas = [input.itemsMeta, ...(usePrice ? [usePrice.meta] : []), ...(input.onsetMeta ? [input.onsetMeta] : [])];
+  const meta = mergeApiMeta(metas);
+  const baseYear = opts.baseYear ?? (meta.as_of ? Number(meta.as_of.slice(0, 4)) : NaN);
+  if (input.onset !== undefined && !Number.isInteger(baseYear)) {
+    throw new Error('C5: no as_of to pick the base year; pass baseYear');
+  }
+
+  const price = usePrice ? lastTwelvePriceCells(usePrice) : null;
+  const period = price?.period ?? opts.period;
+  if (!period) throw new Error(`C5 band ${item.item_id}: pass opts.period for the caption`);
+  const props: SeasonalityCalendarProps = {
+    meta: toSourceMeta(meta, period),
+    ariaLabel:
+      opts.ariaLabel ??
+      `${item.item_name_ko} 계절성 ${variant === 'band' ? '띠' : '달력'} (관심 시작·출하${variant === 'band' ? '' : '·가격 최근 12개월'})`,
+    ...optionalProps(opts),
+    itemId: item.item_id,
+    name: item.item_name_ko,
+    variant,
+    interest: toSeasonalityInterest(input.onset, baseYear),
+    shipping: toSeasonalityShipping(item),
+    price: price ? price.cells : null,
+  };
+  if (variant === 'calendar') props.breaks = opts.breaks ?? DEFAULT_HEATMAP_BREAKS;
+  return props;
+}
