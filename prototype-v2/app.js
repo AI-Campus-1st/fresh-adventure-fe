@@ -1111,7 +1111,7 @@
     const P = +a.P, C = +a.C, Q = +a.Q, F = blank(a.F) ? null : +a.F;
     if ([P, C, Q].some(v => !isFinite(v) || v <= 0) || (F !== null && (!isFinite(F) || F < 0))) return { state: 'invalid' };
     const amt = Q * C, rev = Q * P, f = F || 0, be = Math.ceil((amt + f) / P);
-    return { state: 'ok', P, C, Q, F, qty: Q, amt, rev, margin: (P - C) / P, gross: rev - amt, be, beRate: be / Q, noF: F === null };
+    return { state: 'ok', P, C, Q, F, qty: Q, amt, rev, margin: (P - C) / P, gross: rev - amt, be, beRate: (amt + f) / rev, noF: F === null };
   }
   function reviewPoints(it, a, r, k) {
     const out = [];
