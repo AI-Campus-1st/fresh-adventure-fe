@@ -10,7 +10,7 @@
  *   relInterest   작년 대비 상대 관심 증가율 (16개 품목 중앙값 대비, %) — 화면 기본 값
  *   yoyInterest   작년 대비 관심 증가율 (원래 값, %) — [근거 보기]에만 표시
  *   volatility    가격 변동성 (24개월 변동계수, %)
- *   peak / prep   성수기 월 / 준비 시작 월 (상품 인텔리전스 시즌 띠용)
+ *   peak / prep   합성 가격·관심 값을 만들 때만 쓰는 내부 값 (화면에는 ship·onset을 씀, fe #19)
  *   surge         관심 급상승 배수: 다른 품목 대비 관심의 최근 2주 평균 ÷ 직전 12주 평균 (시연용 합성 값).
  *                 1.6 이상이고 저검색량이 아니면 이 필드가 있어요 (MARKETING_ANALYTICS v0.8 §5.2.1)
  *   onset         예년 상승 시작 주 (ISO 주) · basis 쇼핑/검색 — MARKETING_ANALYTICS v0.8 §3 결과(공개 문서)
@@ -70,7 +70,10 @@ window.FA_DATA = (function () {
   var ship = { strawberry: [12, 5, 'kamis'], watermelon: [5, 7, 'settlement'], melon: [3, 8, 'kamis'], apple: 'year', grape: [7, 10, 'kamis'],
     tangerine: [10, 2, 'kamis'], peach: [7, 9, 'kamis'], persimmon: [10, 2, 'kamis'], cabbage: 'year', minari: 'year', radish: 'year',
     potato: 'year', onion: 'year', greenonion: 'year', garlic: 'year', pepper: 'na' };
+  // BS02 주의 표시 (BUSINESS_ANALYTICS §4.6: 관측 10개월 미만). 값은 그대로 두고 문구만 붙임
+  var bs02Caution = { persimmon: '관측 8개월 (10개월 미만)', peach: '관측 6개월 (10개월 미만)', grape: '관측 8개월 (10개월 미만)' };
   items.forEach(function (it) {
+    it.bs02Caution = bs02Caution[it.id] || null;
     var o = onset[it.id];
     it.onset = o ? { week: o[0], basis: o[1] } : null;
     var s = ship[it.id];
@@ -105,7 +108,7 @@ window.FA_DATA = (function () {
     if (it.priceGap) it.concerns.push(it.priceGap);
     if (it.naReason) it.concerns.push(it.naReason);
     it.needs = ['공급처 견적·물량 확인'];
-    if (it.peak.length) it.needs.push('성수기 ' + it.peak[0] + '월 전 산지 일정 확인');
+    if (it.ship.type === 'season') it.needs.push('출하 시작(' + it.ship.start + '월) 전 산지 일정 확인');
   });
 
   // ---- 상품 인텔리전스용 합성 값 (12/8): 거래량·관심 시계열, 계절 지수, 키워드, 근거 문서 ----
@@ -163,12 +166,13 @@ window.FA_DATA = (function () {
     var filled = it.price.concat(it.market, it.interest).filter(function (v) { return v !== null; }).length;
     it.coverage = Math.round(filled / 72 * 100);
     it.keywords = keywords[it.id];
-    it.environment = hasPeak
-      ? it.name + '은(는) ' + it.peak[0] + '~' + it.peak[it.peak.length - 1] + '월에 출하가 몰리고, 비수기에는 저장·수입 물량이 가격을 좌우한다는 가정(예시).'
+    var shipSeason = it.ship.type === 'season';
+    it.environment = shipSeason
+      ? it.name + '은(는) ' + it.ship.start + '~' + it.ship.end + '월에 출하가 몰리고, 비수기에는 저장·수입 물량이 가격을 좌우한다는 가정(예시).'
       : it.name + '은(는) 연중 출하되지만 기상에 따라 산지 물량이 크게 흔들린다는 가정(예시).';
     it.docs = [];
     if (['greenonion', 'pepper', 'minari'].indexOf(it.id) < 0) it.docs.push({ type: '시장 리포트', title: it.name + ' 산지·출하 동향 2026 (가상)', publisher: '가상 농업관측 리포트', date: '2026-09',
-      snippet: hasPeak ? '올해 ' + it.name + ' 출하는 ' + it.peak[0] + '월부터 늘어날 것으로 가정한 가상 요약이다.' : '산지 작황에 따라 출하량이 달라진다고 가정한 가상 요약이다.' });
+      snippet: shipSeason ? '올해 ' + it.name + ' 출하는 ' + it.ship.start + '월부터 늘어날 것으로 가정한 가상 요약이다.' : '산지 작황에 따라 출하량이 달라진다고 가정한 가상 요약이다.' });
     it.docs.push({ type: '규격·표시', title: it.name + ' 표준규격·원산지 표시 요약 (가상 요약본)', publisher: '가상 규격 문서', date: '2026-05',
       snippet: '등급·포장 단위와 원산지 표시 방법을 가정해 정리한 가상 문서다. 실제 기준은 원문으로 확인해야 한다.' });
   });
