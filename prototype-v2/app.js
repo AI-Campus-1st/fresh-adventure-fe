@@ -1812,13 +1812,14 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
       <p class="small">가격 조사가 없는 달은 KAMIS 기준이에요. 브리핑 '제철' 배지는 도매시장 출하 물량 기준이라 둘이 다를 수 있어요(예: 수박).</p></div>`;
   }
 
-  /* 계절성 달력 (DESIGN §8.5, fe #19): 관심 = 예년 상승 시작 주(MK02), 출하 = 출하 월(BS02). 새로 계산하는 값은 없어요.
-   * ISO 주 → 'n월 n째 주'는 표시용 변환(2026년 달력 기준)이에요. */
+  /* 계절성 달력 (DESIGN §8.5, fe #19): 관심 시작 = 예년 상승 시작 주(MK02), 출하 = 출하 월(BS02),
+   * 가격 = 월별 가격 지수의 최근 12개월(히트맵과 같은 값·색). 새로 계산하는 값은 없어요.
+   * ISO 주 → 'n월 n째 주'는 표시용 변환: 그 주의 목요일이 든 달·몇째 주 (ISO 기준, CHART_INTERFACE C5와 같음, 2026년 달력). */
   const ORD = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
   function onsetMonthWeek(week) {
     const jan4 = new Date(2026, 0, 4);
-    const monday = new Date(2026, 0, 4 - ((jan4.getDay() + 6) % 7) + (week - 1) * 7);
-    return { month: monday.getMonth() + 1, label: `${monday.getMonth() + 1}월 ${ORD[Math.ceil(monday.getDate() / 7) - 1]} 주` };
+    const thu = new Date(2026, 0, 4 - ((jan4.getDay() + 6) % 7) + (week - 1) * 7 + 3);
+    return { month: thu.getMonth() + 1, label: `${thu.getMonth() + 1}월 ${ORD[Math.ceil(thu.getDate() / 7) - 1]} 주` };
   }
   const onsetTile = it => (it.onset ? onsetMonthWeek(it.onset.week).label : '일정하지 않음');
   function seasonCalendarHtml(it) {
@@ -1830,20 +1831,29 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
       : '<td class="sc-cell"></td>')).join('');
     const shipCells = it.ship.type === 'na' ? `<td class="sc-text" colspan="12">- (${esc(it.ship.reason)})</td>`
       : months.map(m => (shipsIn(it, m) ? `<td class="sc-cell sc-ship" data-tip="<b>${esc(it.name)}</b> · ${m}월 출하"><span class="sr-only">출하</span></td>` : '<td class="sc-cell"></td>')).join('');
+    // 가격: 히트맵 24개월 중 최근 12개월을 같은 달 칸에 (평균 내지 않음, 연도는 툴팁에)
+    const priceCells = months.map(m => {
+      const k = D.months.findIndex((mm, j) => j >= 12 && +mm.slice(5) === m);
+      const p = priceIndexAt(it, k), mm = D.months[k];
+      if (p.na) return `<td class="hm hm-na" data-tip="<b>${esc(it.name)}</b> · ${mm}<br>${p.na}"><span class="sr-only">${mm} ${p.na}</span></td>`;
+      const bin = HM_BINS.filter(b => p.idx >= b).length + 1;
+      return `<td class="hm hm-${bin}" data-tip="<b>${esc(it.name)}</b> · ${mm}<br>지수 ${p.idx.toFixed(1)} (100 = 평소 가격)"><span class="sr-only">${mm} 지수 ${p.idx.toFixed(1)}</span></td>`;
+    }).join('');
     return `<div class="card season-cal"><h3>계절성 달력</h3>
-      <p class="small">1년 중 <b>사람들이 찾기 시작하는 때</b>(관심)와 <b>도매시장에 나오는 때</b>(출하)를 같이 봐요. 둘은 따로 정한 값이라 겹치지 않을 수 있어요.</p>
+      <p class="small">1년 중 <b>사람들이 찾기 시작하는 때</b>(관심), <b>도매시장에 나오는 때</b>(출하), <b>그때 값</b>(가격)을 같은 달 칸에서 봐요. 셋은 따로 정한 값이라 겹치지 않을 수 있어요.</p>
       <div class="hm-wrap"><table class="sc-table" aria-label="계절성 달력"><thead><tr><th scope="col" class="sc-name"><span class="sr-only">구분</span></th>${months.map(m => `<th scope="col" class="hm-h">${m}월</th>`).join('')}</tr></thead>
         <tbody>
           <tr><th scope="row" class="sc-name">관심 시작</th>${om ? interestCells : `<td class="sc-text" colspan="12">해마다 시작하는 때가 달라요 (예년 시작 주 없음)</td>`}</tr>
           <tr><th scope="row" class="sc-name">출하</th>${shipCells}</tr>
+          <tr><th scope="row" class="sc-name">가격 <span class="small">최근 12개월</span></th>${priceCells}</tr>
         </tbody></table></div>
-      <p class="small sc-legend"><i class="sc-sw sc-onset"></i>예년에 관심이 오르기 시작하는 주 <i class="sc-sw sc-ship"></i>출하되는 달</p>
+      <p class="small sc-legend"><i class="sc-sw sc-onset"></i>예년에 관심이 오르기 시작하는 주 <i class="sc-sw sc-ship"></i>출하되는 달 · 가격: <i class="hm hm-1"></i><i class="hm hm-2"></i>평소보다 쌈 <i class="hm hm-3"></i>비슷 <i class="hm hm-4"></i><i class="hm hm-5"></i>비쌈 <i class="hm hm-na"></i>조사 없음</p>
       <ul class="sc-notes">
         <li><b>관심 시작</b> · ${om ? `예년엔 <b>${esc(om.label)}</b>부터 찾는 사람이 늘기 시작해요 (ISO ${it.onset.week}주 · ${esc(it.onset.basis)} 기준). 이번 주 브리핑 '다가오는 시즌'과 같은 값이에요.` : '해마다 관심이 오르기 시작하는 때가 달라 표시하지 않아요.'}</li>
         <li><b>출하</b> · ${esc(shipLine(it))}${shipSrc(it) ? ` <span class="small">(${esc(shipSrc(it))})</span>` : ''}</li>
-        <li><b>가격</b> · 달마다 평소보다 싼지 비싼지는 <a href="#" data-jump="sec-biz">비즈니스 분석의 월별 가격 지수</a>에서 봐요.</li>
+        <li><b>가격</b> · 최근 12개월(${D.months[12]} ~ ${D.months[23]}) 월별 가격 지수예요 (100 = 같은 달 평년). 24개월 전체는 <a href="#" data-jump="sec-biz">비즈니스 분석의 월별 가격 지수</a>에서 봐요.</li>
       </ul>
-      <p class="small">관심: 네이버 데이터랩 파생(예년 시작 주) · 출하: ${esc(shipSrc(it) || '출하 시즌 (BS02)')} · <span class="sim-label">예시 값</span></p></div>`;
+      <p class="small">관심: 네이버 데이터랩 파생(예년 시작 주) · 출하: ${esc(shipSrc(it) || '출하 시즌 (BS02)')} · 가격: KAMIS 도매가 지수 · <span class="sim-label">예시 값</span></p></div>`;
   }
 
   function screenIntel(id) {
