@@ -24,7 +24,7 @@ tests/          unit, integration, e2e
 docs/           레포 내부 문서
 ```
 
-프런트엔드 기술 스택이 승인될 때까지 이 구조는 잠정안입니다.
+기술 스택은 메인 레포 [TECHSTACK](https://github.com/AI-Campus-1st/fresh-adventure/blob/main/docs/architecture/TECHSTACK.md) §4.7을 따릅니다: React + TypeScript + Vite, Node.js 24 LTS·npm, Apache ECharts. 라우팅 방식이 정해질 때까지 `src/app/`과 `src/pages/`는 함께 둡니다.
 
 ## 화면 구성
 
@@ -43,7 +43,21 @@ Private 레포는 팀원만 접근할 수 있습니다.
 
 ## 현재 상태
 
-- Phase 01: 폴더 구조만 있습니다. 프레임워크는 초기화하지 않았고 의존성도 설치하지 않았습니다.
+- 앱 골격(fe #22): Vite + React + TypeScript, ECharts 설치. 화면은 J08b, 차트는 V03에서 채웁니다.
+- 테스트 도구(Vitest)는 TECHSTACK v0.6 승인 뒤 추가합니다(main #103).
+- `prototype/`, `prototype-v2/`는 참고용 프로토타입이며 앱 빌드에 포함되지 않습니다.
+
+## 실행
+
+```bash
+nvm use            # Node 24 (.nvmrc)
+npm ci             # package-lock.json 그대로 설치
+cp .env.example .env   # 필요할 때만. 기본값으로도 동작
+npm run dev        # http://localhost:5173
+```
+
+- 화면은 API를 상대 경로 `/v1`로 부르고, 개발 서버가 `API_PROXY_TARGET`(기본 `http://localhost:8000`)으로 넘깁니다. backend는 data 레포의 공유 Compose로 띄웁니다.
+- `npm run build`: 타입 검사 후 `dist/`에 빌드. `npm run typecheck`: 타입 검사만.
 
 ## 보안
 
