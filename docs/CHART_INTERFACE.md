@@ -33,7 +33,8 @@
 | C2 | `MonthlyPriceLine` | 상품 인텔리전스 · 비즈니스 분석 | `GET /v1/items/{id}/prices/monthly` | 선 | P0 |
 | C3 | `PriceIndexHeatmap` | 상품 인텔리전스(1행), 후보 비교(2–4행) | `GET /v1/items/{id}/price-index/monthly` | 히트맵 (§8.4) | P0 |
 | C4 | `CompareBar` | 후보 비교 (거래 성장률·관심(상대)·가격 변동성) | `/market`, `/interest`, `/price-volatility` | 가로 막대 + 0 기준선 | P0 (2개), P1 (4개) |
-| — | 관심 추이 선, 브리핑 스파크라인 | 상품 인텔리전스·후보 비교·AI 소싱 | **없음** | — | 보류 (fe #19) |
+| C5 | `SeasonalityCalendar` | 상품 인텔리전스 마케팅 분석 (DESIGN §8.5) | `/v1/items` `shipping_season`; 관심 줄은 MK02 API가 붙은 뒤(data #59) | 1–12월 띠 2줄(관심·출하) + 아래 C3 1행 | P0 (출하 줄), 관심 줄은 API 뒤 |
+| — | 관심 추이 선, 브리핑 스파크라인 | 상품 인텔리전스·후보 비교·AI 소싱 | **없음** | — | 1차 제외 (fe #19) |
 
 ## 3. 공통 타입
 
@@ -114,7 +115,7 @@ export interface MonthlyVolumeLineProps extends BaseChartProps {
 export interface MonthlyPriceLineProps extends BaseChartProps {
   series: Series[];                     // 품종(variety)마다 1개, 같은 단위만
   unitLabel: string;                    // 어댑터가 '원/' + 행 `unit`으로 만듦, 예: '원/10kg' (행 unit '10kg', units.month_avg = 'krw')
-  priceDays?: Record<Ym, number | null>; // 툴팁에 '조사 n일'
+  priceDays?: Record<Ym, number | null>; // 품종이 1개일 때만. 툴팁에 '조사 n일'
 }
 ```
 
@@ -122,7 +123,9 @@ export interface MonthlyPriceLineProps extends BaseChartProps {
 - **품종별 선**(김민지 결정). 대표 품종을 고르거나 품종을 이어 붙이지 않습니다(지표 정의는 BS02 담당 이선진). 지금 마트에서 품종이 둘 이상인 품목은 4개(사과 2, 배추 4, 무 4, 마늘 2)이고, 품목 안에서 단위가 같습니다.
 - **단위가 다른 품종은 한 축에 겹치지 않습니다**(DESIGN §8.3 이중 축 금지). 그런 품목이 생기면 품종별로 차트를 나눕니다.
 - 원/kg로 바꾸지 않습니다. `meta.notes`의 "시장 가격 ≠ 매입 원가"를 Caption 아래에 둡니다.
-- 출하 기간이 아닌 달(가격 없음)은 선을 끊습니다(DESIGN §7 일부 기간 결측).
+- 출하 기간이 아닌 달(가격 없음)은 선을 끊습니다(DESIGN §7 일부 기간 결측). 행이 없는 달은 `value = null`, `status = 'na'`입니다(가격 API는 비시즌과 조사 없음을 구분하지 않음).
+- **조사 일수:** 같은 달에도 품종마다 `price_days`가 다릅니다(지금 마트에서 59개 품목·월, 예: 배추). 그래서 품종이 1개일 때만 `priceDays`를 쓰고, 여러 개면 각 점의 `note`에 `'조사 n일'`을 넣습니다.
+- 계열 이름: `item_name_ko + ' ' + variety` (예: `사과 후지(05)`). `grade`는 1차에서 쓰지 않습니다.
 
 ### C3 `PriceIndexHeatmap` — 월별 가격 지수
 
@@ -175,12 +178,36 @@ export interface CompareBarProps extends Omit<BaseChartProps, 'evidence'> {
 - 후보끼리 `period`가 다르면 차트 위에 비교 불가 warn(DESIGN §7). 이 판단은 어댑터가 `comparable: false`로 넘기고, 박스는 페이지가 그립니다. 페이지는 따로 판단하지 않습니다(지혜인 확인, fe #20).
 - 막대 끝에 값 글자(DESIGN §8.1).
 
+### C5 `SeasonalityCalendar` — 계절성 달력 (DESIGN §8.5)
+
+```ts
+export interface SeasonalityCalendarProps extends BaseChartProps {
+  itemId: ItemId;
+  name: string;
+  interest:
+    | { status: 'pending' }               // MK02 API가 아직 없음 (1차 첫 단계): 관심 줄을 그리지 않음
+    | { status: 'available'; onsetWeek: number; onsetMonth: number; basis: 'shopping' | 'search' }
+    | { status: 'na'; naReason: string }; // 무·양파: '해마다 시작 시기가 달라요' (정상 결측, 빗금 아님)
+  shipping: {
+    status: ValueStatus;
+    seasonType: 'seasonal' | 'year_round' | null;
+    months: number[];                     // 1–12, 연말을 넘는 시즌은 [12, 1, 2, ...]
+    naReason: string | null;              // 고추: '-' 표시
+  };
+}
+```
+
+- C3와 다른 차트로 둡니다(fe #19, 김민지 결정): C3는 품목 × 24개월 값 칸, C5는 1–12월 구간 표시라 props와 BI04 기준이 다릅니다. **가격 줄은 C5에 넣지 않고** 페이지가 C5 아래에 C3 1행을 그대로 둡니다(DESIGN §8.5).
+- 출하 줄: `/items`의 `shipping_season`(`season_type`, `season_start_month`, `season_end_month`)을 어댑터가 `months`로 펼칩니다. 연중 품목은 `연중 출하`.
+- 관심 줄: MK02 `mk02_onset`(data #59 마트 표, API는 김한승과 정함)의 `onset_week`. `onsetMonth`는 어댑터가 정합니다: 기준 연도(`meta.as_of`의 연도)에서 그 ISO 주의 목요일이 든 달. 지수·곡선·높낮이는 그리지 않고 시작 시점 하나만(DESIGN §8.5).
+- 관심·출하 두 줄을 잇는 화살표나 문장은 넣지 않습니다(MARKETING_ANALYTICS §3).
+
 ## 5. 상태별 표시 (BI03)
 
 | 입력 | 차트 안 | 차트 밖 (페이지) |
 | --- | --- | --- |
 | `value = null`, `status = 'na'` | 점·칸 비움, 툴팁에 `na_reason` | — |
-| 연속 결측 구간 | 선 끊기 + 각주 `YYYY-MM~YYYY-MM 데이터 없음` (어댑터가 구간 계산) | — |
+| 연속 결측 구간 | 선 끊기 + 각주 `YYYY-MM~YYYY-MM 데이터 없음` (한 달이면 `YYYY-MM 데이터 없음`, 어댑터가 구간 계산). **출하 기간이 아닌 달로만 된 구간은 각주에 넣지 않음** (`/items` `shipping_season` 기준; 시즌 품목은 비시즌 구간이 품종마다 6–7개라 각주가 길어짐) | — |
 | `evidence.status = 'sufficient'` | 없음 | — |
 | `'partial'` | Caption 끝에 `근거 일부 · {evidence_note}`. 단, MK01 지표에서 관측이 다 있고(`coverage_pct = 100`) `caution` 때문에만 생긴 `partial`은 표시하지 않음 (아래 MK01 줄이 우선) | MK01 caution이면 [근거 보기]에 저검색량 문구 |
 | `'insufficient'` | 차트 대신 N/A 배지 + `na_reason` (DESIGN §7 평가 불가). C4는 그 막대 자리만 | [근거 보기]에 필요한 근거 |
@@ -198,19 +225,22 @@ export interface CompareBarProps extends Omit<BaseChartProps, 'evidence'> {
 김민지가 정한 것 (시각화 담당, TEAM_ROLES 책임표 "BI visualization section, chart components" A/R):
 
 - 월별 거래량 화면 단위: 톤 (§4 C1)
-- KAMIS 가격: 품종별 선 (§4 C2)
+- KAMIS 가격: 품종별 선 (§4 C2), 조사 일수는 품종이 여러 개면 점마다 (§4 C2)
+- 계절성 달력: C3에 얹지 않고 C5로 따로 (§4 C5, fe #19)
+- 비시즌 구간은 결측 각주에서 뺌 (§5)
 
 확인이 필요한 것:
 
 | 이슈 | 질문 | 확인 |
 | --- | --- | --- |
-| fe #19 | 관심 추이 선·브리핑 스파크라인 1차 포함 여부 (API가 주간 값을 주지 않음, API_SPEC §1 Restricted data) — **1차에서 뺌** (지혜인·김한승, 2026-12-10). 계절성 달력(DESIGN §8.5)은 따로 정함 | 김한승, 지혜인 |
+| fe #19 | 관심 추이 선·브리핑 스파크라인 1차 포함 여부 (API가 주간 값을 주지 않음, API_SPEC §1 Restricted data) — **1차에서 뺌** (지혜인·김한승, 2026-12-10). 계절성 달력(DESIGN §8.5)은 **C5로 따로** (김민지, 2026-12-10), 관심 줄용 MK02 마트 표는 data #59 | 김한승, 지혜인 |
 | fe #20 | 차트·페이지 경계: 어댑터를 김민지가 맡는 안 (§1) — **확인** (지혜인, 2026-12-10). `comparable`도 어댑터가 판단 | 지혜인 |
 | fe #21 | 히트맵 색 단계 경계값 85·95·105·115 확정 (DESIGN Q8) — **확정** (이선진, 2026-12-10): 아래쪽 경계 포함, `index_pct` 반올림 없이, 범례 '빗금 = 가격 조사 없음' | 이선진 확인 |
-| fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 | 지혜인 |
+| fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 — fe #25로 올라옴 (12/10) | 지혜인 |
+| — | 백엔드와 맞출 것 (어댑터 초안에서 확인, be main `85252f3`): ① `/evidence` 미구현이라 어댑터는 DQ01 행 배열을 직접 받음 ② `meta.as_of`가 null일 수 있음 → Caption 기준일을 빼고 그림 ③ `meta.sources`가 가나다순이라 Caption 출처 순서도 그 순서 ④ `volume_kg`는 null이 오지 않음(타입은 null 허용 유지) | 김한승 |
 
 ## 개정 이력
 
 | Version | Date | Status | 내용 |
 | --- | --- | --- | --- |
-| 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진); 지혜인 리뷰(fe #23) — C1 빠진 달 = 0·'거래 없음'(단감 원본 0건 확인), C4 `comparable` prop·MK01 caution `partial` 우선순위·`insufficient`는 그 막대만, C3 `naReason` 마트 값 그대로, C2 `unitLabel`·`source`는 어댑터가 만듦; fe #19 1차 제외·fe #20 확인 |
+| 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진); 지혜인 리뷰(fe #23) — C1 빠진 달 = 0·'거래 없음'(단감 원본 0건 확인), C4 `comparable` prop·MK01 caution `partial` 우선순위·`insufficient`는 그 막대만, C3 `naReason` 마트 값 그대로, C2 `unitLabel`·`source`는 어댑터가 만듦; fe #19 1차 제외·fe #20 확인. 어댑터 초안 반영: C5 계절성 달력 추가(fe #19, 출하·관심 2줄, 가격은 C3 1행), C2 조사 일수는 품종이 여러 개면 점마다, 비시즌 구간은 결측 각주에서 뺌, 백엔드와 맞출 것 4개(§7) |
