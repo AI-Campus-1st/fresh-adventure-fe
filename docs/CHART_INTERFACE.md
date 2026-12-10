@@ -136,7 +136,7 @@ export interface HeatmapCell {
 
 export interface PriceIndexHeatmapProps extends BaseChartProps {
   rows: Array<{ itemId: ItemId; name: string; slot: SlotIndex; cells: HeatmapCell[] }>; // 1–4행, 각 24칸
-  breaks?: [number, number, number, number]; // 기본 [85, 95, 105, 115] — 확정은 fe #21 (DESIGN Q8)
+  breaks?: [number, number, number, number]; // [85, 95, 105, 115] 확정 (이선진 확인, fe #21). 아래쪽 경계 포함, indexPct 그대로 비교(반올림 안 함)
 }
 ```
 
@@ -201,11 +201,11 @@ export interface CompareBarProps extends Omit<BaseChartProps, 'evidence'> {
 | --- | --- | --- |
 | fe #19 | 관심 추이 선·브리핑 스파크라인 1차 포함 여부 (API가 주간 값을 주지 않음, API_SPEC §1 Restricted data) | 김한승, 지혜인 |
 | fe #20 | 차트·페이지 경계: 어댑터를 김민지가 맡는 안 (§1) | 지혜인 |
-| fe #21 | 히트맵 색 단계 경계값 85·95·105·115 확정 (DESIGN Q8) | 이선진 확인 |
+| fe #21 | 히트맵 색 단계 경계값 85·95·105·115 확정 (DESIGN Q8) — **확정** (이선진, 2026-12-10): 아래쪽 경계 포함, `index_pct` 반올림 없이, 범례 '빗금 = 가격 조사 없음' | 이선진 확인 |
 | fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 | 지혜인 |
 
 ## 개정 이력
 
 | Version | Date | Status | 내용 |
 | --- | --- | --- | --- |
-| 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`) |
+| 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진) |
