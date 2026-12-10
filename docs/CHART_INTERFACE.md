@@ -1,0 +1,211 @@
+# Chart Component Interface (V02)
+
+| Field | Value |
+| --- | --- |
+| Document | CHART_INTERFACE |
+| Version | 0.1 |
+| Status | DRAFT |
+| Document Owner | 김민지 |
+| Reviewer | 지혜인 (페이지 통합, J08b) |
+| Repository | `fresh-adventure-fe` |
+| Path | `docs/CHART_INTERFACE.md` |
+| Last Updated | 2026-12-10 |
+
+차트 컴포넌트(김민지)와 페이지(지혜인) 사이의 props 약속입니다(TEAM_ROLES §7.4, ROADMAP V02). 모양 규칙(색·축·툴팁·결측 표시 모양)은 [DESIGN](DESIGN.md) §7·§8을 따르고 여기서 다시 정하지 않습니다. 필드 이름은 API_SPEC v0.2(main #94)와 DATA_SPEC §5·§7(data)을 그대로 씁니다.
+
+## 1. 경계
+
+| 김민지 (차트) | 지혜인 (페이지) |
+| --- | --- |
+| `src/components/charts/` 컴포넌트, ECharts 테마(DESIGN §8 → 테마) | 페이지 배치, 라우팅, 탭, 로딩·오류 화면 |
+| **어댑터** `src/components/charts/adapters.ts`: API 응답 → 차트 props (단위·결측·기간 변환을 한 곳에서, 확인 fe #20) | API 호출(`src/services/api/`), 어댑터 호출, 결과를 차트에 넘김 |
+| N/A·근거 부족을 차트 안·바로 아래에서 어떻게 보일지 (BI03) | 차트 밖 안내(warn 박스, [근거 보기] 문구) 배치 |
+| BI04 대사 검증: 차트 값 = 마트 값 | 사용성·화면 검증 |
+
+- 페이지는 API 응답을 직접 차트 props로 바꾸지 않고 어댑터를 거칩니다. 값 변환이 한 곳에만 있어야 BI04로 검증할 수 있습니다.
+- 차트는 값을 다시 계산하지 않습니다(API_SPEC §1 Missing values: 마트 값 그대로). 화면 단위 변환(kg → 톤)만 어댑터에서 하고 BI04에서 확인합니다.
+
+## 2. 1차 차트 목록
+
+| ID | 컴포넌트 | 화면 (DESIGN §14) | API | 차트 (DESIGN §8.3) | 우선 |
+| --- | --- | --- | --- | --- | --- |
+| C1 | `MonthlyVolumeLine` | 상품 인텔리전스 · 비즈니스 분석 | `GET /v1/items/{id}/market/monthly` | 선 | P0 |
+| C2 | `MonthlyPriceLine` | 상품 인텔리전스 · 비즈니스 분석 | `GET /v1/items/{id}/prices/monthly` | 선 | P0 |
+| C3 | `PriceIndexHeatmap` | 상품 인텔리전스(1행), 후보 비교(2–4행) | `GET /v1/items/{id}/price-index/monthly` | 히트맵 (§8.4) | P0 |
+| C4 | `CompareBar` | 후보 비교 (거래 성장률·관심(상대)·가격 변동성) | `/market`, `/interest`, `/price-volatility` | 가로 막대 + 0 기준선 | P0 (2개), P1 (4개) |
+| — | 관심 추이 선, 브리핑 스파크라인 | 상품 인텔리전스·후보 비교·AI 소싱 | **없음** | — | 보류 (fe #19) |
+
+## 3. 공통 타입
+
+```ts
+// src/components/charts/types.ts
+export type ItemId = string;            // 'F01'–'F08', 'V01'–'V08' (DATA_SPEC §3)
+export type Ym = string;                // 'YYYY-MM'
+export type ValueStatus = 'available' | 'na';
+export type NaCode =
+  | 'not_applicable' | 'missing_source' | 'insufficient_coverage'
+  | 'incompatible_unit' | 'restricted';  // DATA_SPEC §7.2.3
+export type EvidenceStatus =
+  | 'sufficient' | 'partial' | 'insufficient' | 'not_applicable'; // DATA_SPEC §7.3
+export type SlotIndex = 0 | 1 | 2 | 3;  // 계열 색 순서 = 선택 칩 순서 (DESIGN §8.1)
+
+/** 차트 아래 Caption: `출처 · 기간 · 기준일` (DESIGN §7). 빠지면 그리지 않음 */
+export interface ChartSourceMeta {
+  source: string;                       // 예: 'KAMIS 도매가격'
+  period: { from: Ym; to: Ym };
+  asOf: string;                         // API meta.as_of (YYYY-MM-DD)
+  notes?: string[];                     // API meta.notes 그대로 (예: '시장 가격 ≠ 매입 원가')
+}
+
+/** DQ01 한 줄 (`/evidence`의 해당 indicator_id 행) */
+export interface EvidenceBadge {
+  indicatorId: string;                  // 'bs01' | 'bs02' | 'mk01_yoy' ...
+  status: EvidenceStatus;
+  naCode: NaCode | null;
+  naReason: string | null;
+  coveragePct: number | null;
+  note: string | null;                  // evidence_note
+}
+
+export interface Point {
+  ym: Ym;
+  value: number | null;                 // null이면 그 칸·점은 비움. 0으로 바꾸지 않음
+  status: ValueStatus;
+  naReason?: string | null;
+}
+
+export interface Series {
+  itemId: ItemId;
+  name: string;                         // item_name_ko (+ 품종)
+  slot: SlotIndex;
+  points: Point[];                      // ym 오름차순, 빠진 달 없이 기간 전체
+}
+
+/** 모든 차트 공통 props */
+export interface BaseChartProps {
+  meta: ChartSourceMeta;
+  evidence?: EvidenceBadge;             // 단일 품목 차트. 비교 차트는 계열별로 받음
+  height?: number;                      // 기본 220 (스파크라인 제외)
+  ariaLabel: string;                    // 스크린리더용 차트 설명
+  testId?: string;                      // BI04 대사 검증용
+}
+```
+
+## 4. 차트별 props
+
+### C1 `MonthlyVolumeLine` — 월별 도매 거래량
+
+```ts
+export interface MonthlyVolumeLineProps extends BaseChartProps {
+  series: [Series];                     // 품목 1개. value = 톤 (어댑터가 volume_kg / 1000)
+  unitLabel: '톤';
+}
+```
+
+- 어댑터: `rows: [{ym, volume_kg}]` → `points`. `volume_kg`가 null이면 null.
+- **화면 단위는 톤**(kg ÷ 1000, 김민지 결정). BS01 KPI `recent_12m_tonnes`와 같은 단위입니다.
+- 거래가 없는 달의 0은 실제 0입니다(DATA_SPEC §7.2.1: 정산정보는 거래 없음 = 0). 결측과 구분해서 0으로 그립니다.
+
+### C2 `MonthlyPriceLine` — KAMIS 월평균 도매가격
+
+```ts
+export interface MonthlyPriceLineProps extends BaseChartProps {
+  series: Series[];                     // 품종(variety)마다 1개, 같은 단위만
+  unitLabel: string;                    // KAMIS 단위 그대로, 예: '원/10kg'
+  priceDays?: Record<Ym, number | null>; // 툴팁에 '조사 n일'
+}
+```
+
+- 어댑터: `rows: [{variety, ym, month_avg, unit, grade, price_days}]`를 `variety`로 나눕니다.
+- **품종별 선**(김민지 결정). 대표 품종을 고르거나 품종을 이어 붙이지 않습니다(지표 정의는 BS02 담당 이선진). 지금 마트에서 품종이 둘 이상인 품목은 4개(사과 2, 배추 4, 무 4, 마늘 2)이고, 품목 안에서 단위가 같습니다.
+- **단위가 다른 품종은 한 축에 겹치지 않습니다**(DESIGN §8.3 이중 축 금지). 그런 품목이 생기면 품종별로 차트를 나눕니다.
+- 원/kg로 바꾸지 않습니다. `meta.notes`의 "시장 가격 ≠ 매입 원가"를 Caption 아래에 둡니다.
+- 출하 기간이 아닌 달(가격 없음)은 선을 끊습니다(DESIGN §7 일부 기간 결측).
+
+### C3 `PriceIndexHeatmap` — 월별 가격 지수
+
+```ts
+export interface HeatmapCell {
+  ym: Ym;
+  month: number;                        // 1–12
+  shippingMonth: boolean;
+  status: ValueStatus;
+  indexPct: number | null;
+  naReason: string | null;              // '출하 기간 아님' | '조사 가격 없음' | '평년(2021~2025) 기준 없음'
+}
+
+export interface PriceIndexHeatmapProps extends BaseChartProps {
+  rows: Array<{ itemId: ItemId; name: string; slot: SlotIndex; cells: HeatmapCell[] }>; // 1–4행, 각 24칸
+  breaks?: [number, number, number, number]; // 기본 [85, 95, 105, 115] — 확정은 fe #21 (DESIGN Q8)
+}
+```
+
+- 행 순서 = 선택 칩 순서. 행마다 24칸, 같은 `ym` 열에 맞춥니다.
+- `status = 'na'` 칸은 회색 빗금(DESIGN §8.4). 툴팁: `YYYY-MM · 지수 n` 또는 `YYYY-MM · 출하 기간 아님`.
+- BI04 기준: 16품목 384칸, `na` 90칸(출하 기간 아님 86 + 조사 가격 없음 4)이 마트와 같아야 함(TEST_PLAN BI04).
+
+### C4 `CompareBar` — 후보 간 한 지표 비교
+
+```ts
+export type CompareMetric = 'growth_pct' | 'interest_growth_yoy_rel_pct' | 'cv_pct';
+
+export interface CompareBarProps extends Omit<BaseChartProps, 'evidence'> {
+  metric: CompareMetric;
+  unitLabel: '%';
+  bars: Array<{
+    itemId: ItemId;
+    name: string;
+    slot: SlotIndex;
+    value: number | null;
+    status: ValueStatus;
+    naReason: string | null;
+    period: { from: Ym; to: Ym };
+    evidence?: EvidenceBadge;
+  }>;                                   // 2–4개, 칩 순서
+}
+```
+
+- **값 크기로 정렬하지 않습니다.** 막대 순서 = 칩 순서(TEAM_ROLES BI02: 독립 정규화 지표의 순위 금지).
+- `na`인 후보는 막대 자리에 `데이터 없음`(DESIGN §7)과 사유. 0 높이 막대로 그리지 않음.
+- 후보끼리 `period`가 다르면 차트 위에 비교 불가 warn(DESIGN §7). 이 판단은 어댑터가 `comparable: false`로 넘기고, 박스는 페이지가 그립니다.
+- 막대 끝에 값 글자(DESIGN §8.1).
+
+## 5. 상태별 표시 (BI03)
+
+| 입력 | 차트 안 | 차트 밖 (페이지) |
+| --- | --- | --- |
+| `value = null`, `status = 'na'` | 점·칸 비움, 툴팁에 `na_reason` | — |
+| 연속 결측 구간 | 선 끊기 + 각주 `YYYY-MM~YYYY-MM 데이터 없음` (어댑터가 구간 계산) | — |
+| `evidence.status = 'sufficient'` | 없음 | — |
+| `'partial'` | Caption 끝에 `근거 일부 · {evidence_note}` | — |
+| `'insufficient'` | 차트 대신 N/A 배지 + `na_reason` (DESIGN §7 평가 불가) | [근거 보기]에 필요한 근거 |
+| `'not_applicable'` | 값이 없는 게 정상: `해당 없음` + `na_reason`. N/A 배지와 다르게 | — |
+| BS02 `caution = true` | 값은 그대로 그림. 툴팁에 `caution_reason` | — |
+| MK01 `*_caution = true` | 차트에 표시 안 함 | [근거 보기]에만 저검색량 문구 (DESIGN §7) |
+
+## 6. 검증 (BI04 연결)
+
+- 어댑터마다 단위 테스트: 마트 CSV 한 품목 → props 값이 같은지(`tests/unit/charts/`).
+- 컴포넌트는 `testId`와 그린 값을 `data-*` 속성으로 남겨 e2e에서 마트와 대조합니다.
+
+## 7. 결정과 열린 질문
+
+김민지가 정한 것 (시각화 담당, TEAM_ROLES 책임표 "BI visualization section, chart components" A/R):
+
+- 월별 거래량 화면 단위: 톤 (§4 C1)
+- KAMIS 가격: 품종별 선 (§4 C2)
+
+확인이 필요한 것:
+
+| 이슈 | 질문 | 확인 |
+| --- | --- | --- |
+| fe #19 | 관심 추이 선·브리핑 스파크라인 1차 포함 여부 (API가 주간 값을 주지 않음, API_SPEC §1 Restricted data) | 김한승, 지혜인 |
+| fe #20 | 차트·페이지 경계: 어댑터를 김민지가 맡는 안 (§1) | 지혜인 |
+| fe #21 | 히트맵 색 단계 경계값 85·95·105·115 확정 (DESIGN Q8) | 이선진 확인 |
+| fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 | 지혜인 |
+
+## 개정 이력
+
+| Version | Date | Status | 내용 |
+| --- | --- | --- | --- |
+| 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`) |
