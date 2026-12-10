@@ -44,7 +44,7 @@ Private 레포는 팀원만 접근할 수 있습니다.
 ## 현재 상태
 
 - 앱 골격(fe #22): Vite + React + TypeScript, ECharts 설치. 화면은 J08b, 차트는 V03에서 채웁니다.
-- 테스트 도구(Vitest)는 TECHSTACK v0.6 승인 뒤 추가합니다(main #103).
+- 단위 테스트: Vitest(TECHSTACK v0.6 §4.7, main #103 승인). 첫 테스트는 차트 어댑터(`tests/unit/charts/`, CHART_INTERFACE §6)입니다.
 - `prototype/`, `prototype-v2/`는 참고용 프로토타입이며 앱 빌드에 포함되지 않습니다.
 
 ## 실행
@@ -57,7 +57,8 @@ npm run dev        # http://localhost:5173
 ```
 
 - 화면은 API를 상대 경로 `/v1`로 부르고, 개발 서버가 `API_PROXY_TARGET`(기본 `http://localhost:8000`)으로 넘깁니다. backend는 data 레포의 공유 Compose로 띄웁니다.
-- `npm run build`: 타입 검사 후 `dist/`에 빌드. `npm run typecheck`: 타입 검사만.
+- `npm run build`: 타입 검사 후 `dist/`에 빌드. `npm run typecheck`: 타입 검사만(`src/`, `tests/`).
+- `npm test`: 단위 테스트 한 번 실행. `npm run test:watch`: 파일이 바뀔 때마다 다시 실행.
 
 ## 보안
 
