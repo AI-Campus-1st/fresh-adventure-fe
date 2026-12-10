@@ -1,0 +1,143 @@
+/* fresh-adventure prototype v2 — 땅굴 탐험대 key colours + mascot components (DESIGN.md v0.6, §2.0, §4.4, §6.1).
+   Loaded last. Key colours come from the mole: helmet lime + fur brown (cool-toned).
+   Meaning colours (grade badges, ▲▼, status, chart series, heatmap) are NOT changed here. */
+
+:root {
+  --mole-700: #48413f;  /* fur dark — strong text, links, primary-button text (white 10.0:1) */
+  --mole-500: #6f6763;  /* fur mid — done steps, icon strokes (white 5.5:1) */
+  --cream-300: #dfd9d5; /* belly — tunnel / small surfaces only */
+  --cream-50: #f7f7f6;
+  --lime-50: #f2f9f1;
+  --lime-100: #e5f4e1;  /* helmet light — selected nav, chip/soft-button fill */
+  --lime-300: #bfe3b4;  /* helmet — primary-button fill (mole-700 text 7.1:1) */
+  --lime-500: #80c074;  /* helmet edge — dots, progress, graphics only (white 2.2:1, never text) */
+  --pink-300: #e6a1b4;  /* nose/paws — small points only */
+  --pink-text: #9c5068; /* pink as text (white 5.6:1) */
+  --lamp-300: #f2e9b6;  /* helmet lamp — current step, sparkle */
+
+  /* Existing tokens re-pointed to the key colours */
+  --primary: var(--lime-500);
+  --primary-strong: var(--mole-700);
+  --primary-hover: #2f2a28;
+  --primary-soft: var(--lime-50);
+  --fill-green: var(--lime-100);
+  --ink: var(--mole-700);
+  --ink-2: #5a524f;
+  --pop-green: var(--lime-500);
+  --cat-green: var(--lime-500);
+  --cat-green-soft: var(--lime-100);
+}
+
+/* lime-500 is too light for a focus ring on white (2.2:1) — use the dark fur colour. */
+:focus-visible { outline-color: var(--mole-700); }
+
+/* Primary button: helmet lime with dark fur text, a little pressed-clay shadow. */
+.btn.primary { background: var(--lime-300); border-color: var(--lime-300); color: var(--mole-700); font-weight: 700; box-shadow: 0 2px 0 #93c38b; }
+.btn.primary:hover { background: #aed9a2; border-color: #aed9a2; color: var(--mole-700); }
+
+/* ---- Menu ----
+   AI 소싱 is a start button, not a selection: white with a lime outline when you are elsewhere,
+   filled helmet lime when you are on it. Selected analysis/collection items use the lighter lime-100
+   fill only, so the two never look the same. */
+.nav a.nav-main { background: #fff; border: 1.5px solid var(--lime-300); color: var(--mole-700); box-shadow: 0 2px 0 var(--lime-100); }
+.nav a.nav-main:hover { background: var(--lime-50); color: var(--mole-700); }
+.nav a.nav-main.active { background: var(--lime-300); border-color: var(--lime-300); color: var(--mole-700); box-shadow: 0 2px 0 #93c38b; }
+.nav-mole { width: 26px; height: 26px; margin: -4px 0 -4px -4px; display: grid; place-items: center; }
+.nav-mole .fa-mole { width: 26px; height: 26px; transition: transform .25s var(--ease-bounce); }
+.nav a.nav-main:hover .nav-mole .fa-mole { transform: rotate(-6deg) scale(1.08); }
+/* No round dot decorations: the selected item is shown by its fill and weight. */
+.nav a.active::before { display: none; }
+.nav a.active { padding-left: 14px; }
+.nav a.nav-subitem.active { padding-left: 22px; }
+.basket-btn { background: var(--lime-300); color: var(--mole-700); box-shadow: 0 2px 0 #93c38b, 0 6px 18px rgba(72, 65, 63, .18); }
+.basket-btn b { color: var(--mole-700); }
+
+/* ---- Brand: service name in Korean, no mark ---- */
+.brand b { color: var(--mole-700); font-size: 17px; letter-spacing: -.01em; }
+
+/* ---- Explore icons (Fluent Emoji 3D, MIT) replace the round "fruit dot" before titles ---- */
+.section-title h2::before, .page-head h1::before { content: none; display: none; }
+.fx-ic { width: 30px; height: 30px; vertical-align: -6px; margin-right: 8px; }
+.page-intro h1 .fx-ic { width: 34px; height: 34px; vertical-align: -6px; }
+.section-title h2 .fx-ic { width: 26px; height: 26px; vertical-align: -6px; }
+img.sig-icon { width: 28px; height: 28px; margin: 0; flex: none; }
+
+/* ---- Sourcing grade badge: emoji-style glossy chip. Letter stays; grade colours keep their meaning. ---- */
+.grade:not(.grade-NA) { position: relative; overflow: hidden; border: 0; color: var(--g-ink);
+  background: radial-gradient(130% 130% at 28% 22%, var(--g-1) 0%, var(--g-2) 52%, var(--g-3) 100%);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .07), 0 1px 2px rgba(40, 30, 25, .16); }
+.grade:not(.grade-NA)::before { content: ""; position: absolute; left: 14%; top: 10%; width: 46%; height: 38%; border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, .45) 45%, rgba(255, 255, 255, 0) 100%); pointer-events: none; }
+.grade-S { --g-1: #ecfdf5; --g-2: #b4ecd2; --g-3: #7fd7b0; --g-ink: #064e3b; }
+.grade-A { --g-1: #f1fcec; --g-2: #c6efb6; --g-3: #93d77c; --g-ink: #14532d; }
+.grade-B { --g-1: #eef4ff; --g-2: #c3d6fc; --g-3: #93b4f2; --g-ink: #1e3a8a; }
+.grade-C { --g-1: #fffaea; --g-2: #fde9a8; --g-3: #f5cd6b; --g-ink: #78350f; }
+.grade-D { --g-1: #fff1f1; --g-2: #fcc8c8; --g-3: #f29a9a; --g-ink: #7f1d1d; }
+.grade.lg::before { left: 16%; top: 9%; width: 44%; height: 36%; }
+
+/* ---- Dig loader ("탐험 중") ---- */
+.explore { background: #fff; border-color: var(--border); }
+.explore-head { margin-bottom: 4px; }
+.fa-dig { display: block; width: 100%; height: auto; max-width: 760px; }
+.fa-gem { --gc: var(--gl); }
+.fa-gem.eaten { --gc: var(--gd); }
+.fa-gem use { transition: fill .3s; }
+.fa-spark > g { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.fa-spark.pop > g { animation: fa-pop .6s ease-out; }
+@keyframes fa-pop { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
+.fa-bob { animation: fa-bob .45s ease-in-out infinite alternate; }
+@keyframes fa-bob { to { transform: translateY(-3px) rotate(-3deg); } }
+.fa-crumbs circle { animation: fa-fly .7s ease-out infinite; }
+.fa-crumbs circle:nth-child(2) { animation-delay: .23s; }
+.fa-crumbs circle:nth-child(3) { animation-delay: .46s; }
+@keyframes fa-fly { 0% { transform: translate(0, 0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(-22px, -18px); opacity: 0; } }
+/* Step labels sit under their gems: one column per step. */
+.explore .steps { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 4px; max-width: 760px; text-align: center; margin-top: 2px; }
+.explore .steps li { flex-direction: column; gap: 4px; font-size: 13px; }
+.explore .steps li .dot { width: 10px; height: 10px; border: 0; background: var(--cream-300); font-size: 0; }
+.explore .steps li.run { color: var(--mole-700); font-weight: 700; }
+.explore .steps li.run .dot { background: var(--lamp-300); box-shadow: 0 0 0 4px #f8f5e0; animation: none; }
+.explore .steps li.done { color: var(--mole-500); }
+.explore .steps li.done .dot { background: var(--lime-500); }
+.explore .steps li.done::after { content: "✓"; color: #4f8a4a; font-size: 12px; margin-top: -2px; }
+.spin { border-color: var(--lime-100); border-top-color: var(--lime-500); }
+
+/* ---- Empty / locked scene ---- */
+.locked { padding-top: 24px; }
+.fa-empty { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto 10px; }
+.empty-scene { text-align: center; padding: 28px 16px 8px; }
+.empty-scene p { color: var(--text-2); margin: 0 auto; max-width: 40ch; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fa-bob, .fa-crumbs circle, .fa-spark.pop > g { animation: none; }
+  .fa-crumbs { display: none; }
+  .brand-mole .fa-mole { transition: none; }
+}
+@media print { .fa-dig { display: none; } }
+
+/* KPI tiles: no colour bar on top (v0.6 — decorations are emoji icons only). */
+.stat::before { content: none; display: none; }
+
+/* ---- Chart & calendar colours (DESIGN.md §8.1, §8.4, §8.5 — v0.6) ----
+   Series colours live in charts.js PALETTE (gem colours). The supporting-set variables follow them. */
+:root {
+  --cat-green: #4a8c42;  --cat-green-soft: #e2f1dc;
+  --cat-sky: #3f8fd0;    --cat-sky-soft: #dcebf8;
+  --cat-pink: #d0638c;   --cat-pink-soft: #f8e0e9;
+  --cat-lime: #dcab3c;   --cat-lime-soft: #fbf0cf;
+  --cat-mint: #4a8c42;   --cat-mint-soft: #e2f1dc;
+  --onset: var(--mole-700); /* 예년 관심 시작 주 — one-cell marker, white text 10:1, clashes with no meaning colour */
+}
+/* Price-index heatmap: blue = cheaper than usual, pink = dearer; warm-grey midpoint. Thresholds unchanged (§16.3). */
+.hm-1 { background: #2f6fd0; }
+.hm-2 { background: #98c2f0; }
+.hm-3 { background: #ebe8e5; }
+.hm-4 { background: #f4a9c0; }
+.hm-5 { background: #c93a6e; }
+/* Seasonality calendar */
+.sc-onset { background: var(--onset); color: #fff; }
+.sc-ship { background: var(--lime-100); }
+.sb.peak { background: var(--lime-500); border-color: var(--lime-500); }
+.sb.onset { background: var(--onset); border-color: var(--onset); }
+.sb.peak.onset { background: linear-gradient(135deg, var(--onset) 50%, var(--lime-500) 50%); }
+.sb.prep { background: var(--lime-100); border-color: var(--lime-300); }

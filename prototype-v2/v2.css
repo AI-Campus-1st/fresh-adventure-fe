@@ -938,7 +938,7 @@ td.mb-cell.memo-on { outline: 0; box-shadow: inset 0 0 0 2px #facc15; background
   .nav a.nav-subitem.active { padding-left: 22px; }
 }
 
-/* BS02 월별 가격 지수 히트맵 (main #63·#76). 파랑 = 평소보다 쌈, 주황 = 평소보다 비쌈, 회색 = 가격 조사 없음 */
+/* BS02 월별 가격 지수 히트맵 (main #63·#76). 파랑 = 평소보다 쌈, 분홍 = 평소보다 비쌈(v0.6), 회색 = 가격 조사 없음 */
 .hm-wrap { overflow-x: auto; }
 .hm-table { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 560px; }
 .hm-table th { font-weight: 500; font-size: 11px; color: var(--text-3); text-align: center; padding: 0 0 2px; }
