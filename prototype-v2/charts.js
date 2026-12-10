@@ -232,5 +232,5 @@
       '<circle cx="' + X(last) + '" cy="' + Y(values[last]) + '" r="2.5" fill="' + color + '"/></svg>';
   }
 
-  window.FACharts = { lineChart: lineChart, barChart: barChart, sparkline: sparkline, PALETTE: PALETTE, PALETTE_SOFT: PALETTE_SOFT, hideTip: hideTip };
+  window.FACharts = { lineChart: lineChart, barChart: barChart, sparkline: sparkline, PALETTE: PALETTE, PALETTE_SOFT: PALETTE_SOFT, hideTip: hideTip, showTip: showTip };
 })();

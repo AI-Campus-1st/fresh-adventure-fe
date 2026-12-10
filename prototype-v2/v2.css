@@ -115,6 +115,8 @@
 .sb { display: inline-block; width: 14px; height: 12px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); }
 .sb.prep { background: #bbf7d0; border-color: #86efac; }
 .sb.peak { background: var(--primary); border-color: var(--primary); }
+.sb.onset { background: var(--cat-sky); border-color: var(--cat-sky); }
+.sb.peak.onset { background: linear-gradient(135deg, var(--cat-sky) 50%, var(--primary) 50%); }
 .season-table { display: grid; gap: 4px; margin: 8px 0; }
 .season-table > .season-band.head { margin-left: 64px; }
 .season-row { display: flex; align-items: center; gap: 8px; }
@@ -950,3 +952,22 @@ i.hm { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; m
 .hm-5 { background: #ea580c; }
 .hm-na { background: repeating-linear-gradient(45deg, #d1d5db 0 3px, #f3f4f6 3px 6px); }
 .hm-legend { margin-top: 8px; }
+
+/* 계절성 달력 (DESIGN §8.5, fe #19): 관심 = 예년 상승 시작 주, 출하 = 출하 월. 두 줄은 따로 보여 줘요. */
+.sc-table { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 480px; }
+.sc-table th { font-weight: 500; font-size: 11px; color: var(--text-3); text-align: center; padding: 0 0 2px; }
+.sc-table .sc-name { text-align: left; font-size: 13px; color: var(--text); white-space: nowrap; padding-right: 8px; width: 1%; }
+.sc-cell { height: 30px; border-radius: 3px; padding: 0; background: var(--surface-2); text-align: center; vertical-align: middle; font-size: 12px; }
+.sc-onset { background: var(--cat-sky); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.sc-ship { background: var(--fill-green); }
+.sc-legend { margin-top: 6px; }
+.sc-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin: 0 4px 0 10px; }
+.sc-cell[data-tip], .hm[data-tip] { cursor: default; }
+.sc-text { font-size: 13px; color: var(--text-3); text-align: left; padding-left: 6px; }
+.sc-notes { margin: 10px 0 6px; padding-left: 18px; font-size: 13px; }
+.sc-notes li { margin: 2px 0; }
+
+/* 메뉴 구성 (DESIGN §13.1, 2026-12-09): 검토 중·채택 시 표시 */
+.nav-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-3); font-size: 10.5px; font-weight: 600; vertical-align: 1px; }
+.nav .nav-later, .conv-foot .nav-later { display: block; font-size: 13px; padding: 7px 14px 7px 22px; color: var(--text-3); cursor: not-allowed; }
+.conv-foot .nav-later { padding: 4px 0 0; font-size: 12px; }
