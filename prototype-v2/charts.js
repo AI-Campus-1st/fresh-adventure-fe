@@ -13,14 +13,12 @@
 (function () {
   'use strict';
 
-  // Categorical palette (DESIGN.md §8.1) — pink, sky, mint, lime cream: the supporting colour set.
-  // (Green stays the key/brand colour for the shell, hero and primary actions.)
-  // PALETTE: mid tones for lines/bars/marks (2.2–2.5:1 on white; charts always add value labels,
-  //          a legend, a tooltip and 2.75px lines, so colour is never the only cue).
-  // PALETTE_SOFT: pastels for table columns; pink is the team's #f9b2d7 at 45% on white so its
-  //          lightness matches the other three.
-  var PALETTE = ['#e888b8', '#58b0cf', '#5cbd74', '#9fba30'];
-  var PALETTE_SOFT = ['#fcdced', '#cfecf3', '#daf9de', '#f6ffdc'];
+  // Categorical palette (DESIGN.md §8.1, v0.6) — the mole loader's gem colours: green, blue, pink, yellow.
+  // Validated (dataviz validate_palette, all pairs): CVD ΔE >= 9.4, normal-vision ΔE >= 20.6.
+  // Yellow is 2.1:1 on white, so charts keep value labels, a legend and a tooltip (colour is never the only cue).
+  // PALETTE_SOFT: same hues as light column tints for the comparison table (dark text 12:1+).
+  var PALETTE = ['#4a8c42', '#3f8fd0', '#d0638c', '#dcab3c'];
+  var PALETTE_SOFT = ['#e2f1dc', '#dcebf8', '#f8e0e9', '#fbf0cf'];
   var NS = 'http://www.w3.org/2000/svg';
 
   /** Shared tooltip element, created once and positioned near the pointer. */
