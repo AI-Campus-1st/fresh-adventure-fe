@@ -51,7 +51,7 @@ export type SlotIndex = 0 | 1 | 2 | 3;  // 계열 색 순서 = 선택 칩 순서
 
 /** 차트 아래 Caption: `출처 · 기간 · 기준일` (DESIGN §7). 빠지면 그리지 않음 */
 export interface ChartSourceMeta {
-  source: string;                       // 예: 'KAMIS 도매가격'
+  source: string;                       // 예: 'KAMIS 도매가격'. 어댑터가 API meta.sources(배열)를 ' · '로 합침
   period: { from: Ym; to: Ym };
   asOf: string;                         // API meta.as_of (YYYY-MM-DD)
   notes?: string[];                     // API meta.notes 그대로 (예: '시장 가격 ≠ 매입 원가')
@@ -72,6 +72,7 @@ export interface Point {
   value: number | null;                 // null이면 그 칸·점은 비움. 0으로 바꾸지 않음
   status: ValueStatus;
   naReason?: string | null;
+  note?: string | null;                 // 값이 있을 때 툴팁 보조 문구 (예: C1 '거래 없음')
 }
 
 export interface Series {
@@ -102,16 +103,17 @@ export interface MonthlyVolumeLineProps extends BaseChartProps {
 }
 ```
 
-- 어댑터: `rows: [{ym, volume_kg}]` → `points`. `volume_kg`가 null이면 null.
+- 어댑터: `rows: [{ym, volume_kg}]` → `points`. **거래가 없는 달은 마트·API에 행이 없습니다**(DATA_SPEC §6). 어댑터가 기간 안의 빠진 `ym`을 `value = 0`, `status = 'available'`, `note = '거래 없음'`으로 채웁니다(DATA_SPEC §7.2.1). 지금 빠진 달은 단감 2021-06·2022-06 두 달뿐이고, 정산정보 원본에서도 0건입니다(fe #21, 2026-12-10 확인). `volume_kg`가 null로 오면 null로 둡니다(지금 마트에는 없음).
 - **화면 단위는 톤**(kg ÷ 1000, 김민지 결정). BS01 KPI `recent_12m_tonnes`와 같은 단위입니다.
-- 거래가 없는 달의 0은 실제 0입니다(DATA_SPEC §7.2.1: 정산정보는 거래 없음 = 0). 결측과 구분해서 0으로 그립니다.
+- 거래가 없는 달의 0은 실제 0입니다(DATA_SPEC §7.2.1: 정산정보는 거래 없음 = 0). 결측과 구분해서 0으로 그리고, 툴팁에 `거래 없음`을 붙입니다.
+- Caption 기간은 이 차트의 기간(마트 2021-01–2025-12)입니다. BS01 KPI(최근 12개월, 2025-11–2026-10)와 기간이 다르므로 KPI는 자기 Caption을 따로 둡니다.
 
 ### C2 `MonthlyPriceLine` — KAMIS 월평균 도매가격
 
 ```ts
 export interface MonthlyPriceLineProps extends BaseChartProps {
   series: Series[];                     // 품종(variety)마다 1개, 같은 단위만
-  unitLabel: string;                    // KAMIS 단위 그대로, 예: '원/10kg'
+  unitLabel: string;                    // 어댑터가 '원/' + 행 `unit`으로 만듦, 예: '원/10kg' (행 unit '10kg', units.month_avg = 'krw')
   priceDays?: Record<Ym, number | null>; // 툴팁에 '조사 n일'
 }
 ```
@@ -131,7 +133,7 @@ export interface HeatmapCell {
   shippingMonth: boolean;
   status: ValueStatus;
   indexPct: number | null;
-  naReason: string | null;              // '출하 기간 아님' | '조사 가격 없음' | '평년(2021~2025) 기준 없음'
+  naReason: string | null;              // 마트 na_reason 그대로. 지금 값: '출하 기간 아님' | '조사 가격 없음'. 그 밖: '평년(2021~2025) 기준 없음'(DATA_SPEC §5, DQ01에서는 insufficient_coverage)
 }
 
 export interface PriceIndexHeatmapProps extends BaseChartProps {
@@ -162,12 +164,15 @@ export interface CompareBarProps extends Omit<BaseChartProps, 'evidence'> {
     period: { from: Ym; to: Ym };
     evidence?: EvidenceBadge;
   }>;                                   // 2–4개, 칩 순서
+  comparable: boolean;                  // 어댑터가 판단: 후보끼리 period가 다르면 false (fe #20)
 }
 ```
 
 - **값 크기로 정렬하지 않습니다.** 막대 순서 = 칩 순서(TEAM_ROLES BI02: 독립 정규화 지표의 순위 금지).
 - `na`인 후보는 막대 자리에 `데이터 없음`(DESIGN §7)과 사유. 0 높이 막대로 그리지 않음.
-- 후보끼리 `period`가 다르면 차트 위에 비교 불가 warn(DESIGN §7). 이 판단은 어댑터가 `comparable: false`로 넘기고, 박스는 페이지가 그립니다.
+- 근거 `insufficient`인 후보는 **그 막대 자리에만** N/A 배지와 `na_reason`. 다른 후보 막대는 그대로 그립니다.
+- 관심(상대) 막대: MK01의 `partial`은 지금 모두 저검색량 `caution`에서 생깁니다(관측 100%, 미나리·사과·참외). 이런 `partial`은 차트에 `근거 일부`를 붙이지 않고 [근거 보기]에만 둡니다(§5 우선순위).
+- 후보끼리 `period`가 다르면 차트 위에 비교 불가 warn(DESIGN §7). 이 판단은 어댑터가 `comparable: false`로 넘기고, 박스는 페이지가 그립니다. 페이지는 따로 판단하지 않습니다(지혜인 확인, fe #20).
 - 막대 끝에 값 글자(DESIGN §8.1).
 
 ## 5. 상태별 표시 (BI03)
@@ -177,8 +182,8 @@ export interface CompareBarProps extends Omit<BaseChartProps, 'evidence'> {
 | `value = null`, `status = 'na'` | 점·칸 비움, 툴팁에 `na_reason` | — |
 | 연속 결측 구간 | 선 끊기 + 각주 `YYYY-MM~YYYY-MM 데이터 없음` (어댑터가 구간 계산) | — |
 | `evidence.status = 'sufficient'` | 없음 | — |
-| `'partial'` | Caption 끝에 `근거 일부 · {evidence_note}` | — |
-| `'insufficient'` | 차트 대신 N/A 배지 + `na_reason` (DESIGN §7 평가 불가) | [근거 보기]에 필요한 근거 |
+| `'partial'` | Caption 끝에 `근거 일부 · {evidence_note}`. 단, MK01 지표에서 관측이 다 있고(`coverage_pct = 100`) `caution` 때문에만 생긴 `partial`은 표시하지 않음 (아래 MK01 줄이 우선) | MK01 caution이면 [근거 보기]에 저검색량 문구 |
+| `'insufficient'` | 차트 대신 N/A 배지 + `na_reason` (DESIGN §7 평가 불가). C4는 그 막대 자리만 | [근거 보기]에 필요한 근거 |
 | `'not_applicable'` | 값이 없는 게 정상: `해당 없음` + `na_reason`. N/A 배지와 다르게 | — |
 | BS02 `caution = true` | 값은 그대로 그림. 툴팁에 `caution_reason` | — |
 | MK01 `*_caution = true` | 차트에 표시 안 함 | [근거 보기]에만 저검색량 문구 (DESIGN §7) |
@@ -199,8 +204,8 @@ export interface CompareBarProps extends Omit<BaseChartProps, 'evidence'> {
 
 | 이슈 | 질문 | 확인 |
 | --- | --- | --- |
-| fe #19 | 관심 추이 선·브리핑 스파크라인 1차 포함 여부 (API가 주간 값을 주지 않음, API_SPEC §1 Restricted data) | 김한승, 지혜인 |
-| fe #20 | 차트·페이지 경계: 어댑터를 김민지가 맡는 안 (§1) | 지혜인 |
+| fe #19 | 관심 추이 선·브리핑 스파크라인 1차 포함 여부 (API가 주간 값을 주지 않음, API_SPEC §1 Restricted data) — **1차에서 뺌** (지혜인·김한승, 2026-12-10). 계절성 달력(DESIGN §8.5)은 따로 정함 | 김한승, 지혜인 |
+| fe #20 | 차트·페이지 경계: 어댑터를 김민지가 맡는 안 (§1) — **확인** (지혜인, 2026-12-10). `comparable`도 어댑터가 판단 | 지혜인 |
 | fe #21 | 히트맵 색 단계 경계값 85·95·105·115 확정 (DESIGN Q8) — **확정** (이선진, 2026-12-10): 아래쪽 경계 포함, `index_pct` 반올림 없이, 범례 '빗금 = 가격 조사 없음' | 이선진 확인 |
 | fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 | 지혜인 |
 
@@ -208,4 +213,4 @@ export interface CompareBarProps extends Omit<BaseChartProps, 'evidence'> {
 
 | Version | Date | Status | 내용 |
 | --- | --- | --- | --- |
-| 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진) |
+| 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진); 지혜인 리뷰(fe #23) — C1 빠진 달 = 0·'거래 없음'(단감 원본 0건 확인), C4 `comparable` prop·MK01 caution `partial` 우선순위·`insufficient`는 그 막대만, C3 `naReason` 마트 값 그대로, C2 `unitLabel`·`source`는 어댑터가 만듦; fe #19 1차 제외·fe #20 확인 |
