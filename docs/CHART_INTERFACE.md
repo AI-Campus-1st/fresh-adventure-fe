@@ -33,7 +33,7 @@
 | C2 | `MonthlyPriceLine` | 상품 인텔리전스 · 비즈니스 분석 | `GET /v1/items/{id}/prices/monthly` | 선 | P0 |
 | C3 | `PriceIndexHeatmap` | 상품 인텔리전스(1행), 후보 비교(2–4행) | `GET /v1/items/{id}/price-index/monthly` | 히트맵 (§8.4) | P0 |
 | C4 | `CompareBar` | 후보 비교 (거래 성장률·지속 관심 (3개월)·가격 변동성) | `/market`, `/interest`, `/price-volatility` | 가로 막대 + 0 기준선 | P0 (2개), P1 (4개) |
-| C5 | `SeasonalityCalendar` | 상품 인텔리전스 마케팅 분석 (DESIGN §8.5) | `/v1/items` `shipping_season`; 관심 줄은 MK02 API가 붙은 뒤(data #59) | 1–12월 띠 2줄(관심 시작·출하). 가격은 비즈니스 분석 히트맵(C3)으로 링크. 리포트는 한 줄 '시즌 띠'(`variant: 'band'`) | P0 (출하 줄), 관심 줄은 API 뒤 |
+| C5 | `SeasonalityCalendar` | 상품 인텔리전스 마케팅 분석 (DESIGN §8.5) | `/v1/items` `shipping_season`; 관심 줄은 MK02 API가 붙은 뒤(data #59) | 1–12월 띠 3줄(관심 시작·출하·가격 최근 12개월). 24개월 전체는 비즈니스 분석 히트맵(C3)으로 링크. 리포트는 한 줄 '시즌 띠'(`variant: 'band'`, 관심·출하만) | P0 (출하·가격 줄), 관심 줄은 API 뒤 |
 | — | 관심 추이 선, 브리핑 스파크라인 | 상품 인텔리전스·후보 비교·AI 소싱 | **없음** | — | 1차 제외 (fe #19) |
 
 ## 3. 공통 타입
@@ -202,12 +202,13 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
     months: number[];                     // 1–12, 연말을 넘는 시즌은 [12, 1, 2, ...]
     naReason: string | null;              // 고추: '-' 표시
   };
+  price: HeatmapCell[] | null;            // calendar만: C3 히트맵의 최근 12개월 12칸 (같은 달 칸, 평균 내지 않음). band는 null
 }
 ```
 
-- C3와 다른 차트로 둡니다(fe #19, 김민지 결정): C3는 품목 × 24개월 값 칸, C5는 1–12월 구간 표시라 props와 BI04 기준이 다릅니다. **가격 줄은 C5에 넣지 않습니다.** 페이지가 같은 화면 비즈니스 분석의 히트맵(C3)으로 링크만 겁니다. 히트맵을 두 번 그리지 않습니다(DESIGN §8.5, fe #18 `78d4106`).
+- C3와 다른 차트로 둡니다(fe #19, 김민지 결정): C3는 품목 × 24개월 값 칸, C5는 1–12월 구간 표시라 props와 BI04 기준이 다릅니다. **가격 줄 `가격 (최근 12개월)`**: `/price-index/monthly` 24칸 중 최근 12개월(`ym` 마지막 12개)을 어댑터가 `month`대로 1–12월 칸에 놓습니다. 평균 내지 않고, 색 단계·빗금은 C3와 같으며(`breaks`, §5), 툴팁에 연·월을 보여 줍니다. 24개월 전체는 같은 화면 비즈니스 분석의 C3로 링크합니다. 히트맵을 통째로 두 번 그리지 않습니다(DESIGN §8.5, fe #27; 지혜인, fe #23).
 - 색(DESIGN §8.5): 관심 시작 달 칸 = 하늘색(`--cat-sky`) + 칸 안에 `weekLabel`, 툴팁에 `onsetDate`·ISO 주·기준. 출하 월 칸 = 연한 초록(`--fill-green`). 기호(▲ 등)만으로 표시하지 않습니다. 범례: `하늘색 = 예년에 관심이 오르기 시작하는 주`, `연한 초록 = 출하되는 달`.
-- `variant: 'band'`(리포트 시즌 띠): 품목마다 12칸 한 줄. 초록 = 출하 월, 하늘색 = 관심 시작 달, 겹치면 반반. 범례 3개. 칸 안 글자는 넣지 않고 툴팁만.
+- `variant: 'band'`(리포트 시즌 띠): 품목마다 12칸 한 줄. 초록 = 출하 월, 하늘색 = 관심 시작 달, 겹치면 반반. 범례 3개. 칸 안 글자는 넣지 않고 툴팁만. **가격 줄은 넣지 않습니다**(`price = null`).
 - 출하 줄: `/items`의 `shipping_season`(`season_type`, `season_start_month`, `season_end_month`)을 어댑터가 `months`로 펼칩니다. 해를 넘기는 시즌(딸기 12–5월, 감귤·단감 10–2월)도 1–12월 띠에 그대로 칠합니다. 연중 품목은 12칸 모두. 값 없음(고추)은 `-`와 `naReason`.
 - 관심 줄: MK02 `mk02_onset`(data #59 마트 표, API는 김한승과 정함)의 `onset_week`. `onsetMonth`·`onsetDate`·`weekLabel`은 어댑터가 정합니다: 기준 연도(`meta.as_of`의 연도)에서 그 ISO 주의 목요일 = `onsetDate`, 그 날짜가 든 달 = `onsetMonth`, 그 날짜의 일(day)로 `첫째`–`다섯째 주`(⌈일 ÷ 7⌉). 지수·곡선·높낮이는 그리지 않고 시작 시점 하나만(DESIGN §8.5).
 - 관심·출하 두 줄을 잇는 화살표나 문장은 넣지 않습니다(MARKETING_ANALYTICS §3).
@@ -229,6 +230,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 
 - 어댑터마다 단위 테스트: 마트 CSV 한 품목 → props 값이 같은지(`tests/unit/charts/`).
 - 컴포넌트는 `testId`와 그린 값을 `data-*` 속성으로 남겨 e2e에서 마트와 대조합니다.
+- C5 가격 줄: 16품목 × 12칸 = 192칸(2025-12 ~ 2026-11), `na` 46칸(출하 기간 아님 43 + 조사 가격 없음 3)이 마트 `bs02_price_index_monthly`와 같아야 함 (2026-12-10 마트 기준).
 
 ## 7. 결정과 열린 질문
 
@@ -254,4 +256,4 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | Version | Date | Status | 내용 |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진); 지혜인 리뷰(fe #23) — C1 빠진 달 = 0·'거래 없음'(단감 원본 0건 확인), C4 `comparable` prop·MK01 caution `partial` 우선순위·`insufficient`는 그 막대만, C3 `naReason` 마트 값 그대로, C2 `unitLabel`·`source`는 어댑터가 만듦; fe #19 1차 제외·fe #20 확인. 어댑터 초안 반영: C5 계절성 달력 추가(fe #19, 출하·관심 2줄, 가격은 C3 1행), C2 조사 일수는 품종이 여러 개면 점마다, 비시즌 구간은 결측 각주에서 뺌, 백엔드와 맞출 것 4개(§7) |
-| 0.1 | 2026-12-10 | DRAFT | DESIGN §8.5·§14.4 변경 반영(fe #26, fe #18 `78d4106`): C5 가격 줄 = 히트맵 링크(아래 C3 1행 없음), 관심 시작 칸 색·`weekLabel`·`onsetDate`, 리포트 시즌 띠 `variant: 'band'`. C4 관심 막대 이름 '지속 관심 (3개월)' |
+| 0.1 | 2026-12-10 | DRAFT | DESIGN §8.5·§14.4 변경 반영(fe #26, fe #18 `78d4106`): C5 아래 C3 1행 없음, 관심 시작 칸 색·`weekLabel`·`onsetDate`, 리포트 시즌 띠 `variant: 'band'`. C4 관심 막대 이름 '지속 관심 (3개월)'. C5 `가격 (최근 12개월)` 줄 `price: HeatmapCell[]` 추가(calendar만, band 제외), BI04 192칸·`na` 46칸 (DESIGN §8.5 fe #27, 지혜인) |
