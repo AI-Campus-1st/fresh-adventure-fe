@@ -23,7 +23,8 @@ These are hand-checkable cases until a test runner is approved (main #103); they
 ## C2 `toMonthlyPrice` (`kamis_wholesale_monthly`)
 
 - 단감 F08, one variety `부유(00)`, unit `10kg`: one chart, `unitLabel: '원/10kg'`, series name `단감 부유(00)`, 71 points (2021-01–2026-11), 30 with a value. `priceDays` is set (one series), e.g. `priceDays['2025-11'] = 20`, `priceDays['2026-01'] = null`.
-  `missingRanges`: `2021-03~2021-09`, `2022-04~2022-09`, `2023-03~2023-09`, `2024-03~2024-09`, `2025-04~2025-08`, `2026-01~2026-09` (each + ` 데이터 없음`).
+  `missingRanges(points)`: `2021-03~2021-09`, `2022-04~2022-09`, `2023-03~2023-09`, `2024-03~2024-09`, `2025-04~2025-08`, `2026-01~2026-09` (each + ` 데이터 없음`).
+  `missingRanges(points, [10, 11, 12, 1, 2])` (단감 shipping months, the footnote to show, §5): only `2026-01~2026-09 데이터 없음`; the other five runs are off-season only.
 - 사과 F04, `후지(05)` and `홍로(07)`, both `10kg`: one chart with two series (slots 0, 1), no `priceDays`. 2025-10: 후지 `{ value: null, status: 'na' }`, 홍로 `{ value: 73645, status: 'available', note: '조사 11일' }`.
 - 배추 V01, four varieties, all `10kg(그물망 3포기)`: one chart, four series (slots 0–3), `unitLabel: '원/10kg(그물망 3포기)'`.
 - `meta.notes`: `['시장 가격 ≠ 매입 원가']`.
@@ -44,7 +45,7 @@ These are hand-checkable cases until a test runner is approved (main #103); they
 
 ## C5 `toSeasonalityCalendar` (`/items` shipping season, `bs02_price_index_monthly`, MK02 `mk02_onset`)
 
-- Price row (`calendar`): the last 12 rows of the 24 (2025-12 – 2026-11), placed by `month` 1–12, values as is. All 16 items: 192 cells, 46 `na` (`출하 기간 아님` 43, `조사 가격 없음` 3) — the BI04 count. `band`: `price = null`.
+- Price row (`calendar`): the last 12 rows of the 24 (2025-12 – 2026-11), placed by `month` 1–12, values as is. All 16 items: 192 cells, 46 `na` (`출하 기간 아님` 43, `조사 가격 없음` 3) — the BI04 count. `band`: `price = null`; `priceIndex` is not needed (pass `period` for the caption).
 - Shipping months (`/items` `shipping_season`, start > end crosses the year end): 딸기 F01 `[12, 1, 2, 3, 4, 5]`, 감귤 F06 and 단감 F08 `[10, 11, 12, 1, 2]`, 수박 F02 `[5, 6, 7]`; the 7 year-round items all 12 months; 고추 V08 `status: 'na'`, `months: []`, `naReason: '건조·저장 품목이라 출하 시즌을 판단하지 않음 (공영도매시장 거래가 적음)'`.
 - Interest start (base year 2026, Thursday of the ISO week; week of the month = ⌈day ÷ 7⌉):
 

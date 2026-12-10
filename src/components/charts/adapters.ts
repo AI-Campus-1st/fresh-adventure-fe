@@ -184,15 +184,23 @@ export interface MissingRange {
   label: string; // 'YYYY-MM~YYYY-MM 데이터 없음' (single month: 'YYYY-MM 데이터 없음')
 }
 
-/** Runs of consecutive months with value null, for the footnote under a broken line. */
-export function missingRanges(points: Point[]): MissingRange[] {
+/**
+ * Runs of consecutive months with value null, for the footnote under a broken line (§5).
+ * `shippingMonths` (C5 `toSeasonalityShipping(item).months`): a run made only of months outside the shipping season
+ * is a normal off-season gap and is left out. Omitted, empty (no season, e.g. 고추) or all 12 months: every run stays.
+ */
+export function missingRanges(points: Point[], shippingMonths?: number[]): MissingRange[] {
+  const season = shippingMonths && shippingMonths.length > 0 && shippingMonths.length < 12 ? new Set(shippingMonths) : null;
   const out: MissingRange[] = [];
   let start: Ym | null = null;
   let prev: Ym | null = null;
   const close = () => {
     if (start !== null && prev !== null) {
-      const label = start === prev ? `${start} ${NO_DATA_LABEL}` : `${start}~${prev} ${NO_DATA_LABEL}`;
-      out.push({ from: start, to: prev, label });
+      const offSeasonOnly = season !== null && monthRange(start, prev).every((ym) => !season.has(parseYm(ym).month));
+      if (!offSeasonOnly) {
+        const label = start === prev ? `${start} ${NO_DATA_LABEL}` : `${start}~${prev} ${NO_DATA_LABEL}`;
+        out.push({ from: start, to: prev, label });
+      }
     }
     start = null;
   };
@@ -279,7 +287,7 @@ export interface MonthlyPriceOptions extends ChartOptions {
  * Units: varieties are grouped by their row `unit`, and each group becomes its own chart, so different units are
  * never overlaid on one axis (DESIGN §8.3). Returns one props object per unit group, in first-seen order; today
  * every item has a single unit, so the array has length 1 (empty only if the API returns no rows).
- * A variety whose unit changes between rows is a data error and throws.
+ * A variety whose unit changes between rows is a data error and throws. With several groups, `testId` gets `-0`, `-1`, … .
  *
  * Months without a row (off season or no survey) are null / 'na' so the line breaks; never 0.
  * price_days differs between varieties in the same month, so `priceDays` (one value per month) is set only for a
@@ -315,7 +323,7 @@ export function toMonthlyPrice(resp: PricesMonthlyResponse, opts: MonthlyPriceOp
   const yms = monthRange(period.from, period.to);
   const meta = toSourceMeta(resp.meta, period);
 
-  return [...groups].map(([unit, groupVarieties]) => {
+  return [...groups].map(([unit, groupVarieties], g) => {
     const single = groupVarieties.length === 1;
     const priceDays: Record<Ym, number | null> = {};
     const series: Series[] = groupVarieties.map((variety, i) => {
@@ -337,7 +345,7 @@ export function toMonthlyPrice(resp: PricesMonthlyResponse, opts: MonthlyPriceOp
       meta,
       ariaLabel:
         opts.ariaLabel ?? `${data.item_name_ko} 월평균 도매가격 (${unitLabel})${split}, ${period.from}~${period.to}`,
-      ...optionalProps(opts),
+      ...optionalProps(groups.size > 1 && opts.testId !== undefined ? { ...opts, testId: `${opts.testId}-${g}` } : opts),
       series,
       unitLabel,
     };
@@ -595,13 +603,15 @@ export function lastTwelvePriceCells(resp: PriceIndexMonthlyResponse): { cells: 
 export interface SeasonalityCalendarInput {
   item: ItemApi; // one entry of /items data
   itemsMeta: ApiMeta;
-  priceIndex: PriceIndexMonthlyResponse; // same item; band uses it only for the caption period
+  priceIndex?: PriceIndexMonthlyResponse; // same item; required for 'calendar', not used by 'band'
   onset?: OnsetInput; // MK02, when the API carries it
   onsetMeta?: ApiMeta;
 }
 
 export interface SeasonalityCalendarOptions extends ChartOptions {
   variant?: 'calendar' | 'band'; // default 'calendar'
+  /** Caption period for 'band' (no price row). 'calendar' uses the last 12 months of the price index. */
+  period?: YmPeriod;
   /** Year for the ISO week -> date. Default: year of the latest as_of among the inputs. */
   baseYear?: number;
   breaks?: [number, number, number, number];
@@ -610,25 +620,29 @@ export interface SeasonalityCalendarOptions extends ChartOptions {
 /**
  * /items + /price-index/monthly (+ MK02 onset) -> C5 (DESIGN §8.5).
  * calendar: interest start, shipping months, and the price row (last 12 months of the C3 cells, same colours);
- * band (report season band): interest start and shipping only, price = null.
+ * band (report season band): interest start and shipping only, price = null; priceIndex not needed, pass opts.period.
  */
 export function toSeasonalityCalendar(
   input: SeasonalityCalendarInput,
   opts: SeasonalityCalendarOptions = {},
 ): SeasonalityCalendarProps {
   const { item, priceIndex } = input;
-  if (priceIndex.data.item_id !== item.item_id) {
+  const variant = opts.variant ?? 'calendar';
+  if (variant === 'calendar' && !priceIndex) throw new Error(`C5 calendar ${item.item_id}: price index required`);
+  if (priceIndex && priceIndex.data.item_id !== item.item_id) {
     throw new Error(`C5: price index is for ${priceIndex.data.item_id}, item is ${item.item_id}`);
   }
-  const variant = opts.variant ?? 'calendar';
-  const metas = [input.itemsMeta, priceIndex.meta, ...(input.onsetMeta ? [input.onsetMeta] : [])];
+  const usePrice = variant === 'calendar' ? priceIndex : undefined;
+  const metas = [input.itemsMeta, ...(usePrice ? [usePrice.meta] : []), ...(input.onsetMeta ? [input.onsetMeta] : [])];
   const meta = mergeApiMeta(metas);
   const baseYear = opts.baseYear ?? (meta.as_of ? Number(meta.as_of.slice(0, 4)) : NaN);
   if (input.onset !== undefined && !Number.isInteger(baseYear)) {
     throw new Error('C5: no as_of to pick the base year; pass baseYear');
   }
 
-  const { cells, period } = lastTwelvePriceCells(priceIndex);
+  const price = usePrice ? lastTwelvePriceCells(usePrice) : null;
+  const period = price?.period ?? opts.period;
+  if (!period) throw new Error(`C5 band ${item.item_id}: pass opts.period for the caption`);
   const props: SeasonalityCalendarProps = {
     meta: toSourceMeta(meta, period),
     ariaLabel:
@@ -640,7 +654,7 @@ export function toSeasonalityCalendar(
     variant,
     interest: toSeasonalityInterest(input.onset, baseYear),
     shipping: toSeasonalityShipping(item),
-    price: variant === 'band' ? null : cells,
+    price: price ? price.cells : null,
   };
   if (variant === 'calendar') props.breaks = opts.breaks ?? DEFAULT_HEATMAP_BREAKS;
   return props;
