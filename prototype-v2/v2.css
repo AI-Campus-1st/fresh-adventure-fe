@@ -971,3 +971,6 @@ i.hm { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; m
 .nav-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-3); font-size: 10.5px; font-weight: 600; vertical-align: 1px; }
 .nav .nav-later, .conv-foot .nav-later { display: block; font-size: 13px; padding: 7px 14px 7px 22px; color: var(--text-3); cursor: not-allowed; }
 .conv-foot .nav-later { padding: 4px 0 0; font-size: 12px; }
+.sc-table td.hm { height: 26px; }
+.sc-legend i.hm { margin: 0 2px 0 6px; }
+.sc-table .sc-name .small { display: block; font-size: 10.5px; color: var(--text-3); }
