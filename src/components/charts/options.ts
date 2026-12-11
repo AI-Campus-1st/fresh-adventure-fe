@@ -8,7 +8,7 @@ import type { GridComponentOption, LegendComponentOption, TooltipComponentOption
 import type { ComposeOption } from 'echarts/core';
 
 import { COMPARE_METRIC_LABEL, NO_DATA_LABEL } from './adapters';
-import { evidenceView, formatValue } from './display';
+import { evidenceView, formatValue, withSign } from './display';
 import { CHART, PALETTE } from './theme';
 import type { CompareBarItem, CompareBarProps, MonthlyPriceLineProps, MonthlyVolumeLineProps, Series } from './types';
 
@@ -24,8 +24,9 @@ export function escapeHtml(s: string): string {
 const dot = (color: string) =>
   `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px"></span>`;
 
+const AXIS_NF = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
 function axisNumber(v: number): string {
-  return new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 }).format(v);
+  return withSign(v, AXIS_NF.format(Math.abs(v)));
 }
 
 // ---- C1, C2: monthly lines ----

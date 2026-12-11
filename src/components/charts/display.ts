@@ -9,18 +9,21 @@ const NF0 = nf(0);
 const NF1 = nf(1);
 const PCT = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
+/** A negative number always takes the minus sign − (U+2212), never a hyphen; `plus` adds + to a positive one. */
+export function withSign(value: number, text: string, plus = false): string {
+  return `${value < 0 ? '−' : plus && value > 0 ? '+' : ''}${text}`;
+}
+
 /**
- * Thousands separators; tonnes keep one decimal, prices none (DESIGN §7: comma, % with one decimal).
+ * Thousands separators; tonnes keep one decimal, prices none (DESIGN §7: comma, % with one decimal). The unit is
+ * written right after the number, as in DESIGN and the prototype (`15,920원/kg`, `1,234.6톤`).
  * `signed`: a change (growth) shows + or − (DESIGN §2.4); a level such as volatility does not.
  */
 export function formatValue(value: number, unitLabel: string, signed = false): string {
-  if (unitLabel === '%') {
-    const sign = signed && value > 0 ? '+' : value < 0 ? '−' : '';
-    return `${sign}${PCT.format(Math.abs(value))}%`;
-  }
-  if (unitLabel === '톤') return `${NF1.format(value)}톤`;
-  if (unitLabel.startsWith('원')) return `${NF0.format(value)}${unitLabel.slice(1) ? ` ${unitLabel}` : '원'}`;
-  return `${NF1.format(value)}${unitLabel ? ` ${unitLabel}` : ''}`;
+  const abs = Math.abs(value);
+  if (unitLabel === '%') return withSign(value, `${PCT.format(abs)}%`, signed);
+  if (unitLabel.startsWith('원')) return withSign(value, `${NF0.format(abs)}${unitLabel}`, signed);
+  return withSign(value, `${NF1.format(abs)}${unitLabel}`, signed);
 }
 
 /** Index cells (C3, C5): one decimal as in the mart, no unit (100 = same month in a normal year). */

@@ -24,6 +24,12 @@
 
 - 페이지는 API 응답을 직접 차트 props로 바꾸지 않고 어댑터를 거칩니다. 값 변환이 한 곳에만 있어야 BI04로 검증할 수 있습니다.
 - 차트는 값을 다시 계산하지 않습니다(API_SPEC §1 Missing values: 마트 값 그대로). 화면 단위 변환(kg → 톤)만 어댑터에서 하고 BI04에서 확인합니다.
+- **페이지는 어댑터 결과를 `useMemo`로 감싸서 넘깁니다**(API 응답이 바뀔 때만 다시 계산). 차트는 props 객체가 바뀌면 옵션을 다시 적용하므로, 페이지가 다른 이유로 다시 렌더링될 때마다 새 props를 넘기면 열려 있던 툴팁이 닫힙니다(fe #34 리뷰, 지혜인).
+
+  ```tsx
+  const volume = useMemo(() => toMonthlyVolume(market, { testId: 'c1', evidence: evidenceRowOf(evidenceResp, 'bs01') }), [market, evidenceResp]);
+  return <MonthlyVolumeLine {...volume} />;
+  ```
 
 ## 2. 1차 차트 목록
 
@@ -267,4 +273,4 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진); 지혜인 리뷰(fe #23) — C1 빠진 달 = 0·'거래 없음'(단감 원본 0건 확인), C4 `comparable` prop·MK01 caution `partial` 우선순위·`insufficient`는 그 막대만, C3 `naReason` 마트 값 그대로, C2 `unitLabel`·`source`는 어댑터가 만듦; fe #19 1차 제외·fe #20 확인. 어댑터 초안 반영: C5 계절성 달력 추가(fe #19, 출하·관심 2줄, 가격은 C3 1행), C2 조사 일수는 품종이 여러 개면 점마다, 비시즌 구간은 결측 각주에서 뺌, 백엔드와 맞출 것 4개(§7) |
 | 0.1 | 2026-12-10 | DRAFT | DESIGN §8.5·§14.4 변경 반영(fe #26, fe #18 `78d4106`): C5 아래 C3 1행 없음, 관심 시작 칸 색·`weekLabel`·`onsetDate`, 리포트 시즌 띠 `variant: 'band'`. C4 관심 막대 이름 '지속 관심 (3개월)'. C5 `가격 (최근 12개월)` 줄 `price: HeatmapCell[]` 추가(calendar만, band 제외), BI04 192칸·`na` 46칸 (DESIGN §8.5 fe #27, 지혜인). C5 `breaks?` 추가(어댑터 fe #29 리뷰, 지혜인) |
-| 0.2 | 2026-12-11 | DRAFT | V03 차트 컴포넌트 C1–C5 구현 반영(C5 관심 줄은 MK02 API 전이라 `pending`이면 그리지 않음). C1·C2 `footnotes` prop 추가(결측 각주를 어댑터가 만듦), C2 어댑터 옵션 `shippingMonths`. C5 관심 시작 색 하늘색 → 두더지 갈색(DESIGN v0.6 §8.5). 앞뒤가 빈 한 달 값은 점으로(§5). §6 그리는 방식(C1·C2·C4 ECharts SVG, C3·C5 HTML 표)과 `data-*` 속성 목록. §7 ① `/evidence` 구현됨(be #15) → `evidenceRowOf` |
+| 0.2 | 2026-12-11 | DRAFT | V03 차트 컴포넌트 C1–C5 구현 반영(C5 관심 줄은 MK02 API 전이라 `pending`이면 그리지 않음). C1·C2 `footnotes` prop 추가(결측 각주를 어댑터가 만듦), C2 어댑터 옵션 `shippingMonths`. C5 관심 시작 색 하늘색 → 두더지 갈색(DESIGN v0.6 §8.5). 앞뒤가 빈 한 달 값은 점으로(§5). §6 그리는 방식(C1·C2·C4 ECharts SVG, C3·C5 HTML 표)과 `data-*` 속성 목록. §7 ① `/evidence` 구현됨(be #15) → `evidenceRowOf`. 혜인 리뷰(fe #34) 반영: §1 페이지는 어댑터 결과를 `useMemo`로, 값과 단위는 붙여 씀(`15,920원/kg`), 음수는 모든 단위에서 마이너스 기호 `−` |

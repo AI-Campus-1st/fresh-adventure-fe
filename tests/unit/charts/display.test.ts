@@ -40,8 +40,16 @@ describe('formatValue', () => {
     expect(formatValue(0, '톤')).toBe('0톤');
   });
 
-  it('prices have no decimals and keep the KAMIS unit', () => {
-    expect(formatValue(73645, '원/10kg')).toBe('73,645 원/10kg');
+  it('prices have no decimals and keep the KAMIS unit, written right after the number', () => {
+    expect(formatValue(73645, '원/10kg')).toBe('73,645원/10kg');
+    expect(formatValue(15920, '원/kg')).toBe('15,920원/kg');
+    expect(formatValue(500, '원')).toBe('500원');
+  });
+
+  it('negative numbers use the minus sign − for every unit, never a hyphen', () => {
+    expect(formatValue(-1500, '원/kg')).toBe('−1,500원/kg');
+    expect(formatValue(-2.5, '톤')).toBe('−2.5톤');
+    expect(formatValue(-3.05, '%')).toBe('−3.1%');
   });
 
   it('percent: one decimal; sign only for a change', () => {

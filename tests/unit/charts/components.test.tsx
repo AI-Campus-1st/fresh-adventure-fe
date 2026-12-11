@@ -134,7 +134,7 @@ describe('C2 MonthlyPriceLine', () => {
   it('shows the API note and the survey days in the table', () => {
     const html = renderToStaticMarkup(<MonthlyPriceLine {...price} />);
     expect(html).toContain('시장 가격 ≠ 매입 원가');
-    expect(html).toContain('73,645 원/10kg');
+    expect(html).toContain('73,645원/10kg');
     expect(html).toContain('조사 11일');
   });
 
@@ -265,6 +265,12 @@ describe('C4 CompareBar', () => {
   it('volatility is a level: no plus sign', () => {
     const cv = compareBarOption({ ...compare, metric: 'cv_pct' }) as typeof o;
     expect(cv.series[0]!.data[1]!.label.formatter).toBe('12.3%');
+  });
+
+  it('axis labels use the minus sign too', () => {
+    const axis = (compareBarOption(compare) as unknown as { xAxis: { axisLabel: { formatter: (v: number) => string } } }).xAxis;
+    expect(axis.axisLabel.formatter(-10)).toBe('−10%');
+    expect(axis.axisLabel.formatter(0)).toBe('0%');
   });
 
   it('renders data-comparable and a table in chip order', () => {
