@@ -1,0 +1,54 @@
+/* App shell: sidebar 224px + content (DESIGN §5). */
+.app { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }
+.main { padding: 28px 36px 72px; max-width: 1280px; width: 100%; outline: none; display: flex; flex-direction: column; }
+
+/* Sidebar — every label starts at 28px: sidebar padding 14px + item padding 14px. */
+.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 20px 14px; border-right: 1px solid var(--border); background: #fff; display: flex; flex-direction: column; gap: 14px; }
+.brand { display: block; padding: 4px 14px; text-decoration: none; color: var(--mole-700); }
+.brand b { font-family: var(--font-brand); font-weight: 400; font-size: 20px; line-height: 1.15; }
+.brand-mole { display: inline-block; vertical-align: -2px; margin-left: 1px; }
+.brand-mole .fa-mole { width: 1.15em; height: 1.15em; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav a, .nav .nav-later { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--radius-pill); color: var(--text); text-decoration: none; font-size: 14px; }
+.nav a:hover { background: var(--lime-50); }
+.nav a.active { background: var(--lime-100); color: var(--mole-700); font-weight: 700; }
+.nav a.nav-main { gap: 8px; padding: 11px 12.5px; margin-bottom: 6px; font-size: 16px; font-weight: 700; color: var(--mole-700); background: #fff; border: 1.5px solid var(--lime-300); box-shadow: 0 2px 0 var(--lime-100); }
+.nav a.nav-main:hover { background: var(--lime-50); }
+.nav a.nav-main.active { background: var(--lime-300); border-color: var(--lime-300); box-shadow: 0 2px 0 #93c38b; }
+.nav-spark { flex: none; }
+.nav-group { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 10px; }
+.nav-label { font-size: 12px; font-weight: 600; color: var(--text-2); padding: 0 14px 4px; }
+.nav .nav-later { color: var(--text-3); cursor: default; }
+.nav-tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--cream-50); color: var(--text-2); border: 1px solid var(--border); }
+.nav-empty { margin: 0; padding: 4px 14px; font-size: 12.5px; color: var(--text-2); }
+.nav a.nav-all { font-weight: 700; font-size: 13px; }
+
+/* Menu screen head (DESIGN v0.7 §6). */
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 16px; margin-bottom: 22px; border-bottom: 1px solid var(--border); }
+.menu-title { display: flex; align-items: center; gap: 8px; font-size: 20.5px; font-weight: 700; color: var(--mole-700); }
+.fx-ic { width: 30px; height: 30px; flex: none; }
+.page-desc, .page-month { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
+.page-month { white-space: nowrap; }
+
+/* Empty screen: picture centred in the free space below the head (DESIGN v0.7). */
+.empty-scene { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; }
+.empty-scene .fa-empty { width: 100%; max-width: 560px; height: auto; margin-bottom: 18px; }
+.empty-scene p { margin: 0; max-width: 40ch; font-size: 15px; color: var(--text-2); }
+
+/* AI 소싱: mole behind the briefing with a speech bubble (DESIGN §14.1). */
+.ai-hero { display: flex; align-items: flex-end; gap: 20px; margin-bottom: -24px; padding-left: 24px; }
+.ai-hero-mole { flex: none; position: relative; z-index: 0; }
+.ai-bubble { position: relative; margin-bottom: 44px; padding: 16px 22px; background: #fff; border: 1.5px solid var(--lime-300); border-radius: var(--radius); box-shadow: 0 2px 0 var(--lime-100); }
+.ai-bubble h1 { font-size: 26px; color: var(--mole-700); }
+.ai-bubble p { margin: 6px 0 0; color: var(--text-2); }
+.ai-brief { position: relative; z-index: 1; background: var(--lime-50); border: 1px solid var(--lime-100); border-radius: var(--radius); padding: 22px 24px; }
+.ai-brief h2 { font-size: 14px; color: var(--mole-700); }
+
+@media (max-width: 900px) {
+  .app { display: block; }
+  .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .main { padding: 20px 16px 48px; }
+  .page-head { flex-direction: column; align-items: flex-start; }
+  .ai-hero-mole { width: 110px; height: 110px; }
+  .ai-bubble h1 { font-size: 20px; }
+}
