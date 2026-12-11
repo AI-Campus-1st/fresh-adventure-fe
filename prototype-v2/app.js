@@ -290,7 +290,7 @@
     return `<p class="small">${esc(it.name)} · ${srcLine}</p>
       <div class="table-wrap"><table><tbody>
         <tr><td class="rk-c">가정</td><td>판매가 ${a.P ? won0(+a.P) + '/' + u : '—'} (${esc(a.srcP)}) · 매입가 ${a.C ? won0(+a.C) + '/' + u : '—'} (${esc(a.srcC)}) · 예상 판매량 ${a.Q ? (+a.Q).toLocaleString('ko-KR') + u : '—'} (${esc(a.srcQ)}) · ${a.F ? '고정비 ' + won0(+a.F) : '고정비 미반영'}</td></tr>
-        <tr><td class="rk-c">계산</td><td>${res.state === 'ok' ? `예상 매출 ${wonS(res.revenue)} · 마진율 ${pctS(res.margin)} · 참고 초도 발주 ${wonS(res.order_amount)} (확정 아님) · 손익분기 ${numS(res.be_qty)}${u} (${pctS(res.be_rate)})` : '계산할 수 없어요 (값 확인 필요)'}</td></tr>
+        <tr><td class="rk-c">계산</td><td>${res.state === 'ok' ? `예상 매출 ${wonS(res.revenue)} · 마진율 ${pctS(res.margin)}(고정비 반영 전) · 참고 초도 발주 ${wonS(res.order_amount)} (확정 아님) · 손익분기 ${numS(res.be_qty)}${u} (${pctS(res.be_rate)})` : '계산할 수 없어요 (값 확인 필요)'}</td></tr>
         <tr><td class="rk-c">시장 참고값</td><td>${km && km.price !== null ? `KAMIS 도매가 ${won0(km.price)}/${u} (${km.month})${km.sample ? ' · 예시 값' : ''}${km.diff_pct !== null ? ` · 입력 매입가가 ${Math.abs(km.diff_pct * 100).toFixed(1)}% ${km.diff_pct >= 0 ? '높아요' : '낮아요'} (참고)` : ''} · 시장 도매가 ≠ 매입 원가` : 'KAMIS 도매가 -'}</td></tr>
         <tr><td class="rk-c">확인할 점</td><td>${res.state === 'ok' && res.points.length ? res.points.map(p => esc(pointText(p))).join('<br>') : '해당 없음 (도입해도 된다는 뜻은 아니에요)'}</td></tr>
       </tbody></table></div>
@@ -1208,7 +1208,7 @@
       const seg = (cls, l, x) => (x > 0 ? `<div class="sim-seg ${cls}" style="left:${w(l)};width:${w(x)}"></div>` : '');
       const bePos = res.be_rate / max * 100, right = bePos > 55;
       const amt = (label, val, sw, cls = '') => `<div><span>${sw ? `<i class="sim-sw ${sw}"></i>` : ''}${label}</span><b class="${cls}">${val}</b></div>`;
-      const kpi = (label, val, cls = '') => `<div><span>${label}</span><b class="${cls}">${val}</b></div>`;
+      const kpi = (label, val, cls = '', note = '') => `<div><span>${label}${note ? ` <small class="sim-note">${note}</small>` : ''}</span><b class="${cls}">${val}</b></div>`;
       const obj = u === '개' ? '개를' : 'kg을';
       out.innerHTML = `
         <div class="sim-say"><p class="say">${loss ? `${numS(res.qty)}${obj} 모두 팔아도 ${wonS(-res.profit)} 모자라요` : `${numS(res.qty)}${u} 중 ${numS(res.be_qty)}${obj} 팔면 비용을 회수해요`}</p>
@@ -1220,9 +1220,9 @@
           </div>
           <div class="sim-ax"><span class="sim-mk ${right ? 'r' : ''}" style="left:${bePos.toFixed(3)}%">손익분기 ${numS(res.be_qty)}${u}</span>${(loss ? max >= 1.5 : bePos < 80) ? `<span class="sim-full" style="left:${w(1)}">전량 판매 ${numS(res.qty)}${u}</span>` : ''}</div>
         </div>
-        <div class="sim-kpis">${kpi('마진율', pctS(res.margin), res.margin <= 0 ? 'neg' : '')}${kpi('투자 수익률', pctS(res.roi), loss ? 'neg' : '')}${kpi('손익분기 판매량', numS(res.be_qty) + u)}${kpi('손익분기 판매율', pctS(res.be_rate), loss ? 'neg' : '')}</div>
+        <div class="sim-kpis">${kpi('마진율', pctS(res.margin), res.margin <= 0 ? 'neg' : '', '고정비 반영 전')}${kpi('투자 수익률', pctS(res.roi), loss ? 'neg' : '')}${kpi('손익분기 판매량', numS(res.be_qty) + u)}${kpi('손익분기 판매율', pctS(res.be_rate), loss ? 'neg' : '')}</div>
         <div class="sim-var"><div class="sim-vh"><h2>매입가가 달라지면 손익분기는</h2><span class="small">최근 24개월 도매가 변동 폭 적용</span></div>
-          ${sv.na ? `<p class="sim-na">${esc(sv.na)}</p>` : rows.map(([t, s], i) => `<div class="sim-vrow ${i === 1 ? 'me' : ''}"><p><span>${t}</span><b>${numS(s.price)}원/${u}</b><span>마진율 ${pctS(s.margin)} · ${numS(s.be_qty)}${u} (${pctS(s.be_rate)})</span></p><div class="sim-tr"><i style="width:${w(Math.min(s.be_rate, max))}"></i>${s.be_rate > 1 ? `<em style="left:${w(1)}"></em>` : ''}</div></div>`).join('')}
+          ${sv.na ? `<p class="sim-na">${esc(sv.na)}</p>` : rows.map(([t, s], i) => `<div class="sim-vrow ${i === 1 ? 'me' : ''}"><p><span>${t}</span><b>${numS(s.price)}원/${u}</b><span>마진율 ${pctS(s.margin)} <small class="sim-note">고정비 반영 전</small> · ${numS(s.be_qty)}${u} (${pctS(s.be_rate)})</span></p><div class="sim-tr"><i style="width:${w(Math.min(s.be_rate, max))}"></i>${s.be_rate > 1 ? `<em style="left:${w(1)}"></em>` : ''}</div></div>`).join('')}
           ${sv.na ? (sv.caution ? `<p class="sim-foot"><b>${esc(sv.caution)}</b></p>` : '') : `<p class="sim-foot">입력한 매입가를 평소 가격으로 보고, 최근 24개월 도매가 변동 폭을 적용한 참고 계산이에요. 매입가를 예측한 값이 아니에요. 시세가 이미 높을 때 받은 견적이면 '높을 때' 값이 실제보다 크게 나올 수 있어요.${sv.caution ? ` <b>${esc(sv.caution)}</b>` : ''}</p>`}</div>
         <p class="sim-foot">매출·이익·투자 수익률: 가정한 수량을 모두 판매할 때, 수수료·배송비·폐기 손실은 반영하지 않은 계산이에요.<br>손익분기: 매입 금액과 고정비를 판매 매출로 회수하는 기준이에요. 참고 초도 발주: 확정 발주량이 아니에요.</p>`;
       ptsEl.innerHTML = `<h2>확인할 점</h2>${res.points.length ? `<ul>${res.points.map(p => `<li>${esc(pointText(p))}</li>`).join('')}</ul>` : '<p>해당하는 검토 포인트가 없어요. 도입해도 된다는 뜻은 아니에요.</p>'}`;
