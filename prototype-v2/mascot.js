@@ -74,7 +74,6 @@
     const gem = 'M-12 -4l5-7h14l5 7-12 15z';
     const slots = [58, 120, 182].map(x => `<g transform="translate(${x} 102)"><path d="${gem}" fill="#efedeb" stroke="#cfc8c3" stroke-width="1.6" stroke-dasharray="3 3" stroke-linejoin="round"/></g>`).join('');
     return `<svg class="fa-empty" viewBox="0 24 360 128" width="320" aria-hidden="true">
-      <path d="M6 46h348" stroke="#dad5d1" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
       <rect x="0" y="62" width="360" height="82" rx="41" fill="#f7f7f6"/>
       <rect x="18" y="82" width="262" height="40" rx="20" fill="#e3dfdc"/>
       ${slots}
