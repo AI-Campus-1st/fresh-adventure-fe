@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Document | CHART_INTERFACE |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | DRAFT |
 | Document Owner | 김민지 |
 | Reviewer | 지혜인 (페이지 통합, J08b) |
 | Repository | `fresh-adventure-fe` |
 | Path | `docs/CHART_INTERFACE.md` |
-| Last Updated | 2026-12-10 |
+| Last Updated | 2026-12-11 |
 
 차트 컴포넌트(김민지)와 페이지(지혜인) 사이의 props 약속입니다(TEAM_ROLES §7.4, ROADMAP V02). 모양 규칙(색·축·툴팁·결측 표시 모양)은 [DESIGN](DESIGN.md) §7·§8을 따르고 여기서 다시 정하지 않습니다. 필드 이름은 API_SPEC v0.2(main #94)와 DATA_SPEC §5·§7(data)을 그대로 씁니다.
 
@@ -24,6 +24,12 @@
 
 - 페이지는 API 응답을 직접 차트 props로 바꾸지 않고 어댑터를 거칩니다. 값 변환이 한 곳에만 있어야 BI04로 검증할 수 있습니다.
 - 차트는 값을 다시 계산하지 않습니다(API_SPEC §1 Missing values: 마트 값 그대로). 화면 단위 변환(kg → 톤)만 어댑터에서 하고 BI04에서 확인합니다.
+- **페이지는 어댑터 결과를 `useMemo`로 감싸서 넘깁니다**(API 응답이 바뀔 때만 다시 계산). 차트는 props 객체가 바뀌면 옵션을 다시 적용하므로, 페이지가 다른 이유로 다시 렌더링될 때마다 새 props를 넘기면 열려 있던 툴팁이 닫힙니다(fe #34 리뷰, 지혜인).
+
+  ```tsx
+  const volume = useMemo(() => toMonthlyVolume(market, { testId: 'c1', evidence: evidenceRowOf(evidenceResp, 'bs01') }), [market, evidenceResp]);
+  return <MonthlyVolumeLine {...volume} />;
+  ```
 
 ## 2. 1차 차트 목록
 
@@ -101,6 +107,7 @@ export interface BaseChartProps {
 export interface MonthlyVolumeLineProps extends BaseChartProps {
   series: [Series];                     // 품목 1개. value = 톤 (어댑터가 volume_kg / 1000)
   unitLabel: '톤';
+  footnotes?: string[];                 // 결측 구간 각주 (§5). 어댑터가 만듦, 없으면 생략
 }
 ```
 
@@ -116,6 +123,7 @@ export interface MonthlyPriceLineProps extends BaseChartProps {
   series: Series[];                     // 품종(variety)마다 1개, 같은 단위만
   unitLabel: string;                    // 어댑터가 '원/' + 행 `unit`으로 만듦, 예: '원/10kg' (행 unit '10kg', units.month_avg = 'krw')
   priceDays?: Record<Ym, number | null>; // 품종이 1개일 때만. 툴팁에 '조사 n일'
+  footnotes?: string[];                 // 결측 구간 각주 (§5). 품종이 여러 개면 '{variety}: ' 접두
 }
 ```
 
@@ -126,6 +134,7 @@ export interface MonthlyPriceLineProps extends BaseChartProps {
 - 출하 기간이 아닌 달(가격 없음)은 선을 끊습니다(DESIGN §7 일부 기간 결측). 행이 없는 달은 `value = null`, `status = 'na'`입니다(가격 API는 비시즌과 조사 없음을 구분하지 않음).
 - **조사 일수:** 같은 달에도 품종마다 `price_days`가 다릅니다(지금 마트에서 59개 품목·월, 예: 배추). 그래서 품종이 1개일 때만 `priceDays`를 쓰고, 여러 개면 각 점의 `note`에 `'조사 n일'`을 넣습니다.
 - 계열 이름: `item_name_ko + ' ' + variety` (예: `사과 후지(05)`). `grade`는 1차에서 쓰지 않습니다.
+- 어댑터 옵션 `shippingMonths`(`toSeasonalityShipping(item).months`, `/items`): 주면 출하 기간이 아닌 달로만 된 결측 구간을 각주에서 뺍니다(§5). 안 주면 모든 구간을 각주에 넣습니다.
 
 ### C3 `PriceIndexHeatmap` — 월별 가격 지수
 
@@ -208,18 +217,19 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 ```
 
 - C3와 다른 차트로 둡니다(fe #19, 김민지 결정): C3는 품목 × 24개월 값 칸, C5는 1–12월 구간 표시라 props와 BI04 기준이 다릅니다. **가격 줄 `가격 (최근 12개월)`**: `/price-index/monthly` 24칸 중 최근 12개월(`ym` 마지막 12개)을 어댑터가 `month`대로 1–12월 칸에 놓습니다. 평균 내지 않고, 색 단계·빗금은 C3와 같으며(`breaks`, §5), 툴팁에 연·월을 보여 줍니다. 24개월 전체는 같은 화면 비즈니스 분석의 C3로 링크합니다. 히트맵을 통째로 두 번 그리지 않습니다(DESIGN §8.5, fe #27; 지혜인, fe #23).
-- 색(DESIGN §8.5): 관심 시작 달 칸 = 하늘색(`--cat-sky`) + 칸 안에 `weekLabel`, 툴팁에 `onsetDate`·ISO 주·기준. 출하 월 칸 = 연한 초록(`--fill-green`). 기호(▲ 등)만으로 표시하지 않습니다. 범례: `하늘색 = 예년에 관심이 오르기 시작하는 주`, `연한 초록 = 출하되는 달`.
-- `variant: 'band'`(리포트 시즌 띠): 품목마다 12칸 한 줄. 초록 = 출하 월, 하늘색 = 관심 시작 달, 겹치면 반반. 범례 3개. 칸 안 글자는 넣지 않고 툴팁만. **가격 줄은 넣지 않습니다**(`price = null`).
+- 색(DESIGN v0.6 §8.5): 관심 시작 달 칸 = 두더지 갈색(`--onset` `#48413f`, 흰 글자) + 칸 안에 `weekLabel`, 툴팁에 `onsetDate`·ISO 주·기준. 출하 월 칸 = 연한 초록(`--fill-green`). 기호(▲ 등)만으로 표시하지 않습니다. 범례: `예년에 관심이 오르기 시작하는 주`, `출하되는 달`.
+- `variant: 'band'`(리포트 시즌 띠): 품목마다 12칸 한 줄. 초록 = 출하 월, 갈색 = 관심 시작 달, 겹치면 반반. 범례 3개. 칸 안 글자는 넣지 않고 툴팁만. **가격 줄은 넣지 않습니다**(`price = null`).
 - 출하 줄: `/items`의 `shipping_season`(`season_type`, `season_start_month`, `season_end_month`)을 어댑터가 `months`로 펼칩니다. 해를 넘기는 시즌(딸기 12–5월, 감귤·단감 10–2월)도 1–12월 띠에 그대로 칠합니다. 연중 품목은 12칸 모두. 값 없음(고추)은 `-`와 `naReason`.
 - 관심 줄: MK02 `mk02_onset`(data #59 마트 표, API는 김한승과 정함)의 `onset_week`. `onsetMonth`·`onsetDate`·`weekLabel`은 어댑터가 정합니다: 기준 연도(`meta.as_of`의 연도)에서 그 ISO 주의 목요일 = `onsetDate`, 그 날짜가 든 달 = `onsetMonth`, 그 날짜의 일(day)로 `첫째`–`다섯째 주`(⌈일 ÷ 7⌉). 지수·곡선·높낮이는 그리지 않고 시작 시점 하나만(DESIGN §8.5).
 - 관심·출하 두 줄을 잇는 화살표나 문장은 넣지 않습니다(MARKETING_ANALYTICS §3).
+- `interest.status = 'pending'`(MK02 API 전)이면 관심 줄과 그 범례를 그리지 않습니다. 출하·가격 줄만 먼저 씁니다.
 
 ## 5. 상태별 표시 (BI03)
 
 | 입력 | 차트 안 | 차트 밖 (페이지) |
 | --- | --- | --- |
 | `value = null`, `status = 'na'` | 점·칸 비움, 툴팁에 `na_reason` | — |
-| 연속 결측 구간 | 선 끊기 + 각주 `YYYY-MM~YYYY-MM 데이터 없음` (한 달이면 `YYYY-MM 데이터 없음`, 어댑터가 구간 계산). **출하 기간이 아닌 달로만 된 구간은 각주에 넣지 않음** (`/items` `shipping_season` 기준; 시즌 품목은 비시즌 구간이 품종마다 6–7개라 각주가 길어짐) | — |
+| 연속 결측 구간 | 선 끊기 + 각주 `YYYY-MM~YYYY-MM 데이터 없음` (한 달이면 `YYYY-MM 데이터 없음`, 어댑터가 구간 계산해 `footnotes`로 넘김). 앞뒤가 모두 비어 선이 안 생기는 한 달 값은 점으로 그림. **출하 기간이 아닌 달로만 된 구간은 각주에 넣지 않음** (`/items` `shipping_season` 기준; 시즌 품목은 비시즌 구간이 품종마다 6–7개라 각주가 길어짐) | — |
 | `evidence.status = 'sufficient'` | 없음 | — |
 | `'partial'` | Caption 끝에 `근거 일부 · {evidence_note}`. 단, MK01 지표에서 관측이 다 있고(`coverage_pct = 100`) `caution` 때문에만 생긴 `partial`은 표시하지 않음 (아래 MK01 줄이 우선) | MK01 caution이면 [근거 보기]에 저검색량 문구 |
 | `'insufficient'` | 차트 대신 N/A 배지 + `na_reason` (DESIGN §7 평가 불가). C4는 그 막대 자리만 | [근거 보기]에 필요한 근거 |
@@ -231,6 +241,10 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 
 - 어댑터마다 단위 테스트: 마트 CSV 한 품목 → props 값이 같은지(`tests/unit/charts/`).
 - 컴포넌트는 `testId`와 그린 값을 `data-*` 속성으로 남겨 e2e에서 마트와 대조합니다.
+  - 그리는 방식: C1·C2·C4는 ECharts(SVG 렌더러), C3·C5는 HTML 표(칸마다 스크린리더 문구와 `data-*`가 필요해서). C1·C2·C4 값은 차트 아래 `표로 보기` 표에 같이 둡니다.
+  - 공통: `<figure data-testid data-evidence>` (`data-evidence` = `chart` | `partial` | `insufficient` | `not_applicable`).
+  - C1·C2 표 칸: `data-item`·`data-series`·`data-ym`·`data-status`·`data-value`(null이면 빈 값). C4: 바깥 `data-comparable`, 표 칸 `data-item`·`data-metric`·`data-status`·`data-value`.
+  - C3 칸: `data-item`·`data-ym`·`data-status`·`data-value`. C5: 줄 `data-row`(`interest`·`shipping`·`price`), 출하 칸 `data-month`·`data-shipping`, 가격 칸 `data-month`·`data-ym`·`data-status`·`data-value`, 관심 시작 칸 `data-onset`.
 - C5 가격 줄: 16품목 × 12칸 = 192칸(2025-12 ~ 2026-11), `na` 46칸(출하 기간 아님 43 + 조사 가격 없음 3)이 마트 `bs02_price_index_monthly`와 같아야 함 (2026-12-10 마트 기준).
 
 ## 7. 결정과 열린 질문
@@ -241,6 +255,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 - KAMIS 가격: 품종별 선 (§4 C2), 조사 일수는 품종이 여러 개면 점마다 (§4 C2)
 - 계절성 달력: C3에 얹지 않고 C5로 따로 (§4 C5, fe #19)
 - 비시즌 구간은 결측 각주에서 뺌 (§5)
+- C3·C5는 ECharts 대신 HTML 표로 그림 (§6)
 
 확인이 필요한 것:
 
@@ -250,7 +265,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | fe #20 | 차트·페이지 경계: 어댑터를 김민지가 맡는 안 (§1) — **확인** (지혜인, 2026-12-10). `comparable`도 어댑터가 판단 | 지혜인 |
 | fe #21 | 히트맵 색 단계 경계값 85·95·105·115 확정 (DESIGN Q8) — **확정** (이선진, 2026-12-10): 아래쪽 경계 포함, `index_pct` 반올림 없이, 범례 '빗금 = 가격 조사 없음' | 이선진 확인 |
 | fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 — fe #25로 올라옴 (12/10) | 지혜인 |
-| — | 백엔드와 맞출 것 (어댑터 초안에서 확인, be main `85252f3`): ① `/evidence` 미구현이라 어댑터는 DQ01 행 배열을 직접 받음 ② `meta.as_of`가 null일 수 있음 → Caption 기준일을 빼고 그림 ③ `meta.sources`가 가나다순이라 Caption 출처 순서도 그 순서 ④ `volume_kg`는 null이 오지 않음(타입은 null 허용 유지) | 김한승 |
+| — | 백엔드와 맞출 것 (어댑터 초안에서 확인, be main `85252f3`): ① ~~`/evidence` 미구현이라 어댑터는 DQ01 행 배열을 직접 받음~~ → be #15로 구현됨, `evidenceRowOf(resp, indicatorId)`로 한 행을 고름 (2026-12-11) ② `meta.as_of`가 null일 수 있음 → Caption 기준일을 빼고 그림 ③ `meta.sources`가 가나다순이라 Caption 출처 순서도 그 순서 ④ `volume_kg`는 null이 오지 않음(타입은 null 허용 유지) | 김한승 |
 
 ## 개정 이력
 
@@ -258,3 +273,4 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진); 지혜인 리뷰(fe #23) — C1 빠진 달 = 0·'거래 없음'(단감 원본 0건 확인), C4 `comparable` prop·MK01 caution `partial` 우선순위·`insufficient`는 그 막대만, C3 `naReason` 마트 값 그대로, C2 `unitLabel`·`source`는 어댑터가 만듦; fe #19 1차 제외·fe #20 확인. 어댑터 초안 반영: C5 계절성 달력 추가(fe #19, 출하·관심 2줄, 가격은 C3 1행), C2 조사 일수는 품종이 여러 개면 점마다, 비시즌 구간은 결측 각주에서 뺌, 백엔드와 맞출 것 4개(§7) |
 | 0.1 | 2026-12-10 | DRAFT | DESIGN §8.5·§14.4 변경 반영(fe #26, fe #18 `78d4106`): C5 아래 C3 1행 없음, 관심 시작 칸 색·`weekLabel`·`onsetDate`, 리포트 시즌 띠 `variant: 'band'`. C4 관심 막대 이름 '지속 관심 (3개월)'. C5 `가격 (최근 12개월)` 줄 `price: HeatmapCell[]` 추가(calendar만, band 제외), BI04 192칸·`na` 46칸 (DESIGN §8.5 fe #27, 지혜인). C5 `breaks?` 추가(어댑터 fe #29 리뷰, 지혜인) |
+| 0.2 | 2026-12-11 | DRAFT | V03 차트 컴포넌트 C1–C5 구현 반영(C5 관심 줄은 MK02 API 전이라 `pending`이면 그리지 않음). C1·C2 `footnotes` prop 추가(결측 각주를 어댑터가 만듦), C2 어댑터 옵션 `shippingMonths`. C5 관심 시작 색 하늘색 → 두더지 갈색(DESIGN v0.6 §8.5). 앞뒤가 빈 한 달 값은 점으로(§5). §6 그리는 방식(C1·C2·C4 ECharts SVG, C3·C5 HTML 표)과 `data-*` 속성 목록. §7 ① `/evidence` 구현됨(be #15) → `evidenceRowOf`. 혜인 리뷰(fe #34) 반영: §1 페이지는 어댑터 결과를 `useMemo`로, 값과 단위는 붙여 씀(`15,920원/kg`), 음수는 모든 단위에서 마이너스 기호 `−` |

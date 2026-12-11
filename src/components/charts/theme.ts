@@ -1,0 +1,89 @@
+// Chart look (DESIGN v0.6 §8): series colours, chart elements, heatmap steps, seasonality colours, ECharts theme.
+// Values are copied from DESIGN; the matching CSS custom properties are in charts.css. No colour is invented here.
+
+/** §8.1 series colours (mole gem colours), fixed order = chip order. Never assigned by rank. */
+export const PALETTE = ['#4a8c42', '#3f8fd0', '#d0638c', '#dcab3c'] as const;
+/** §8.1 column tints in the same order (comparison table). */
+export const PALETTE_SOFT = ['#e2f1dc', '#dcebf8', '#f8e0e9', '#fbf0cf'] as const;
+
+/** §8.2 chart elements and §2.1 text colours. */
+export const CHART = {
+  grid: '#eef2f6',
+  zeroLine: '#94a3b8',
+  axisText: '#64748b',
+  axisStrong: '#334155',
+  crosshair: '#94a3b8',
+  tooltipBg: '#0f172a',
+  tooltipText: '#ffffff',
+  text: '#1f2a24',
+  text2: '#475569',
+  text3: '#5b6573',
+  lineWidth: 2.75,
+  hoverRadius: 4,
+} as const;
+
+/** §8.4 heatmap steps, low to high: 85 미만 · 85–95 · 95–105 · 105–115 · 115 이상 (blue = cheaper, pink = dearer). */
+export const HEATMAP_COLORS = ['#2f6fd0', '#98c2f0', '#ebe8e5', '#f4a9c0', '#c93a6e'] as const;
+
+/** §8.5 seasonality: interest start = mole brown (white text 10:1), shipping = helmet lime. */
+export const SEASON = {
+  onset: '#48413f',
+  onsetText: '#ffffff',
+  shipping: '#e5f4e1', // calendar row (--lime-100)
+  shippingBand: '#80c074', // report season band (--lime-500)
+} as const;
+
+/** §3 font stack. */
+export const FONT_FAMILY = '"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", sans-serif';
+
+export const THEME_NAME = 'fresh-adventure';
+
+/** §8 rules as an ECharts theme (registered once in EChart.tsx). */
+export const ECHARTS_THEME = {
+  color: [...PALETTE],
+  backgroundColor: 'transparent',
+  textStyle: { fontFamily: FONT_FAMILY, color: CHART.text, fontSize: 12 },
+  animation: false, // §4.4: no motion in charts
+  categoryAxis: {
+    axisLine: { show: true, lineStyle: { color: CHART.grid } },
+    axisTick: { show: false },
+    axisLabel: { color: CHART.axisText, fontSize: 11 },
+    splitLine: { show: false },
+  },
+  valueAxis: {
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: CHART.axisText, fontSize: 11 },
+    nameTextStyle: { color: CHART.axisText, fontSize: 11 },
+    splitLine: { show: true, lineStyle: { color: CHART.grid } },
+  },
+  line: {
+    lineStyle: { width: CHART.lineWidth },
+    symbol: 'circle',
+    symbolSize: CHART.hoverRadius * 2,
+    showSymbol: false,
+    connectNulls: false, // §7: break the line at a gap, never join across it
+  },
+  legend: { textStyle: { color: CHART.text2, fontSize: 12 }, itemWidth: 14, itemHeight: 8 },
+  tooltip: {
+    backgroundColor: CHART.tooltipBg,
+    borderWidth: 0,
+    textStyle: { color: CHART.tooltipText, fontSize: 12 },
+    extraCssText: 'max-width:260px;white-space:normal;border-radius:12px;font-variant-numeric:tabular-nums;',
+    axisPointer: { lineStyle: { color: CHART.crosshair, width: 1, type: [3, 3] } },
+  },
+} as const;
+
+/**
+ * Heatmap step 0–4 for an index value (§8.4, DESIGN §16.3): lower bound inclusive, value used as is (no rounding).
+ * e.g. breaks [85, 95, 105, 115]: 84.9 -> 0, 85 -> 1, 95 -> 2, 105 -> 3, 115 -> 4.
+ */
+export function heatStep(indexPct: number, breaks: readonly [number, number, number, number]): 0 | 1 | 2 | 3 | 4 {
+  return breaks.filter((b) => indexPct >= b).length as 0 | 1 | 2 | 3 | 4;
+}
+
+/** Legend labels for the five steps: '85 미만', '85–95', '95–105', '105–115', '115 이상'. */
+export function heatStepLabels(breaks: readonly [number, number, number, number]): [string, string, string, string, string] {
+  const [a, b, c, d] = breaks;
+  return [`${a} 미만`, `${a}–${b}`, `${b}–${c}`, `${c}–${d}`, `${d} 이상`];
+}

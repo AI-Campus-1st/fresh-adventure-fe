@@ -9,6 +9,7 @@ import {
   DEFAULT_HEATMAP_BREAKS,
   INTEREST_NA_LABEL,
   NO_TRADE_NOTE,
+  evidenceRowOf,
   isoWeekThursday,
   missingRanges,
   seasonMonths,
@@ -23,6 +24,7 @@ import {
 } from '../../../src/components/charts/adapters';
 import type {
   ApiMeta,
+  EvidenceResponse,
   EvidenceRow,
   InterestResponse,
   ItemApi,
@@ -464,5 +466,65 @@ describe('C5 toSeasonalityCalendar', () => {
 
   it('calendar without a price index throws', () => {
     expect(() => toSeasonalityCalendar({ item: item('F08', '단감', seasonal(10, 2)), itemsMeta: meta(['KAMIS']) })).toThrow(/price index required/);
+  });
+});
+
+// ---- Footnotes (§5) and /evidence ----
+
+describe('footnotes for missing months', () => {
+  const volume = (rows: MarketMonthlyResponse['data']['rows']): MarketMonthlyResponse => ({
+    data: { item_id: 'F08', item_name_ko: '단감', units: { volume_kg: 'kg' }, rows },
+    meta: meta(['aT 공영도매시장 정산정보']),
+  });
+
+  it('C1: no footnote for no-trade months (0), one for a null volume', () => {
+    expect(toMonthlyVolume(volume([{ ym: '2021-05', volume_kg: 1 }, { ym: '2021-07', volume_kg: 1 }])).footnotes).toBeUndefined();
+    const props = toMonthlyVolume(volume([{ ym: '2021-05', volume_kg: 1 }, { ym: '2021-06', volume_kg: null }, { ym: '2021-07', volume_kg: 1 }]));
+    expect(props.footnotes).toEqual(['2021-06 데이터 없음']);
+  });
+
+  const price = (rows: Array<[string, string]>): PricesMonthlyResponse => ({
+    data: {
+      item_id: 'F04',
+      item_name_ko: '사과',
+      units: { month_avg: 'krw' },
+      rows: rows.map(([variety, ym]) => ({ variety, ym, month_avg: 1, unit: '10kg', grade: '상품', price_days: 1 })),
+    },
+    meta: meta(['KAMIS']),
+  });
+
+  it('C2 one variety: gap listed; left out when it is only off-season months', () => {
+    const resp = price([
+      ['후지(05)', '2025-11'],
+      ['후지(05)', '2026-02'],
+    ]);
+    expect(toMonthlyPrice(resp)[0]!.footnotes).toEqual(['2025-12~2026-01 데이터 없음']);
+    expect(toMonthlyPrice(resp, { shippingMonths: [3, 4, 5, 6, 7, 8, 9, 10, 11] })[0]!.footnotes).toBeUndefined();
+  });
+
+  it('C2 several varieties: each footnote names its variety', () => {
+    const resp = price([
+      ['후지(05)', '2025-09'],
+      ['홍로(07)', '2025-09'],
+      ['홍로(07)', '2025-10'],
+    ]);
+    expect(toMonthlyPrice(resp)[0]!.footnotes).toEqual(['후지(05): 2025-10 데이터 없음']);
+  });
+});
+
+describe('evidenceRowOf', () => {
+  const resp: EvidenceResponse = {
+    data: {
+      item_id: 'F01',
+      item_name_ko: '딸기',
+      units: {},
+      rows: [evidence('bs01', 'sufficient'), evidence('bs02', 'partial', { evidence_note: '관측 18/24개월' })],
+    },
+    meta: meta(['mart']),
+  };
+
+  it('picks the row for one indicator; undefined when absent', () => {
+    expect(evidenceRowOf(resp, 'bs02')?.evidence_status).toBe('partial');
+    expect(evidenceRowOf(resp, 'mk01')).toBeUndefined();
   });
 });

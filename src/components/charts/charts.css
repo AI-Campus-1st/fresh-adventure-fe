@@ -1,0 +1,250 @@
+/* Chart components (DESIGN v0.6 §2, §3, §7, §8). Values come from DESIGN; tokens are local to .fa-chart so the
+   page styles (지혜인) can override them without touching the components. White background only (§9). */
+
+.fa-chart {
+  --fa-text: #1f2a24;
+  --fa-text-2: #475569;
+  --fa-text-3: #5b6573;
+  --fa-border: #e5e7e0;
+  --fa-hm-0: #2f6fd0;
+  --fa-hm-1: #98c2f0;
+  --fa-hm-2: #ebe8e5;
+  --fa-hm-3: #f4a9c0;
+  --fa-hm-4: #c93a6e;
+  --fa-hatch: #cbd5e1;
+  --fa-onset: #48413f; /* --mole-700, white text 10:1 */
+  --fa-ship: #e5f4e1; /* --lime-100 */
+  --fa-ship-band: #80c074; /* --lime-500 */
+  --fa-na-bg: #f1f5f9;
+  --fa-na-text: #475569;
+  --fa-na-border: #cbd5e1;
+
+  margin: 0;
+  color: var(--fa-text);
+  font-family: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fa-chart__canvas {
+  width: 100%;
+}
+
+/* §7 caption: source · period · as-of, near the numbers (not only in a tooltip) */
+.fa-chart__caption,
+.fa-chart__note,
+.fa-chart__footnotes,
+.fa-legend {
+  margin: 6px 0 0;
+  color: var(--fa-text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.fa-chart__footnotes {
+  padding: 0;
+  list-style: none;
+}
+
+/* §7 N/A: dashed badge plus the reason; never looks like a low grade */
+.fa-chart__na {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 72px;
+  padding: 12px;
+  color: var(--fa-text-2);
+}
+
+.fa-chart__na--normal {
+  color: var(--fa-text-3);
+}
+
+.fa-na-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px dashed var(--fa-na-border);
+  border-radius: 999px;
+  background: var(--fa-na-bg);
+  color: var(--fa-na-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.fa-missing {
+  color: var(--fa-text-3);
+  font-style: italic;
+}
+
+.fa-chart__table summary {
+  margin-top: 6px;
+  color: var(--fa-text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.fa-table {
+  border-collapse: collapse;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.fa-table th,
+.fa-table td {
+  padding: 2px 10px 2px 0;
+  border-bottom: 1px solid var(--fa-border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fa-table th[scope="row"],
+.fa-table thead th:first-child {
+  text-align: left;
+}
+
+.fa-table__note {
+  color: var(--fa-text-3);
+}
+
+.fa-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.fa-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.fa-scroll {
+  overflow-x: auto;
+}
+
+/* §8.4 heatmap and the C5 price row */
+.fa-heatmap,
+.fa-season {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 11px;
+}
+
+.fa-heatmap__month,
+.fa-season thead th {
+  min-width: 22px;
+  color: #64748b;
+  font-weight: 500;
+  text-align: center;
+}
+
+.fa-heatmap__name,
+.fa-season__name {
+  padding-right: 8px;
+  color: var(--fa-text);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fa-season__sub {
+  color: var(--fa-text-3);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.fa-heatmap__cell,
+.fa-season__cell {
+  height: 22px;
+  min-width: 22px;
+  border-radius: 4px;
+}
+
+.fa-season__cell {
+  min-width: 36px;
+  background: #f8fafc;
+  font-size: 11px;
+  text-align: center;
+}
+
+.fa-hm {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin: 0 4px 0 8px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.fa-hm-0 { background: var(--fa-hm-0); }
+.fa-hm-1 { background: var(--fa-hm-1); }
+.fa-hm-2 { background: var(--fa-hm-2); }
+.fa-hm-3 { background: var(--fa-hm-3); }
+.fa-hm-4 { background: var(--fa-hm-4); }
+
+/* grey hatching = no price survey (KAMIS): never white, never 0 */
+.fa-hm-na {
+  background: repeating-linear-gradient(45deg, #ffffff 0 3px, var(--fa-hatch) 3px 5px);
+}
+
+/* §8.5 seasonality */
+.fa-sc-onset {
+  background: var(--fa-onset);
+  color: #ffffff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fa-sc-ship {
+  background: var(--fa-ship);
+}
+
+.fa-season__text {
+  color: var(--fa-text-3);
+  font-size: 12px;
+  text-align: left;
+}
+
+.fa-season--band .fa-season__cell {
+  min-width: 24px;
+  height: 16px;
+}
+
+.fa-sb-ship {
+  background: var(--fa-ship-band);
+}
+
+.fa-sb-onset {
+  background: var(--fa-onset);
+}
+
+.fa-sb-both {
+  background: linear-gradient(135deg, var(--fa-onset) 50%, var(--fa-ship-band) 50%);
+}
+
+.fa-sw {
+  display: inline-block;
+  width: 14px;
+  height: 12px;
+  margin: 0 4px 0 8px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.fa-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.fa-legend__item {
+  white-space: nowrap;
+}
