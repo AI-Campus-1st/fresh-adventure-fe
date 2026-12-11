@@ -1,0 +1,10 @@
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+a { color: var(--mole-700); }
+h1, h2, h3 { margin: 0; line-height: 1.3; }
+:focus-visible { outline: 2px solid var(--mole-700); outline-offset: 2px; }
+.muted { color: var(--text-2); }
+.skip-link { position: absolute; left: 8px; top: -48px; padding: 8px 12px; background: var(--mole-700); color: #fff; border-radius: var(--radius-sm); z-index: 10; }
+.skip-link:focus { top: 8px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

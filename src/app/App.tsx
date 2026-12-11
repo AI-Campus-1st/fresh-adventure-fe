@@ -1,31 +1,57 @@
-import { useEffect, useState } from 'react';
-import { apiGet } from '../services/api/client';
+// App shell (J08b): sidebar + one screen chosen by the hash route.
+import { useEffect, useRef } from 'react';
+import { useRoute, type Route } from './router';
+import { Sidebar } from '../layouts/Sidebar';
+import { MoleSprite } from '../components/common/Mole';
+import { AiSourcingPage } from '../pages/AiSourcingPage';
+import { IntelPage } from '../pages/IntelPage';
+import { ComparePage } from '../pages/ComparePage';
+import { ReviewPage } from '../pages/ReviewPage';
+import { FavoritesPage } from '../pages/FavoritesPage';
+import { HistoryPage } from '../pages/HistoryPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
 
-type Health = { state: 'loading' } | { state: 'ok'; detail: string } | { state: 'error'; detail: string };
+function Screen({ route }: { route: Route }) {
+  switch (route.name) {
+    case 'ai':
+      return <AiSourcingPage />;
+    case 'intel':
+      return <IntelPage itemId={route.itemId} />;
+    case 'compare':
+      return <ComparePage />;
+    case 'review':
+      return <ReviewPage />;
+    case 'favorites':
+      return <FavoritesPage />;
+    case 'history':
+      return <HistoryPage />;
+    default:
+      return <NotFoundPage />;
+  }
+}
 
-// Skeleton screen: confirms that the app runs and that /v1 reaches the backend. Pages replace it (J08b).
 export function App() {
-  const [health, setHealth] = useState<Health>({ state: 'loading' });
+  const route = useRoute();
+  const main = useRef<HTMLElement>(null);
 
+  // On a screen change, start at the top and move keyboard focus to the new screen.
   useEffect(() => {
-    const ctrl = new AbortController();
-    apiGet<unknown>('/health/db', { signal: ctrl.signal })
-      .then((body) => setHealth({ state: 'ok', detail: JSON.stringify(body) }))
-      .catch((e: unknown) => {
-        if (ctrl.signal.aborted) return;
-        setHealth({ state: 'error', detail: e instanceof Error ? e.message : String(e) });
-      });
-    return () => ctrl.abort();
-  }, []);
+    window.scrollTo(0, 0);
+    main.current?.focus({ preventScroll: true });
+  }, [route.name, route.itemId]);
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: 24 }}>
-      <h1>fresh-adventure</h1>
-      <p>앱 골격 (fe #22). 화면은 J08b에서 채웁니다.</p>
-      <p>
-        API 연결 (<code>/v1/health/db</code>):{' '}
-        {health.state === 'loading' ? '확인 중…' : health.state === 'ok' ? `정상 ${health.detail}` : `실패 — ${health.detail}`}
-      </p>
-    </main>
+    <>
+      <MoleSprite />
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>
+        본문으로 건너뛰기
+      </a>
+      <div className="app">
+        <Sidebar route={route} />
+        <main id="main" className="main" tabIndex={-1} ref={main}>
+          <Screen route={route} />
+        </main>
+      </div>
+    </>
   );
 }

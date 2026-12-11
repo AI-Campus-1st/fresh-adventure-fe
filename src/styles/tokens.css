@@ -1,0 +1,35 @@
+/* Design tokens (DESIGN v0.7 §2–§4). Key colours come from the mole mascot: helmet lime + fur brown. */
+@font-face { font-family: 'Pretendard'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/Pretendard-Regular.subset.woff2') format('woff2'); }
+@font-face { font-family: 'Pretendard'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/Pretendard-Medium.subset.woff2') format('woff2'); }
+@font-face { font-family: 'Pretendard'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/Pretendard-SemiBold.subset.woff2') format('woff2'); }
+@font-face { font-family: 'Pretendard'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/Pretendard-Bold.subset.woff2') format('woff2'); }
+/* 레코체: service name only (DESIGN §3.1). Original TTF; the licence forbids modifying the font file. */
+@font-face { font-family: 'Recipekorea'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/Recipekorea-FONT.ttf') format('truetype'); }
+
+:root {
+  --font: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --font-brand: 'Recipekorea', var(--font);
+
+  --mole-700: #48413f;  /* strong text, links, primary-button text (white 10.0:1) */
+  --mole-500: #6f6763;
+  --cream-300: #dfd9d5;
+  --cream-50: #f7f7f6;
+  --lime-50: #f2f9f1;
+  --lime-100: #e5f4e1;  /* selected menu item */
+  --lime-300: #bfe3b4;  /* primary button, AI 소싱 outline */
+  --lime-500: #80c074;  /* graphics only, never text */
+  --pink-300: #e6a1b4;
+  --pink-text: #9c5068;
+
+  --bg: #ffffff;         /* background is always white (team rule) */
+  --text: #1f2a24;
+  --text-2: #475569;
+  --text-3: #5b6573;
+  --border: #e5e7e0;
+  --border-strong: #d1d5cc;
+
+  --radius-sm: 8px;
+  --radius: 20px;
+  --radius-pill: 999px;
+  --sidebar: 224px;
+}
