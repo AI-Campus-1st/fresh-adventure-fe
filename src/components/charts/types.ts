@@ -68,6 +68,7 @@ export interface BaseChartProps {
 export interface MonthlyVolumeLineProps extends BaseChartProps {
   series: [Series]; // one item; value = tonnes (volume_kg / 1000)
   unitLabel: '톤';
+  footnotes?: string[]; // §5 missing-month footnotes, computed by the adapter ('YYYY-MM~YYYY-MM 데이터 없음')
 }
 
 /** C2 MonthlyPriceLine: KAMIS monthly average wholesale price. */
@@ -75,6 +76,7 @@ export interface MonthlyPriceLineProps extends BaseChartProps {
   series: Series[]; // one per variety, same unit only
   unitLabel: string; // '원/' + row unit, e.g. '원/10kg'
   priceDays?: Record<Ym, number | null>; // tooltip '조사 n일'
+  footnotes?: string[]; // §5, off-season-only gaps left out; prefixed with the variety when there are several
 }
 
 /** C3 heatmap cell. */

@@ -110,8 +110,8 @@ export interface OnsetInput {
   na_reason: string | null;
 }
 
-// GET /v1/items/{id}/evidence: one dq01_evidence_status row (API_SPEC §2 field list).
-// Not implemented in the backend yet; the envelope shape (where the rows sit) is not fixed, so adapters take rows.
+// GET /v1/items/{id}/evidence: dq01_evidence_status rows (API_SPEC §2; be #15, app/schemas/evidence.py).
+// Only the fields the adapters read; the backend also sends coverage counts, freshness and periods.
 export interface EvidenceRow {
   indicator_id: string;
   evidence_status: 'sufficient' | 'partial' | 'insufficient' | 'not_applicable';
@@ -119,5 +119,6 @@ export interface EvidenceRow {
   na_reason: string | null;
   coverage_pct: number | null;
   caution: boolean | null; // mart: true/false/empty
-  evidence_note: string | null;
+  evidence_note: string | null; // the backend always sends a string
 }
+export type EvidenceResponse = ApiEnvelope<ItemRef & { rows: EvidenceRow[]; units: ApiUnits }>;

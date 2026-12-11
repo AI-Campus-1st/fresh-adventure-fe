@@ -5,6 +5,7 @@
 import type {
   ApiMeta,
   ApiUnits,
+  EvidenceResponse,
   EvidenceRow,
   InterestResponse,
   ItemApi,
@@ -176,6 +177,11 @@ export function chartEvidence(row: EvidenceRow | undefined): EvidenceBadge | und
   return toEvidenceBadge(row);
 }
 
+/** /evidence response -> the row for one indicator (e.g. 'bs01' for C1, 'bs02' for C2·C3), for `opts.evidence`. */
+export function evidenceRowOf(resp: EvidenceResponse, indicatorId: string): EvidenceRow | undefined {
+  return resp.data.rows.find((r) => r.indicator_id === indicatorId);
+}
+
 // ---- Missing ranges (§5 footnote) ----
 
 export interface MissingRange {
@@ -265,13 +271,16 @@ export function toMonthlyVolume(resp: MarketMonthlyResponse, opts: MonthlyVolume
   });
 
   const series: Series = { itemId: data.item_id, name: data.item_name_ko, slot: 0, points };
-  return {
+  const props: MonthlyVolumeLineProps = {
     meta: toSourceMeta(resp.meta, period),
     ariaLabel: opts.ariaLabel ?? `${data.item_name_ko} 월별 도매 거래량 (톤), ${period.from}~${period.to}`,
     ...optionalProps(opts),
     series: [series],
     unitLabel: '톤',
   };
+  const footnotes = missingRanges(points).map((r) => r.label); // months with no row are 0, so only null volumes
+  if (footnotes.length > 0) props.footnotes = footnotes;
+  return props;
 }
 
 // ---- C2 MonthlyPriceLine ----
@@ -279,6 +288,11 @@ export function toMonthlyVolume(resp: MarketMonthlyResponse, opts: MonthlyVolume
 export interface MonthlyPriceOptions extends ChartOptions {
   /** Chart period. Default: first..last ym over all varieties, so every variety shares the x axis. */
   period?: YmPeriod;
+  /**
+   * Shipping months of the item (`toSeasonalityShipping(item).months`, from /items). Gaps made only of months outside
+   * the season are normal and left out of the footnotes (§5). Omitted: every gap is listed.
+   */
+  shippingMonths?: number[];
 }
 
 /**
@@ -350,6 +364,10 @@ export function toMonthlyPrice(resp: PricesMonthlyResponse, opts: MonthlyPriceOp
       unitLabel,
     };
     if (single) props.priceDays = priceDays;
+    const footnotes = series.flatMap((s, i) =>
+      missingRanges(s.points, opts.shippingMonths).map((r) => (single ? r.label : `${groupVarieties[i]!}: ${r.label}`)),
+    );
+    if (footnotes.length > 0) props.footnotes = footnotes;
     return props;
   });
 }
