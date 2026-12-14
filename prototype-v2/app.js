@@ -35,6 +35,15 @@
   const pctText = v => (v === null || v === undefined ? '값 없음' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%');
   const pct = v => (v === null || v === undefined ? NA : `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${pctText(v)}</span>`);
   const won = v => (v === null || v === undefined ? NA : v.toLocaleString('ko-KR') + '원/kg');
+  /* ⓘ 설명 (v0.7): 화면에 늘 보일 필요가 없는 설명 문장은 제목 옆 ⓘ를 눌러야 펼쳐져요. 출처·기간·한계·고정 고지 문구는 숨기지 않아요(DESIGN §6). */
+  const infoBtn = (id, label = '설명 보기') => `<button type="button" class="info-btn" data-info="${id}" aria-expanded="false" aria-controls="info-${id}" aria-label="${label}">ⓘ</button>`;
+  const infoPop = (id, html) => `<div class="info-pop small" id="info-${id}" hidden>${html}</div>`;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-info]'); if (!b) return;
+    const p = document.getElementById('info-' + b.dataset.info); if (!p) return;
+    e.preventDefault(); e.stopPropagation();
+    p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden));
+  }, true);
   const gradeBadge = (g, lg) => `<span class="grade grade-${g === 'N/A' ? 'NA' : g}${lg ? ' lg' : ''}" title="소싱 등급 ${g}: ${GRADE_MEANING[g]}">${g}</span>`;
   const range = arr => (!arr || !arr.length ? '연중' : arr.length === 1 ? arr[0] + '월' : arr[0] + '~' + arr[arr.length - 1] + '월');
   const itemLink = it => `<a class="item-link" href="#item-${it.id}">${esc(it.name)} ›</a>`;
@@ -126,19 +135,19 @@
       .sort((a, b) => (shipBadgeOf(a) === '제철 끝물') - (shipBadgeOf(b) === '제철 끝물') || b.surge - a.surge).slice(0, 3)
       .sort((a, b) => b.surge - a.surge);
     return [
-      { id: 'surge', title: '관심이 갑자기 늘었어요', metric: '다른 품목 대비 관심 · 최근 2주 ÷ 직전 12주',
+      { id: 'surge', title: '관심 급상승', metric: '다른 품목 대비 관심 · 최근 2주 ÷ 직전 12주',
         desc: '다른 품목보다 관심이 갑자기 늘어난 품목',
         basis: `다른 품목 대비 관심(예년 같은 주 대비, 16개 품목 중앙값으로 나눈 값)의 최근 2주 평균 ÷ 직전 12주 평균 ${SURGE_MIN}배 이상 · 기준 주 ${D.meta.surgeRefWeeks}`,
         items: surge, judge: [],
         row: i => `다른 품목보다 갑자기 늘었어요 · ${surgeText(i)}`, val: i => `×${i.surge.toFixed(1)}`,
         questions: [`관심 급상승 품목(${names(surge)})의 근거를 보여 줘`, `${surge[0] ? surge[0].name : ''} 관심이 갑자기 오른 이유를 정리해 줘`] },
-      { id: 'season', title: '곧 찾는 사람이 늘어나는 시기예요', metric: '예년 관심 상승 시작까지',
+      { id: 'season', title: '곧 찾는 시기', metric: '예년 관심 상승 시작까지',
         desc: '예년에 관심이 오르기 시작한 주가 앞으로 1~12주 안인 품목',
         basis: `예년 상승 시작 주 (과거 연도 중앙값, 쇼핑 클릭 · 단감·마늘은 검색) · 이번 주 ISO ${NOW_WEEK}주 기준 1~12주 뒤`,
         items: season, judge: [],
         row: i => `예년 ${i.onset.week}주부터 관심 상승 · ${onsetText(i)}`, val: i => onsetText(i),
         questions: [`다가오는 시즌 품목(${names(season)})의 준비 시기를 비교해 줘`, `${season[0] ? season[0].name : ''} 성수기 전에 확인할 점을 정리해 줘`] },
-      { id: 'growth', title: '거래와 관심이 함께 늘고 있어요', metric: '시장 성장률 / 관심(다른 품목 대비)',
+      { id: 'growth', title: '거래·관심 동시 성장', metric: '시장 성장률 / 관심(다른 품목 대비)',
         desc: '시장도 커지고, 관심도 다른 품목보다 높은 품목',
         basis: '시장 최근 12개월 · 관심 최근 3개월(8~10월)',
         items: growth, judge: growthJudge,
@@ -146,7 +155,7 @@
         questions: [`이번 주 '성장·관심 동반 상승' 품목(${names(growth)})의 근거를 비교해 줘`]
           .concat(boundary ? [`${boundary.name}${josa(boundary.name, '이', '가')} 경계 품목인 이유를 알려 줘`] : [])
           .concat([`${names(growth)}의 성수기는 언제야?`]) },
-      { id: 'gaps', title: '근거를 더 확인해야 해요', demo: true,
+      { id: 'gaps', title: '확인 사항', demo: true,
         desc: '값이 비어 있거나 결측이 있어 판단 전에 확인이 필요한 품목',
         basis: '필수 값 없음 또는 가격 결측',
         items: gaps, judge: [],
@@ -339,7 +348,8 @@
       biz: `(출처: 거래 BS01 ${D.meta.marketPeriod} · 가격 KAMIS 24개월)`,
       mkt: `(출처: MK01 데이터랩 쇼핑인사이트 파생, ${D.meta.interestPeriod})`
     };
-    const ev = (it, kind = 'all') => `<span class="src-note">${esc(SRC[kind])}</span>`;
+    // v0.7: 출처는 문장마다 붙이지 않고 '근거 자료·출처' 구역에만 모아요(상품 인텔리전스와 같은 규칙).
+    const ev = () => '';
     const top = list[0];
     const boundary = list.filter(isBoundary);
     const SECS = [];
@@ -351,8 +361,8 @@
       <p class="small">${esc(TYPE_LABEL[run.type])} 기준 · 관찰 기간 거래 ${esc(D.meta.marketPeriod)}, 관심 ${esc(D.meta.interestPeriod)} · 검토 우선순위이며 구매 추천이 아니에요.</p>`]);
 
     /* 12/8: 상품 인텔리전스·후보 비교 요약을 기본으로 넣음 — shortlist를 '후보 비교 요약'(대분류별 표)으로 키우고 '품목 요약' 카드 추가. */
-    SECS.push(['후보 비교 요약', cmpSummary(all, r)]);
-    SECS.push(['품목 요약', itemSummary(all)]);
+    SECS.push(['후보 비교 요약', cmpSummary(all, r), cmpSummaryInfo(all)]);
+    SECS.push(['품목 요약', itemSummary(all), '월 거래량은 최근 12개월 평균이에요.']);
 
     SECS.push(['비즈니스 분석', `<ul>${list.map(it => `<li>${esc(it.name)}: 시장 성장 ${pctText(it.marketGrowth)} (최근 12개월), 최근 월 가격지수 ${latestIndexText(it)}, 가격 변동성 ${volText(it)} ${ev(it, 'biz')}${it.priceGap ? ` · <span class="neg">${esc(it.priceGap)}</span>` : ''}</li>`).join('')}</ul>
       ${list.length ? heatmapHtml(list) : ''}
@@ -360,21 +370,23 @@
 
     SECS.push(['마케팅 분석', `<ul>${all.map(it => `<li>${esc(it.name)}: 관심 다른 품목 대비 ${pctText(it.relInterest)} (작년 대비 원래 값 ${pctText(it.yoyInterest)}) ${ev(it, 'mkt')}</li>`).join('')}</ul>
       <div class="season-table">${seasonHead()}${all.map(it => `<div class="season-row"><span>${esc(it.name)}</span>${seasonBand(it)}</div>`).join('')}${seasonLegend}</div>
-      <p class="small">16개 품목 모두 작년보다 클릭이 줄어 원래 값은 모두 마이너스예요(중앙값 ${pctText(D.meta.interestMedianYoY)}). 네이버 쇼핑 이용 방식 변화 영향으로 보여, 다른 품목과 비교한 값으로 판단해요. 관심 지수는 판매량이 아니에요.</p>`]);
+`, `16개 품목 모두 작년보다 클릭이 줄어 원래 값은 모두 마이너스예요(중앙값 ${pctText(D.meta.interestMedianYoY)}). 네이버 쇼핑 이용 방식 변화 영향으로 보여, 다른 품목과 비교한 값으로 판단해요. 관심 지수는 판매량이 아니에요.`]);
 
-    SECS.push(['소싱 등급 설명', `<ul>${list.map(it => `<li>${esc(it.name)} — ${it.grade}: ${GRADE_MEANING[it.grade]}</li>`).join('')}${naList.map(it => `<li>${esc(it.name)} — N/A: ${esc(it.naReason)}</li>`).join('')}</ul>
-      <p class="small">등급은 데이터에 저장된 값을 그대로 읽어요. AI는 등급을 만들거나 바꾸지 않아요. (프로토타입 예시 등급)</p>`]);
+    SECS.push(['소싱 등급 설명', `<ul class="grade-list">${list.map(it => `<li>${gradeBadge(it.grade)} <b>${esc(it.name)}</b> · ${GRADE_MEANING[it.grade]}</li>`).join('')}${naList.map(it => `<li>${gradeBadge('N/A')} <b>${esc(it.name)}</b> · ${esc(it.naReason)}</li>`).join('')}</ul>
+      <p class="small">프로토타입 예시 등급이에요.</p>`, '등급은 데이터에 저장된 값을 그대로 읽어요. AI는 등급을 만들거나 바꾸지 않아요.']);
 
-    SECS.push(['근거 자료·출처', `<ul>
-      <li>시장 성장률 — BS01 시장 지표, ${esc(D.meta.marketPeriod)} ${syn}</li>
-      <li>관심 증가율 — MK01 (NAVER 데이터랩 쇼핑인사이트 파생 지표), ${esc(D.meta.interestPeriod)} ${syn}</li>
-      <li>시장 가격 — KAMIS 가격 정보, 24개월 ${syn}</li></ul>
-      <p class="small">이 프로토타입의 모든 값은 합성(가상) 값이에요.</p>`]);
+    SECS.push(['근거 자료·출처', `<div class="table-wrap"><table><thead><tr><th>근거</th><th>출처</th><th>기간</th><th>쓰인 곳</th></tr></thead><tbody>
+      <tr><td>시장 성장률</td><td>BS01 시장 지표 (도매시장 거래량)</td><td>${esc(D.meta.marketPeriod)}</td><td>요약 · 후보 비교 요약 · 비즈니스 분석 · 결론</td></tr>
+      <tr><td>관심 증가율 (지속 관심 3개월)</td><td>MK01 · NAVER 데이터랩 쇼핑인사이트 파생 지표</td><td>${esc(D.meta.interestPeriod)}</td><td>요약 · 후보 비교 요약 · 마케팅 분석</td></tr>
+      <tr><td>시장 가격 · 월별 가격 지수 · 가격 변동성</td><td>KAMIS 도매가</td><td>${esc(D.months[0])} ~ ${esc(D.months[23])} (24개월)</td><td>요약 · 품목 요약 · 비즈니스 분석</td></tr>
+      <tr><td>출하 시기</td><td>출하 시즌 (BS02)</td><td>—</td><td>후보 비교 요약 · 품목 요약 · 마케팅 분석</td></tr>
+      </tbody></table></div>
+      <p class="small">데이터 기준월 ${esc(D.meta.dataAsOf)} ${syn} · 이 프로토타입의 모든 값은 합성(가상) 값이에요.</p>`]);
 
-    SECS.push(['리스크·한계', `<ul>${all.map(it => it.concerns.length ? `<li>${esc(it.name)}: ${esc(it.concerns.join('; '))}</li>` : '').join('')}
-      ${boundary.map(it => `<li>${esc(it.name)}: 경계 품목 — 값이 0에 가까워 다음 계산에서 바뀔 수 있어요</li>`).join('')}
-      <li>관심 지수는 판매량·구매 확률·점유율이 아니에요.</li>
-      <li>시장 가격 ≠ 매입 원가예요.</li></ul>`]);
+    SECS.push(['리스크·한계', `<div class="caution-list">${all.map(it => it.concerns.length ? `<p class="caution-line"><span class="badge-caution">주의</span> <b>${esc(it.name)}</b> · ${esc(it.concerns.join(' · '))}</p>` : '').join('')}
+      ${boundary.map(it => `<p class="caution-line"><span class="badge-caution">주의</span> <b>${esc(it.name)}</b> · 경계 품목 — 값이 0에 가까워 다음 계산에서 바뀔 수 있어요</p>`).join('')}
+      <p class="caution-line"><span class="badge-caution">주의</span> 관심 지수는 판매량·구매 확률·점유율이 아니에요.</p>
+      <p class="caution-line"><span class="badge-caution">주의</span> 시장 가격 ≠ 매입 원가예요.</p></div>`]);
 
     SECS.push(['추가 조사 권장', `<ul>${all.map(it => `<li>${esc(it.name)}: ${esc(it.needs.join(', '))}</li>`).join('')}
       ${run.simulation && (!r.sim || r.sim.source === 'missing' || r.sim.unitIssue) ? '<li>마진·손익분기: 판매가·매입가·판매량 가정이 없어 계산하지 않았어요. 도입 검토 기록에서 가정을 넣어 계산해 보세요.</li>' : ''}
@@ -390,7 +402,7 @@
       <p class="conclusion">${firsts.length ? `${esc(names(firsts))}${josa(firsts[firsts.length - 1].name, '을', '를')} 우선 검토 대상으로 보고, ` : ''}${nextItem ? `${esc(nextItem.name)}${nextItem.ship.type === 'season' ? ` 출하 시기(${shipText(nextItem)}) 전에` : ''} 공급처 견적과 산지 일정을 확인하는 것이 다음 단계예요.` : ''}</p>
       <p class="small">이 결론은 데이터로 본 검토 우선순위예요. 도입 여부는 공급 조건과 원가를 확인한 뒤 MD가 결정해요.</p>`]);
 
-    return SECS.map(([title, body], k) => `<section class="rsec"><h2>${k + 1}. ${title}</h2>${body}</section>`).join('');
+    return SECS.map(([title, body, info], k) => `<section class="rsec"><h2>${k + 1}. ${title}${info ? ' ' + infoBtn(`rs-${r.id}-${k}`, `${title} 설명`) : ''}</h2>${info ? infoPop(`rs-${r.id}-${k}`, info) : ''}${body}</section>`).join('');
   }
 
   /** 리포트 '후보 비교 요약' — 대분류(과일·채소)별 표. 후보 비교는 분류 제한 없음(12/8) → 링크 하나로 N/A 뺀 앞 4개를 담음. */
@@ -399,27 +411,32 @@
     const groups = [];
     all.forEach(it => { let g = groups.find(x => x.name === it.group); if (!g) groups.push(g = { name: it.group, items: [] }); g.items.push(it); });
     const ids = all.filter(it => it.grade !== 'N/A').slice(0, 4).map(it => it.id);
-    const top = `<div class="rcmp-top">${groups.length > 1 ? `<span class="small">${groups.map(g => esc(g.name)).join('·')}가 함께 있어 분류별로 나눠 보여 줘요.</span>` : ''}
-        ${ids.length >= 2 ? `<a class="rcmp-link" href="#compare" data-cmp-set="${ids.join(',')}">후보 비교에서 열기 ›</a>` : ''}</div>`;
-    return top + groups.map(g => {
-      return `<div class="rcmp-group"><div class="rcmp-head"><b>${esc(g.name)}</b> <span class="small">${g.items.length}개</span></div>
+    const link = ids.length >= 2 ? `<a class="rcmp-link" href="#compare" data-cmp-set="${ids.join(',')}">후보 비교에서 열기 ›</a>` : '';
+    // v0.7: '과일 4개'와 '후보 비교에서 열기 ›'를 한 줄에. 분류 안내·N/A 안내는 구역 제목 옆 ⓘ로.
+    return groups.map((g, k) => {
+      return `<div class="rcmp-group"><div class="rcmp-head"><span><b>${esc(g.name)}</b> <span class="small">${g.items.length}개</span></span>${k === 0 ? link : ''}</div>
         <div class="table-wrap"><table><thead><tr><th>품목</th><th>소싱 등급</th><th class="num">시장 성장</th><th class="num">지속 관심 (3개월)</th><th>급상승 관심 (2주)</th><th>출하 시기</th><th class="num">데이터 커버리지</th><th>근거 상태</th></tr></thead>
         <tbody>${g.items.map(it => `<tr id="row-${r.id}-${it.id}"><td>${itemLink(it)}</td><td>${gradeBadge(it.grade)}</td><td class="num">${pct(it.marketGrowth)}</td><td class="num">${pct(it.relInterest)}</td><td>${it.surge ? surgeText(it) : '<span class="na-text">급상승 아님</span>'}</td><td>${esc(shipText(it))}</td><td class="num">${it.coverage}%</td><td>${evidenceState(it)}</td></tr>`).join('')}</tbody></table></div></div>`;
-    }).join('') + `<p class="small">${all.length > 4 ? '후보 비교에는 N/A를 뺀 앞 4개 품목이 담겨요.' : 'N/A 품목은 후보 비교에 담지 않아요.'}</p>`;
+    }).join('');
   }
+  const cmpSummaryInfo = all => {
+    const groups = [...new Set(all.map(it => it.group))];
+    return `${groups.length > 1 ? `${groups.join('·')}가 함께 있어 분류별로 나눠 보여 줘요. ` : ''}${all.length > 4 ? '후보 비교에는 N/A를 뺀 앞 4개 품목이 담겨요.' : 'N/A 품목은 후보 비교에 담지 않아요.'}`;
+  };
+
   /** 리포트 '품목 요약' — 상품 인텔리전스 핵심 숫자를 품목별 카드로. */
   function itemSummary(all) {
     if (!all.length) return '<p class="empty">조건에 맞는 품목이 없어요</p>';
     const kv = (k, v) => `<div class="ris-kv"><span>${k}</span><b>${v}</b></div>`;
     return `<div class="ris-grid">${all.map(it => `<div class="ris-card">
         <div class="ris-top"><b>${esc(it.name)}</b> <span class="small">${esc(it.group)}</span> ${gradeBadge(it.grade)}</div>
-        ${kv('월 거래량', it.volumeLast12 === null ? NA : num0(it.volumeLast12 / 12) + '톤')}
+        <div class="ris-kpis">${kv('월 거래량', it.volumeLast12 === null ? NA : num0(it.volumeLast12 / 12) + '톤')}
         ${kv('거래 성장률', pct(it.marketGrowth))}
         ${kv('가격 변동성', volText(it))}
-        ${kv('출하 시기', esc(shipText(it)))}
+        ${kv('출하 시기', esc(shipText(it)))}</div>
         <div class="ris-kw">${it.keywords.slice(0, 3).map(k => `<span class="tag">${esc(k)}</span>`).join('')}</div>
         <a class="ris-link" href="#intel-${it.id}">상품 인텔리전스에서 자세히 ›</a></div>`).join('')}</div>
-      <p class="small">월 거래량은 최근 12개월 평균이에요. 키워드는 예시예요.</p>`;
+      <p class="small">키워드는 예시예요.</p>`;
   }
 
   /** Draft = outline with key points: each of the 10 sections shows what it will cover and the main facts it will use.
@@ -527,16 +544,25 @@
   const isDemo = r => !r.at;
   const demoTag = r => (isDemo(r) ? '<span class="demo-tag">예시 리포트(프로토타입)</span>' : '');
   const reportName = (r, short) => `${r.draft ? '[초안] ' : ''}리포트 ${r.no}${short ? '' : ' · ' + r.subtitle}`;
-  /* 즐겨찾기 (12/8 결정): 생성된 리포트에만. 모아 보기 › ★ 리포트 = 즐겨찾기한 리포트만. 삭제되면 함께 빠짐(리포트에 저장). */
+  /* v0.7 (12/11): 번호는 대화마다 1부터. 대화 화면 밖(메모 바구니·즐겨찾기·다른 화면 표·알림)에서는 '대화 제목 › 리포트 n'. */
+  const fullName = (c, r) => `${c.title} › ${reportName(r, true)}`;
+  const fullNameHtml = (c, r) => `<span class="fn"><span class="fn-conv">${esc(c.title)}</span><span class="fn-rep"><span class="fn-sep" aria-hidden="true">›</span>${esc(reportName(r, true))}</span></span>`;
+  /* 즐겨찾기 (12/8 결정): 생성된 리포트에만. 즐겨찾기 › 리포트 (12/11 이름 변경) = 즐겨찾기한 리포트만. 삭제되면 함께 빠짐(리포트에 저장). */
   const canFav = r => !r.draft && !busy(r);
   const favList = () => { const out = []; S.convs.forEach(c => c.reports.forEach(r => { if (r.fav && canFav(r)) out.push({ c, r }); })); return out.sort((a, b) => (b.r.favAt || 0) - (a.r.favAt || 0)); };
-  const starBtn = (c, r, cls = '') => (canFav(r) ? `<button type="button" class="star-btn ${cls} ${r.fav ? 'on' : ''}" data-star="${c.id}:${r.id}" aria-pressed="${!!r.fav}" aria-label="${esc(reportName(r, true))} 즐겨찾기 ${r.fav ? '해제' : ''}" title="${r.fav ? '즐겨찾기 해제' : '즐겨찾기 (소싱 리포트에 모아 둬요)'}">${r.fav ? '★' : '☆'}</button>` : '');
+  /* v0.7 (12/11): 즐겨찾기 표시 = 보석. 빈 보석(점선) = 아직, 채워진 분홍 보석 = 즐겨찾기. 로딩에서 캐는 보석과 같은 그림. */
+  const GEM_PATH = 'M8 15l6-8h12l6 8-12 18z';
+  const favGem = (on, pop) => (on
+    ? `<svg class="fav-gem on${pop ? ' pop' : ''}" viewBox="0 0 40 40" aria-hidden="true"><use width="40" height="40" href="#fa-gem" style="--gc:#d0638c"/></svg>`
+    : `<svg class="fav-gem" viewBox="0 0 40 40" aria-hidden="true"><path d="${GEM_PATH}" fill="#fff" stroke="#b5aaa4" stroke-width="2" stroke-dasharray="3.2 2.6" stroke-linejoin="round"/></svg>`);
+  const starBtn = (c, r, cls = '') => (canFav(r) ? `<button type="button" class="star-btn ${cls} ${r.fav ? 'on' : ''}" data-star="${c.id}:${r.id}" aria-pressed="${!!r.fav}" aria-label="${esc(reportName(r, true))} 즐겨찾기 ${r.fav ? '해제' : ''}" title="${r.fav ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}">${favGem(r.fav, S.favPop === `${c.id}:${r.id}`)}</button>` : '');
   function toggleFav(cid, rid) {
     const r = findReport(cid, rid);
     if (!r || !canFav(r)) return;
     r.fav = !r.fav; r.favAt = r.fav ? Date.now() : null;
+    S.favPop = r.fav ? `${cid}:${rid}` : null; setTimeout(() => { S.favPop = null; }, 700);
     save();
-    toast(r.fav ? '즐겨찾기에 넣었어요. 모아 보기에서 볼 수 있어요.' : '즐겨찾기에서 뺐어요.');
+    toast(r.fav ? '즐겨찾기에 넣었어요. 왼쪽 메뉴 즐겨찾기 › 리포트에서 볼 수 있어요.' : '즐겨찾기에서 뺐어요.');
   }
 
   /** Simulation attached to a report: from the question, from a saved 도입 검토 기록 version, or missing. */
@@ -633,7 +659,7 @@
     let changed = false;
     S.convs.forEach(c => c.reports.forEach(r => {
       if (!busy(r)) return;
-      if (Date.now() - startOf(r) >= stepsOf(r).length * STEP_MS) { if (r.status === 'writing') toast(`리포트 ${r.no}을(를) 생성했어요.`); r.status = 'done'; changed = true; }
+      if (Date.now() - startOf(r) >= stepsOf(r).length * STEP_MS) { if (r.status === 'writing') toast(`${fullName(c, r)}을(를) 생성했어요.`); r.status = 'done'; changed = true; }
     }));
     const cur = parseRoute();
     if (changed) { save(); renderSidebar(); if (cur.name === 'report') render(); return; }
@@ -776,7 +802,7 @@
     if (r.draft && followers.length) warn.push(`이 초안을 이어받은 리포트가 ${followers.length}개 있어요. 삭제하면 그 리포트가 어떤 초안에서 시작했는지 볼 수 없어요.`);
     if (conv.reports.length === 1) warn.push('이 대화의 마지막 리포트라 대화도 함께 삭제돼요.');
     if (busy(r)) warn.push('만드는 중인 리포트예요. 생성을 멈추고 삭제해요.');
-    if (r.fav) warn.push('즐겨찾기한 리포트라 모아 보기에서도 빠져요.');
+    if (r.fav) warn.push('즐겨찾기한 리포트라 즐겨찾기 목록에서도 빠져요.');
     openModal({
       title: `'${esc(reportName(r, true))}'을(를) 삭제할까요?`,
       body: `${warn.map(w => `<p class="warn-line">⚠ ${esc(w)}</p>`).join('')}<p>삭제하면 되돌릴 수 없어요.</p>`,
@@ -795,7 +821,7 @@
     if (!conv) return;
     openModal({
       title: `'${esc(conv.title)}' 대화를 삭제할까요?`,
-      body: `${conv.reports.some(r => r.fav) ? `<p class="warn-line">⚠ 즐겨찾기한 리포트 ${conv.reports.filter(r => r.fav).length}개가 모아 보기에서도 빠져요.</p>` : ''}<p>리포트 ${conv.reports.length}개가 함께 삭제되고 되돌릴 수 없어요.</p>`,
+      body: `${conv.reports.some(r => r.fav) ? `<p class="warn-line">⚠ 즐겨찾기한 리포트 ${conv.reports.filter(r => r.fav).length}개가 즐겨찾기 목록에서도 빠져요.</p>` : ''}<p>리포트 ${conv.reports.length}개가 함께 삭제되고 되돌릴 수 없어요.</p>`,
       actions: [{ label: '취소' }, { label: '대화 삭제', kind: 'danger', fn: () => {
         deleteConv(cid);
         toast('대화를 삭제했어요.');
@@ -822,7 +848,7 @@
     const cur = parseRoute();
     const convs = [...S.convs].sort((a, b) => b.updatedTs - a.updatedTs);
     const shown = convs.slice(0, 5);
-    const aiActive = ['ai', 'evidence', 'item', 'review'].includes(cur.name);
+    const aiActive = ['ai', 'evidence', 'item'].includes(cur.name); // 도입 검토는 12/8부터 분석 도구 메뉴라 AI 소싱 선택 표시에서 뺌
     const isOpen = c => (c.id in S.open ? S.open[c.id] : cur.cid === c.id);
     const list = shown.map(c => {
       const open = isOpen(c);
@@ -833,26 +859,26 @@
           <a class="conv-link" href="#chat-${c.id}"><span class="conv-title">${esc(c.title)}</span><span class="conv-date">${esc(dayOf(c.updatedAt))}</span></a>
         </div>
         ${open ? `<ul class="rep-list">${reps.map(r => `<li class="rep ${cur.rid === r.id ? 'active' : ''}">
-            <a href="#report-${c.id}-${r.id}">${busy(r) ? '<span class="spin" aria-label="만드는 중"></span>' : ''}<span>${esc(reportName(r))}</span>${r.fav && canFav(r) ? '<span class="rep-star" aria-label="즐겨찾기">★</span>' : ''}</a></li>`).join('')}</ul>` : ''}
+            <a href="#report-${c.id}-${r.id}">${busy(r) ? '<span class="spin" aria-label="만드는 중"></span>' : ''}<span>${esc(reportName(r))}</span></a></li>`).join('')}</ul>` : ''}
       </li>`;
     }).join('');
     const sb = document.getElementById('sidebar');
     const prevScroll = sb.querySelector('.conv-scroll') ? sb.querySelector('.conv-scroll').scrollTop : 0;
     sb.innerHTML = `
-      <a class="brand" href="#ai"><span><b>프레시 어드벤처</b></span></a>
+      <a class="brand" href="#ai"><b>프레시<span class="brand-mole">${FAMascot.mole(18, 'happy')}</span><br>어드벤처</b></a>
       <nav class="nav" aria-label="주 메뉴">
-        <a href="#ai" class="nav-main ${aiActive ? 'active' : ''}"><span class="nav-ic nav-mole">${FAMascot.mole(26)}</span><span>AI 소싱</span></a>
+        <a href="#ai" class="nav-main ${aiActive ? 'active' : ''}"><svg class="nav-spark" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg><span>AI 소싱</span></a>
         <div class="nav-group" role="group" aria-labelledby="ng-tools"><span class="nav-label" id="ng-tools">분석 도구</span>
           <a href="#intel" class="nav-subitem ${cur.name === 'intel' ? 'active' : ''}">상품 인텔리전스</a>
           <a href="#compare" class="nav-subitem ${cur.name === 'compare' ? 'active' : ''}">후보 비교</a>
           <a href="#review" class="nav-subitem ${cur.name === 'review' ? 'active' : ''}">도입 검토 <span class="nav-tag">2차 시연</span></a></div>
-        <div class="nav-group" role="group" aria-labelledby="ng-keep"><span class="nav-label" id="ng-keep">모아 보기</span>
-          <a href="#reports" class="nav-subitem ${cur.name === 'reports' ? 'active' : ''}">★ 리포트</a>
-          <span class="nav-subitem nav-later" aria-disabled="true" title="2차 시연에서 보여 줘요">★ 도입 검토 기록 <span class="nav-tag">2차 시연</span></span></div>
+        <div class="nav-group" role="group" aria-labelledby="ng-keep"><span class="nav-label" id="ng-keep">즐겨찾기</span>
+          <a href="#reports" class="nav-subitem ${cur.name === 'reports' ? 'active' : ''}">리포트</a>
+          <span class="nav-subitem nav-later" aria-disabled="true" title="2차 시연에서 보여 줘요">도입 검토 기록 <span class="nav-tag">2차 시연</span></span></div>
         <a href="#history" class="conv-mobile ${cur.name === 'history' ? 'active' : ''}">기록</a>
       </nav>
       <div class="conv-section">
-        <div class="conv-head">기록 <span class="small">대화 ${convs.length}</span></div>
+        <div class="conv-head">기록</div>
         ${convs.length ? `<div class="conv-scroll"><ul class="conv-list">${list}</ul></div>` : '<p class="small conv-empty">AI 소싱에서 질문하면 여기에 기록돼요.</p>'}
         <div class="conv-foot">
           <a class="conv-all ${cur.name === 'history' ? 'active' : ''}" href="#history">전체 보기 ›</a>
@@ -904,23 +930,25 @@
       : ORDER.map((id, k) => card(sigById[id], k)).join('');
     main().innerHTML = `
       <div class="ai-page">
-      <header class="page-intro">
-        <h1><img class="fx-ic" src="icons/compass.png" alt="" width="30" height="30">어떤 소싱 기회를 찾고 계신가요?</h1>
+      <div class="brief-wrap">
+      <div class="brief-mole" aria-hidden="true">${FAMascot.mole(180)}</div>
+      <header class="page-intro mole-say">
+        <h1>어떤 소싱 기회를 찾고 계신가요?</h1>
         <p>이번 주 브리핑을 확인하고, 궁금한 품목과 시장을 질문하세요.</p>
       </header>
-
+      <svg class="brief-paws" viewBox="36 34 128 152" aria-hidden="true"><g fill="url(#fa-pink)"><ellipse cx="72" cy="137" rx="15" ry="8"/><ellipse cx="128" cy="137" rx="15" ry="8"/></g><path d="M62 132.5c1.6-3 4.8-4.6 8.6-4.6c-3 1.2-5 2.8-6 4.6z M118 132.5c1.6-3 4.8-4.6 8.6-4.6c-3 1.2-5 2.8-6 4.6z" fill="url(#fa-hl)" opacity=".8"/><path d="M66 139v4M72 140v4M78 139v4M122 139v4M128 140v4M134 139v4" stroke="#ba7a91" stroke-width="1.8" stroke-linecap="round"/></svg>
       <section class="brief-zone" aria-labelledby="zone-brief">
-        <div class="zone-head"><h2 id="zone-brief" class="zone-label">이번 주 브리핑</h2><span class="small">${esc(D.meta.briefingWeek)} 기준</span></div>
-        <p class="brief-copy">데이터를 근거로 찾은 이번 주 후보예요. 지금까지의 흐름이라, 앞으로의 판매와는 다를 수 있어요.
-          <button type="button" class="info-btn" id="brief-info" aria-expanded="false" aria-controls="brief-info-text" aria-label="자세히">ⓘ</button></p>
-        <p class="small brief-info" id="brief-info-text" hidden>검색 관심도와 도매 거래량은 판매량이 아니에요. 그래서 이 목록은 구매 추천이 아니라, 살펴볼 후보예요.</p>
+        <div class="zone-head"><h2 id="zone-brief" class="zone-label">이번 주 브리핑 ${infoBtn('brief', '이번 주 브리핑 설명')}</h2><span class="small">${esc(D.meta.briefingWeek)} 기준</span></div>
+        ${infoPop('brief', '데이터를 근거로 찾은 이번 주 후보예요. 지금까지의 흐름이라, 앞으로의 판매와는 다를 수 있어요. 검색 관심도와 도매 거래량은 판매량이 아니에요. 그래서 이 목록은 구매 추천이 아니라, 살펴볼 후보예요.')}
         <p class="headline"><span class="spark" aria-hidden="true">✧</span> ${HEADLINE_HTML}</p>
         <div class="sig-cards ${open ? 'is-open' : ''}">${cardsHtml}</div>
         <p class="small zone-foot"><button type="button" class="as-link gaps-link" data-open-gaps>근거 보강이 필요한 품목 보기</button></p>
       </section>
+      </div>
 
       <section class="ask-zone" aria-labelledby="zone-ask">
-        <div class="zone-head"><h2 id="zone-ask" class="zone-label">질문하기</h2><span class="small">보내면 기록에 리포트 초안이 만들어져요</span></div>
+        <div class="zone-head"><h2 id="zone-ask" class="zone-label">질문하기 ${infoBtn('ask', '질문하기 설명')}</h2></div>
+        ${infoPop('ask', '보내면 기록에 새 대화와 리포트 초안이 만들어져요. 초안은 리포트에 무엇을 담을지 보여 주는 구성안이고, [리포트 생성하기]를 눌러야 내용을 채워요.')}
         <div class="ask" id="ask">
           ${m ? `<div class="mention-row"><span class="mention-chip">@${esc(reportName(m, true))}<button type="button" id="mention-x" aria-label="멘션 지우기">×</button></span><span class="small">${esc(findConv(S.mention.cid).title)} 대화에 이어서 리포트를 만들어요</span></div>` : ''}
           ${m && (S.memos[m.id] || []).length ? `<div class="memo-chips"><span class="small">함께 보낼 수정 메모 ${S.memos[m.id].length}개</span>${S.memos[m.id].map(x => `<span class="memo-chip" title="${esc(memoLabel(x))}">${x.src ? `[${esc(x.src.label.split(' · ').slice(-1)[0])}]` : x.quote ? `“${esc(x.quote.length > 18 ? x.quote.slice(0, 18) + '…' : x.quote)}”` : '[전체]'} → ${esc(x.note)}<button type="button" data-memo-x="${x.id}" aria-label="메모 빼기">×</button></span>`).join('')}</div>` : ''}
@@ -957,8 +985,6 @@
       S.expanded = t.dataset.tab; S.tabSwitch = true; render();
       const nt = main().querySelector(`[data-tab="${t.dataset.tab}"]`); nt && nt.focus();
     }));
-    const ib = document.getElementById('brief-info');
-    ib && ib.addEventListener('click', () => { const t = document.getElementById('brief-info-text'); t.hidden = !t.hidden; ib.setAttribute('aria-expanded', String(!t.hidden)); });
     const gl = main().querySelector('[data-open-gaps]');
     gl && gl.addEventListener('click', () => { S.expanded = 'gaps'; render(); });
     const xc = document.getElementById('exp-close');
@@ -1032,21 +1058,21 @@
         ${D.meta.surgeExcluded.length ? `<tr class="group-row"><td colspan="5">기준을 넘었지만 뺀 품목</td></tr>${D.meta.surgeExcluded.map(x => `<tr class="judge"><td>${esc(x.name)}</td><td class="num">×${x.ratio.toFixed(1)}</td><td colspan="3" class="small">${esc(x.reason)}</td></tr>`).join('')}` : ''}
         </tbody></table></div>`;
       notes = `<ul class="ev-notes">
-        <li>ⓘ 예년 같은 주와 비교해 매년 반복되는 계절 상승을 빼고, 16개 품목 중앙값으로 나눠 다른 품목과 비교해요. 그래서 시즌 시작만으로는 급상승에 잡히지 않아요.</li>
-        <li>ⓘ 선정 규칙: 최근 2주(${esc(D.meta.surgeRefWeeks)}) 평균이 직전 12주 평균의 ${SURGE_MIN}배 이상, 높은 순 최대 3개. 저검색량 품목은 빼요. 다 끝난 주만 써요.</li>
-        <li>ⓘ 모든 품목의 관심이 예년보다 낮아서 "예년의 n배"로 읽으면 안 돼요. 배수는 다른 품목과 비교한 값의 변화예요.</li>
-        <li>ⓘ 경계 품목: ${SURGE_MIN}~${SURGE_BOUNDARY}배 미만이라 다음 주 계산에서 빠질 수 있어요. 선정에는 영향이 없어요.</li>
-        <li>ⓘ 배지는 출하 기준이에요. <b>제철</b>: ${esc(BADGE_HELP['제철'])} <b>제철 끝물</b>: ${esc(BADGE_HELP['제철 끝물'])} 연중 출하 품목과 시즌이 끝난 품목에는 붙지 않아요.</li>
-        <li>ⓘ 왜 올랐는지(뉴스·가격 변동·방송 등)는 데이터에 없어요. 원인은 질문해서 근거 문서로 확인하세요. 관심 지수는 판매량이 아니에요.</li></ul>`;
+        <li>예년 같은 주와 비교해 매년 반복되는 계절 상승을 빼고, 16개 품목 중앙값으로 나눠 다른 품목과 비교해요. 그래서 시즌 시작만으로는 급상승에 잡히지 않아요.</li>
+        <li>선정 규칙: 최근 2주(${esc(D.meta.surgeRefWeeks)}) 평균이 직전 12주 평균의 ${SURGE_MIN}배 이상, 높은 순 최대 3개. 저검색량 품목은 빼요. 다 끝난 주만 써요.</li>
+        <li>모든 품목의 관심이 예년보다 낮아서 "예년의 n배"로 읽으면 안 돼요. 배수는 다른 품목과 비교한 값의 변화예요.</li>
+        <li>경계 품목: ${SURGE_MIN}~${SURGE_BOUNDARY}배 미만이라 다음 주 계산에서 빠질 수 있어요. 선정에는 영향이 없어요.</li>
+        <li>배지는 출하 기준이에요. <b>제철</b>: ${esc(BADGE_HELP['제철'])} <b>제철 끝물</b>: ${esc(BADGE_HELP['제철 끝물'])} 연중 출하 품목과 시즌이 끝난 품목에는 붙지 않아요.</li>
+        <li>왜 올랐는지(뉴스·가격 변동·방송 등)는 데이터에 없어요. 원인은 질문해서 근거 문서로 확인하세요. 관심 지수는 판매량이 아니에요.</li></ul>`;
     } else if (sg.id === 'growth') {
       table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th class="num">시장 성장</th><th class="num">지속 관심 (3개월)</th><th class="num">관심 (작년 대비, 원래 값)</th><th>비고</th></tr></thead><tbody>
         ${sg.items.map(it => `<tr><td>${itemBadge(it)}</td><td class="num">${pct(it.marketGrowth)}</td><td class="num">${pct(it.relInterest)}</td><td class="num">${pct(it.yoyInterest)}</td><td>${isBoundary(it) ? '<span class="boundary" title="값이 0에 가까워 다음 계산에서 바뀔 수 있어요">경계 품목 ⓘ</span>' : ''}</td></tr>`).join('')}
         ${sg.judge.length ? `<tr class="group-row"><td colspan="5">판단할 수 없는 품목</td></tr>${sg.judge.map(it => `<tr class="judge"><td>${itemBadge(it)}</td><td class="num">${NA}</td><td class="num">${pct(it.relInterest)}</td><td class="num">${pct(it.yoyInterest)}</td><td class="small">${esc(it.naReason)}</td></tr>`).join('')}` : ''}
         </tbody></table></div>`;
       notes = `<ul class="ev-notes">
-        <li>ⓘ 두 지표의 기간이 달라요: 시장 ${esc(D.meta.marketPeriod)} · 관심 ${esc(D.meta.interestPeriod)}</li>
-        <li>ⓘ 16개 품목 모두 작년보다 클릭이 줄었어요(중앙값 ${pctText(D.meta.interestMedianYoY)}). 네이버 쇼핑 이용 방식이 바뀐 영향으로 보여, 다른 품목과 비교한 값으로 판단해요.</li>
-        <li>ⓘ 경계 품목: 시장이나 관심이 +3%p 미만이라 값이 0에 가까워 다음 계산에서 바뀔 수 있어요. 선정에는 영향이 없어요.</li>
+        <li>두 지표의 기간이 달라요: 시장 ${esc(D.meta.marketPeriod)} · 관심 ${esc(D.meta.interestPeriod)}</li>
+        <li>16개 품목 모두 작년보다 클릭이 줄었어요(중앙값 ${pctText(D.meta.interestMedianYoY)}). 네이버 쇼핑 이용 방식이 바뀐 영향으로 보여, 다른 품목과 비교한 값으로 판단해요.</li>
+        <li>경계 품목: 시장이나 관심이 +3%p 미만이라 값이 0에 가까워 다음 계산에서 바뀔 수 있어요. 선정에는 영향이 없어요.</li>
         <li>선정 규칙: 시장 성장 &gt; 0 이고 관심(다른 품목 대비) &gt; 0, 관심 높은 순 최대 3개. 시장 값이 없는 품목은 후보가 아니에요.</li></ul>`;
     } else if (sg.id === 'season') {
       table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th>예년 상승 시작</th><th>시작까지</th><th>기준</th><th>출하 시기</th></tr></thead><tbody>
@@ -1054,19 +1080,20 @@
           <td class="small">${esc(shipText(it))}${shipSrc(it) ? ' · ' + shipSrc(it) : ''}</td></tr>`).join('')}
         </tbody></table></div>`;
       notes = `<ul class="ev-notes">
-        <li>ⓘ 카드는 관심(수요) 기준이에요. 관심이 출하보다 먼저 오르면 준비할 시간이 생겨요. 출하 시기는 [근거 보기]에만 보여 주고 배지는 붙이지 않아요.</li>
-        <li>ⓘ 과거 연도의 상승 시작 주 중앙값이에요. 올해 수요를 예측하지 않아요. 4주 안이면 '지금 준비'로 보여요.</li>
-        <li>ⓘ 단감·마늘은 검색이 쇼핑보다 먼저 올라서 검색 기준이에요. 해마다 시작 주가 일정하지 않은 품목(무·양파)은 빼요.</li></ul>`;
+        <li>카드는 관심(수요) 기준이에요. 관심이 출하보다 먼저 오르면 준비할 시간이 생겨요. 출하 시기는 [근거 보기]에만 보여 주고 배지는 붙이지 않아요.</li>
+        <li>과거 연도의 상승 시작 주 중앙값이에요. 올해 수요를 예측하지 않아요. 4주 안이면 '지금 준비'로 보여요.</li>
+        <li>단감·마늘은 검색이 쇼핑보다 먼저 올라서 검색 기준이에요. 해마다 시작 주가 일정하지 않은 품목(무·양파)은 빼요.</li></ul>`;
     } else if (sg.id === 'gaps') {
       table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th>비어 있는 값</th><th>사유</th><th>영향</th></tr></thead><tbody>
         ${sg.items.map(it => `<tr><td>${itemBadge(it)}</td><td>${it.naReason ? '시장 성장률' : '시장 가격'}</td><td class="small">${esc(it.naReason || it.priceGap)}</td><td class="small">${it.naReason ? '등급 N/A · 동반 상승 판단 불가' : '변동성은 나머지 21개월로 계산'}</td></tr>`).join('')}
         </tbody></table></div>`;
-      notes = '<ul class="ev-notes"><li>ⓘ 빈 값은 0으로 채우지 않아요. 근거가 확보되기 전에는 판단을 보류해요.</li></ul>';
+      notes = '<ul class="ev-notes"><li>빈 값은 0으로 채우지 않아요. 근거가 확보되기 전에는 판단을 보류해요.</li></ul>';
     }
-    return `${head}<p class="small">기준: ${esc(sg.basis)}</p>${table}${notes}
+    const nid = 'ev-' + sg.id;
+    return `${head}<p class="small">기준: ${esc(sg.basis)} ${notes ? infoBtn(nid, '기준 설명') : ''}</p>${notes ? infoPop(nid, notes) : ''}${table}
       <p class="small">출처: BS01 시장 지표 · NAVER 데이터랩 쇼핑인사이트(파생 지표) · KAMIS ${syn} · 검색 관심도와 도매 거래량은 판매량이 아니에요. 그래서 이 목록은 구매 추천이 아니라, 살펴볼 후보예요.</p>
-      ${sg.questions.length && !noQuestions ? `<div class="ev-questions"><h3>이 신호로 질문하기</h3>${sg.questions.map(q => `<button type="button" class="q-btn" data-ask="${esc(q)}">${esc(q)}</button>`).join('')}
-        <p class="small">누르면 AI 소싱 질문창에 들어가요. 보내야 실행돼요.</p></div>` : ''}`;
+      ${sg.questions.length && !noQuestions ? `<div class="ev-questions"><h3>이 신호로 질문하기 ${infoBtn('evq-' + sg.id, '질문 버튼 설명')}</h3>${infoPop('evq-' + sg.id, '누르면 AI 소싱 질문창에 들어가요. 보내야 실행돼요.')}${sg.questions.map(q => `<button type="button" class="q-btn" data-ask="${esc(q)}">${esc(q)}</button>`).join('')}
+        </div>` : ''}`;
   }
   function screenEvidence(id) {
     const sg = sigById[id] || sigById.growth;
@@ -1154,17 +1181,18 @@
           <input type="date" id="date-${k}" max="2026-12-10" value="${esc(a['date' + k] || '')}" aria-label="${SIM_LABEL[k]} 확인 날짜"></div></details>
       </div>`;
     main().innerHTML = `
+      <div class="page-head"><div><h1 class="menu-title"><img class="fx-ic" src="icons/abacus.png" alt="" width="30" height="30">도입 검토</h1><div class="sub">MD가 넣은 가정으로 손익분기를 계산하고, 의견과 함께 검토 기록으로 남겨요.</div></div><span class="small">데이터 기준월 ${D.meta.dataAsOf}</span></div>
       <div class="sim-page" id="review-doc">
         <section class="sim-in" aria-label="내 가정">
-          <h2>내 가정</h2>
+          <div class="sim-pick-row"><span class="small">품목 선택</span>
+            <div class="sim-pick">${catPickerHtml({ pid: 'review', btnHtml: `<span class="picker-name">${esc(it.name)}</span>${gradeBadge(it.grade)}`, aria: '검토할 품목 고르기', opts: ITEMS, pool: null, current: it.id, catSub: '품목 없음', sub: x => { const v = (S.reviews[x.id] || {}).versions || []; return v.length ? `기록 v${v.length}` : '기록 없음'; } })}</div>
+          </div>
           ${['P', 'C', 'Q', 'F'].map(field).join('')}
           <div class="sim-pts" id="sim-pts" aria-live="polite"></div>
         </section>
         <div class="sim-main">
           <div class="sim-top">
-            <h1><img class="fx-ic" src="icons/abacus.png" alt="" width="30" height="30">도입 시뮬레이션</h1>
-            <div class="sim-pick no-print">${catPickerHtml({ pid: 'review', btnHtml: `<span class="picker-name">${esc(it.name)}</span>${gradeBadge(it.grade)}`, aria: '검토할 품목 고르기', opts: ITEMS, pool: null, current: it.id, catSub: '품목 없음', sub: x => { const v = (S.reviews[x.id] || {}).versions || []; return v.length ? `기록 v${v.length}` : '기록 없음'; } })}</div>
-            <span class="demo-tag">예시 값</span><span class="demo-tag">2차 시연</span>
+            <div class="sim-head" id="sim-head"></div>
             <button type="button" class="btn primary sim-save no-print" id="rv-save">의견 쓰고 저장</button>
           </div>
           <div class="sim-res" id="sim-out" aria-live="polite"></div>
@@ -1194,9 +1222,10 @@
       const out = document.getElementById('sim-out'), ptsEl = document.getElementById('sim-pts');
       if (res.state !== 'ok') {
         ptsEl.innerHTML = '';
-        out.innerHTML = `<div class="sim-wait">${res.state === 'error'
-          ? '<p class="say">계산하지 못했어요.</p><button type="button" class="btn" id="sim-retry">다시 시도</button>'
-          : `<p class="say">${res.state === 'invalid' ? '입력값을 확인해 주세요' : `${res.missing.map(k => SIM_LABEL[k]).join(', ')} 값을 넣으면 계산해요`}</p>`}</div>`;
+        document.getElementById('sim-head').innerHTML = res.state === 'error'
+          ? '<p class="say">계산하지 못했어요. <button type="button" class="btn sm" id="sim-retry">다시 시도</button></p>'
+          : `<p class="say">${res.state === 'invalid' ? '입력값을 확인해 주세요' : `${res.missing.map(k => SIM_LABEL[k]).join(', ')} 값을 넣으면 계산해요`}</p>`;
+        out.innerHTML = '';
         const rt = document.getElementById('sim-retry'); if (rt) rt.onclick = () => { S.simRetried = true; draw(); };
         decorateBlocks({ screen: 'review', items: [it], title: `도입 검토 · ${it.name}`, key: `review:${it.id}` });
         return res;
@@ -1210,9 +1239,10 @@
       const amt = (label, val, sw, cls = '') => `<div><span>${sw ? `<i class="sim-sw ${sw}"></i>` : ''}${label}</span><b class="${cls}">${val}</b></div>`;
       const kpi = (label, val, cls = '', note = '') => `<div><span>${label}${note ? ` <small class="sim-note">${note}</small>` : ''}</span><b class="${cls}">${val}</b></div>`;
       const obj = u === '개' ? '개를' : 'kg을';
+      // 결론 한 문장은 위쪽 줄(의견 쓰고 저장과 같은 줄)에. 고지 문구는 ⓘ 안에, 'MD 가정 계산' 표시는 늘 보이게(CLAUDE.md 규칙).
+      document.getElementById('sim-head').innerHTML = `<p class="say">${loss ? `${numS(res.qty)}${obj} 모두 팔아도 ${wonS(-res.profit)} 모자라요` : `${numS(res.qty)}${u} 중 ${numS(res.be_qty)}${obj} 팔면 비용을 회수해요`}${infoBtn('sim-say', '계산 설명')}<span class="sim-label say-tag">MD 가정 계산</span></p>
+        ${infoPop('sim-say', 'MD가 입력한 가정에 따른 계산이에요. 예측이나 추천이 아니에요.')}`;
       out.innerHTML = `
-        <div class="sim-say"><p class="say">${loss ? `${numS(res.qty)}${obj} 모두 팔아도 ${wonS(-res.profit)} 모자라요` : `${numS(res.qty)}${u} 중 ${numS(res.be_qty)}${obj} 팔면 비용을 회수해요`}</p>
-          <p class="small">MD가 입력한 가정에 따른 계산이에요. 예측이나 추천이 아니에요.</p></div>
         <div class="sim-barwrap">
           <div class="sim-amts">${amt('예상 매출', wonS(res.revenue))}${amt('참고 초도 발주 금액', wonS(res.order_amount), 'order')}${amt('고정비', res.fixed_cost === null ? '미반영' : wonS(res.fixed_cost), 'fixed')}${amt(loss ? '예상 손해' : '예상 이익', wonS(res.profit), loss ? 'loss' : 'profit', loss ? 'neg' : '')}</div>
           <div class="sim-bar" role="img" aria-label="예상 매출 ${wonS(res.revenue)} 중 비용 ${wonS(res.cost)}, 손익분기 판매율 ${pctS(res.be_rate)}">
@@ -1278,7 +1308,6 @@
       <ol class="rep-rows">${reps.map(r => { const st = stateOf(r); const parent = r.mentionOf ? findReport(c.id, r.mentionOf) : null; return `
         <li class="rep-row st-${st.k}${canFav(r) ? ' has-star' : ''}">
           <a class="rep-link" href="#report-${c.id}-${r.id}" aria-label="${esc(reportName(r))} 열기">
-            <span class="rep-no" aria-hidden="true">${r.no}</span>
             <span class="rep-main">
               <span class="rep-top"><b class="rep-name">${r.draft ? '[초안] ' : ''}리포트 ${r.no}</b><span class="rep-sub">${esc(r.subtitle)}</span>${demoTag(r)}</span>
               <span class="rep-q">“${esc(r.question)}”</span>
@@ -1301,7 +1330,7 @@
   }
   function updateSteps(r) { const ul = document.getElementById('steps'); if (ul) ul.innerHTML = stepsHtml(r); }
 
-  const EXPORT_CSS = `body{font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#1f2a24;max-width:880px;margin:32px auto;padding:0 20px;line-height:1.65;font-size:14px}
+  const EXPORT_CSS = `body{font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#1f2a24;max-width:880px;margin:32px auto;padding:0 20px;line-height:1.65;font-size:14px}
 h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:12px;border-top:1px solid #e5e7e0}
 .small{font-size:12px;color:#5b6573}table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}th,td{border-bottom:1px solid #e5e7e0;padding:7px 10px;text-align:left;vertical-align:top}th{background:#f2f3ef;font-size:12px;color:#475569}
 .num{text-align:right}.pos{color:#047857}.neg{color:#b91c1c}.exec{background:#f1f8ef;border:1px solid #dcefd8;border-radius:10px;padding:12px 14px}
@@ -1309,7 +1338,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
 .exec-list{list-style:none;padding:0;margin:0}.exec-list li{margin:4px 0}.rv{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;border:1px solid}
 .rv-first{color:#166534;background:#dcfce7;border-color:#bbf7d0}.rv-cond{color:#1e40af;background:#eff6ff;border-color:#bfdbfe}.rv-care{color:#92400e;background:#fffbeb;border-color:#fde68a}.rv-hold{color:#475569;background:#f1f5f9;border-color:#cbd5e1}
 .grade{display:inline-block;min-width:24px;text-align:center;font-weight:700;font-size:12px;border-radius:5px;padding:1px 5px;border:1px solid}.grade-S{background:#d1fae5;color:#065f46;border-color:#6ee7b7}.grade-A{background:#dcfce7;color:#166534;border-color:#bbf7d0}.grade-B{background:#dbeafe;color:#1e40af;border-color:#bfdbfe}.grade-C{background:#fef3c7;color:#92400e;border-color:#fde68a}.grade-D{background:#fee2e2;color:#991b1b;border-color:#fecaca}.grade-NA{background:#f1f5f9;color:#475569;border:1px dashed #cbd5e1}
-.src-note{font-size:11.5px;color:#5b6573}.conclusion{font-size:15px;font-weight:600}.notice{border-left:3px solid #16a34a;background:#ecfbe8;padding:8px 12px;border-radius:6px}
+.src-note{font-size:11.5px;color:#5b6573}.caution-line{margin:4px 0;font-size:13px}.badge-caution{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#b91c1c;border-radius:5px;padding:0 7px;margin-right:6px}.conclusion{font-size:15px;font-weight:600}.notice{border-left:3px solid #16a34a;background:#ecfbe8;padding:8px 12px;border-radius:6px}
 .season-band{display:inline-grid;grid-template-columns:repeat(12,14px);gap:2px;vertical-align:middle}.season-band.head i{font-style:normal;font-size:10px;color:#5b6573;text-align:center}.sb{display:inline-block;width:14px;height:12px;border-radius:3px;background:#f2f3ef;border:1px solid #e5e7e0}.sb.prep{background:#bbf7d0}.sb.peak{background:#80c074}.sb.onset{background:#48413f}.sb.peak.onset{background:linear-gradient(135deg,#48413f 50%,#80c074 50%)}
 .season-row{display:flex;gap:8px;align-items:center;margin:3px 0}.season-row>span:first-child{width:56px;font-weight:600}.season-table>.season-band.head{margin-left:64px}
 .chart svg{width:100%;height:auto}.chart .grid{stroke:#e5e7e0}.chart .axis{font-size:11px;fill:#5b6573}.chart-legend{font-size:12px}.chart-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}a{color:#15803d}`;
@@ -1329,6 +1358,8 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     if (!doc) return;
     const clone = doc.cloneNode(true);
     clone.querySelectorAll('a.item-link').forEach(a => a.replaceWith(document.createTextNode(a.textContent.replace(' ›', ''))));
+    clone.querySelectorAll('img.fx-ic, .info-btn').forEach(e => e.remove());
+    clone.querySelectorAll('.info-pop[hidden]').forEach(e => e.removeAttribute('hidden'));
     const title = `${c.title} — ${reportName(r)}`;
     const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${EXPORT_CSS}</style></head><body>${clone.innerHTML}</body></html>`;
     try {
@@ -1377,12 +1408,12 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     const push = () => {
       if (b && b.r.id !== r.id) S.memos = {};
       (S.memos[r.id] || (S.memos[r.id] = [])).push(Object.assign({ id: 'm' + Date.now().toString(36) }, memo));
-      save(); toast(`리포트 ${r.no}의 수정 메모로 담았어요.`); after && after();
+      save(); toast(`${fullName(c, r)}에 수정 메모로 담았어요.`); after && after();
     };
     if (b && b.r.id !== r.id && !confirmed) {
       openModal({
         title: '다른 리포트의 메모가 담겨 있어요',
-        body: `<p>바구니에는 한 리포트의 메모만 담을 수 있어요. 지금은 <b>${esc(reportName(b.r, true))} · ${esc(b.r.subtitle)}</b>의 메모 ${b.list.length}개가 담겨 있어요.</p><p>바구니를 비우고 <b>${esc(reportName(r, true))} · ${esc(r.subtitle)}</b>로 새로 담을까요?</p>`,
+        body: `<p>바구니에는 한 리포트의 메모만 담을 수 있어요. 지금은 <b>${esc(fullName(b.c, b.r))}</b> <span class="small">${esc(b.r.subtitle)}</span>의 메모 ${b.list.length}개가 담겨 있어요.</p><p>바구니를 비우고 <b>${esc(fullName(c, r))}</b> <span class="small">${esc(r.subtitle)}</span>로 새로 담을까요?</p>`,
         actions: [{ label: '취소' }, { label: '비우고 새로 담기', kind: 'primary', fn: () => { setTimeout(push, 0); } }]
       });
       return;
@@ -1400,10 +1431,10 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     el.className = 'memo-float memo-basket' + (S.basketOpen ? ' open' : '');
     const draw = () => {
       const L = owner.list;
-      el.innerHTML = `<button type="button" class="basket-btn" aria-expanded="${!!S.basketOpen}">수정 메모 <b>${L.length}</b>${b ? `<span class="basket-for">리포트 ${b.r.no}</span>` : ''}</button>
+      el.innerHTML = `<button type="button" class="basket-btn" aria-expanded="${!!S.basketOpen}">수정 메모 <b>${L.length}</b>${b ? `<span class="basket-for">${fullNameHtml(b.c, b.r)}</span>` : ''}</button>
         ${S.basketOpen ? `<div class="basket-panel" role="region" aria-label="수정 메모">
           <div class="bp-head"><b>수정 메모 ${L.length}개</b>
-            <span class="bp-owner">${b ? `<a href="#report-${b.c.id}-${b.r.id}">${esc(reportName(b.r, true))} · ${esc(b.r.subtitle)}</a>에 담겨요` : `${esc(reportName(here.r, true))}에 담겨요`}</span>
+            <span class="bp-owner">${b ? `<a href="#report-${b.c.id}-${b.r.id}">${esc(fullName(b.c, b.r))}</a> <span class="small">${esc(b.r.subtitle)}</span>에 담겨요` : `${esc(fullName(here.c, here.r))}에 담겨요`}</span>
             <span class="small">한 번에 한 리포트의 메모만 담을 수 있어요.${here ? ' 문장을 드래그하면 그 부분 메모를 담을 수 있어요.' : ''}</span></div>
           ${other ? `<p class="bp-warn">지금 보는 리포트와 다른 리포트의 바구니예요. 여기서 메모를 담으면 바구니를 비우고 새로 담아요.</p>` : ''}
           ${here ? `<div class="bp-general"><label class="small" for="bp-general-input">${other ? '지금 보는 리포트' : '리포트'} 전체에 대한 메모</label>
@@ -1492,8 +1523,8 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     const hText = el => { const x = el && el.querySelector(':scope > h3.it-h'); return x ? [...x.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim() : ''; };
     if (ctx.screen === 'review') {
       // 도입 시뮬레이션 (fe #30): 입력 4칸, 결론, 막대, 지표 4개, 매입가 변동, 확인할 점에 메모를 붙일 수 있어요.
-      root.querySelectorAll('#review-doc .sim-f').forEach(f => { const lb = f.querySelector('label'); add(f, `내 가정 · ${lb ? [...lb.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : '입력'}`, 'tile'); });
-      add(root.querySelector('#review-doc .sim-say'), '결론', 'card');
+      // 입력칸(판매가·매입가 등)은 사용자가 직접 넣는 값이라 수정 메모 대상이 아니에요 (v0.7).
+      add(root.querySelector('#review-doc .sim-head'), '결론', 'card');
       add(root.querySelector('#review-doc .sim-barwrap'), '매출·비용·이익 막대', 'corner');
       root.querySelectorAll('#review-doc .sim-kpis > div').forEach(d => add(d, `지표 · ${d.querySelector('span').textContent.trim()}`, 'tile'));
       add(root.querySelector('#review-doc .sim-var'), '매입가가 달라지면', 'corner');
@@ -1502,7 +1533,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
       root.querySelectorAll('section.intel-sec').forEach(sec => {
         const st = sec.querySelector(':scope > .section-title');
         const title = st ? st.querySelector('h2').textContent.trim() : '';
-        add(st, title, 'title');
+        // 섹션 제목(비즈니스 분석 등)은 수정 메모 대상이 아니에요 (v0.7).
         sec.querySelectorAll(':scope > .grid').forEach(g => {
           if (g.querySelector(':scope > .stat')) g.querySelectorAll(':scope > .stat').forEach(st2 => { const lb = st2.querySelector('.label'); add(st2, `${title} · ${lb ? lb.textContent.replace(/\s+/g, ' ').trim() : '숫자'}`, 'tile'); });
           else g.querySelectorAll(':scope > .card').forEach(cd => add(cd, h(cd) || `${title} 내용`, 'card'));
@@ -1523,14 +1554,14 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           tr.querySelectorAll('td.cmp-col').forEach((td, k) => cs[k] && add(td, `비교표 · ${metric} · ${cs[k].name}`, 'cell', [cs[k]]));
         });
       }
-      root.querySelectorAll('#cmp-body > .card').forEach(cd => {
-        add(cd, h(cd), 'card');
-        cd.querySelectorAll('.cmp-history tbody tr').forEach(tr => { const a = tr.querySelector('td a'); if (a) add(tr.querySelector('td:last-child'), `${h(cd)} · ${a.textContent.trim()}`, 'hrow'); });
+      root.querySelectorAll('#cmp-body .cmp-hist-body').forEach(cd => {
+        add(cd, '리서치 이력 비교', 'card');
+        cd.querySelectorAll('.cmp-history tbody tr').forEach(tr => { const a = tr.querySelector('td a'); if (a) add(tr.querySelector('td:last-child'), `리서치 이력 비교 · ${a.textContent.trim()}`, 'hrow'); });
       });
       root.querySelectorAll('#cmp-body .grid .chart-card').forEach(cd => add(cd, h(cd), 'card'));
       root.querySelectorAll('#cmp-body .hm-card').forEach(cd => {
-        add(cd, h(cd), 'card');
-        cd.querySelectorAll('tbody th.hm-name').forEach((th, k) => ctx.items[k] && add(th, `${h(cd)} · ${ctx.items[k].name}`, 'row', [ctx.items[k]]));
+        add(cd, '월별 가격 지수', 'card');
+        cd.querySelectorAll('tbody th.hm-name').forEach((th, k) => ctx.items[k] && add(th, `월별 가격 지수 · ${ctx.items[k].name}`, 'row', [ctx.items[k]]));
       });
     }
     const b = basketOf();
@@ -1560,14 +1591,14 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     pop.className = 'memo-float memo-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '수정 메모');
     pop.style.left = Math.max(8, Math.min(window.innerWidth - 348, rect.right - 340)) + 'px';
     pop.style.top = Math.max(8, Math.min(window.innerHeight - 300, rect.bottom + 6)) + 'px';
-    const opt = t => `<option value="${t.c.id}:${t.r.id}">${esc(reportName(t.r, true))} · ${esc(t.r.subtitle)} (${esc(dayOf(t.r.createdAt))})</option>`;
+    const opt = t => `<option value="${t.c.id}:${t.r.id}">${esc(fullName(t.c, t.r))} · ${esc(t.r.subtitle)} (${esc(dayOf(t.r.createdAt))})</option>`;
     pop.innerHTML = `<span class="mq mq-src">${esc(label)}</span>
       ${!targets.length ? `<p class="mp-refuse"><b>${esc(names(its))}${josa(its[its.length - 1].name, '이', '가')} 나온 리포트가 없어 메모를 담을 수 없어요.</b>
           <span class="small">수정 메모는 리포트를 고칠 때 쓰여요. AI 소싱에서 ${esc(names(its))}${josa(its[its.length - 1].name, '이', '가')} 들어간 질문으로 리포트를 먼저 만들어 주세요.</span></p>`
-        : inBasket ? `<p class="mp-target">담을 리포트 <b>${esc(reportName(b.r, true))} · ${esc(b.r.subtitle)}</b> <span class="small">(바구니)</span></p>`
+        : inBasket ? `<p class="mp-target">담을 리포트 <b>${esc(fullName(b.c, b.r))}</b> <span class="small">${esc(b.r.subtitle)}</span> <span class="small">(바구니)</span></p>`
         : `<label class="mp-target"><span class="small">담을 리포트${its.length > 1 ? ' (고른 품목이 나온 리포트)' : ` (${esc(its[0].name)}이(가) 나온 리포트)`}</span>
             <select class="input" id="mp-report">${targets.map(opt).join('')}</select></label>
-           ${b ? `<p class="bp-warn">바구니에 ${esc(reportName(b.r, true))}의 메모 ${b.list.length}개가 있어요. 담으면 바구니를 비우고 새로 담아요.</p>` : ''}`}
+           ${b ? `<p class="bp-warn">바구니에 <b>${esc(fullName(b.c, b.r))}</b>의 메모 ${b.list.length}개가 있어요. 담으면 바구니를 비우고 새로 담아요.</p>` : ''}`}
       ${targets.length ? `<textarea class="input" rows="3" placeholder="어떻게 고칠지 적어 주세요. 예: 이 그래프 내용을 리포트 비즈니스 분석에 넣어 줘"></textarea>
       <div class="mp-actions"><button type="button" class="btn sm mp-cancel">취소</button><button type="button" class="btn sm primary mp-save">${b && !inBasket ? '비우고 담기' : '메모 담기'}</button></div>`
       : '<div class="mp-actions"><button type="button" class="btn sm mp-cancel">닫기</button><button type="button" class="btn sm primary mp-ask">AI 소싱에서 질문하기</button></div>'}`;
@@ -1607,7 +1638,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
         <div class="crumb"><a href="#history">기록</a> › <a href="#chat-${c.id}">${esc(c.title)}</a> › <b>${esc(reportName(r, true))}</b></div>
         <div class="head-actions">${actions}${trash}</div>
       </div>
-      <div class="page-head"><div><h1 class="rtitle"><img class="fx-ic" src="icons/scroll.png" alt="" width="30" height="30">${esc(reportName(r, true))} · <button type="button" class="subtitle-edit" id="subtitle" title="클릭해서 부제 수정">${esc(r.subtitle)}<span class="pen" aria-hidden="true">✎</span></button>${starBtn(c, r, 'title-star')}</h1>
+      <div class="page-head"><div><h1 class="rtitle">${esc(reportName(r, true))} · <button type="button" class="subtitle-edit" id="subtitle" title="클릭해서 부제 수정">${esc(r.subtitle)}<span class="pen" aria-hidden="true">✎</span></button>${starBtn(c, r, 'title-star')}</h1>
         <div class="sub">${writing ? '리포트 작성 중' : running ? '초안 만드는 중' : r.draft ? '초안 · 리포트에 들어갈 구성안이에요' : '생성된 리포트'} · ${esc(r.createdAt)} ${syn} ${demoTag(r)}</div></div>
         <span class="status ${r.draft ? 'draft' : 'done'}">${writing ? '작성 중' : running ? '탐험 중' : r.draft ? '초안' : '생성됨'}</span></div>
       <div class="card q-card q-green"><span class="q-label">질문</span><p class="q-text">“${esc(r.question)}”</p>
@@ -1665,7 +1696,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
   /* ---- 전체 보기 ---- */
   function screenHistory() {
     main().innerHTML = `
-      <div class="page-head"><div><h1><img class="fx-ic" src="icons/spiral_notepad.png" alt="" width="30" height="30">기록</h1><div class="sub">AI 소싱에서 시작한 대화와 그 대화에서 만든 리포트예요. 도입 검토 기록은 2차 시연부터 여기에 쌓여요.</div></div></div>
+      <div class="page-head"><div><h1 class="menu-title"><img class="fx-ic" src="icons/spiral_notepad.png" alt="" width="30" height="30">기록</h1><div class="sub">AI 소싱에서 시작한 대화와 그 대화에서 만든 리포트예요. 도입 검토 기록은 2차 시연부터 여기에 쌓여요.</div></div></div>
       <label class="field search"><span class="sr-only">대화 검색</span><input class="input" id="hist-q" placeholder="대화 이름이나 질문으로 찾기" value="${esc(S.histQ || '')}"></label>
       <div id="hist-list"></div>`;
     const draw = () => {
@@ -1728,7 +1759,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
   }
 
   /* 12/8: 상품 인텔리전스·후보 비교는 리포트에 나온 품목만 고를 수 있다(LLM 리포트가 주 기능). 12/9: 이번 주 신호 카드 품목도 포함 (main #82). */
-  /* 12/8: 기본은 최근 7일 리포트(★ 즐겨찾기는 기간 무관)의 품목. 지우지 않고 보여 주는 범위만 줄인다. [이전 리포트 품목도 보기]로 전체. */
+  /* 12/8: 기본은 최근 7일 리포트(즐겨찾기는 기간 무관)의 품목. 지우지 않고 보여 주는 범위만 줄인다. [이전 리포트 품목도 보기]로 전체. */
   const POOL_DAYS = 7;
   function reportAgeDays(r) {
     if (r.at) return (Date.now() - r.at) / 864e5;            // 직접 만든 리포트: 실제 경과 시간
@@ -1758,23 +1789,25 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
   }
   const poolSub = (pool, x) => { const n = (pool.get(x.id) || []).length; return [n ? `리포트 ${n}` : '', SIGNAL_OPEN.has(x.id) ? '이번 주 신호' : ''].filter(Boolean).join(' · '); };
   const lockedHtml = (title, what) => (reportPool(true).size ? `
-    <div class="page-head"><div><h1>${title === '후보 비교' ? '<img class="fx-ic" src="icons/balance_scale.png" alt="" width="30" height="30">' : '<img class="fx-ic" src="icons/telescope.png" alt="" width="30" height="30">'}${title}</h1></div></div>
+    <div class="page-head"><div><h1 class="menu-title">${title === '후보 비교' ? '<img class="fx-ic" src="icons/balance_scale.png" alt="" width="30" height="30">' : '<img class="fx-ic" src="icons/telescope.png" alt="" width="30" height="30">'}${title}</h1></div></div>
     <div class="locked card">
       ${FAMascot.empty()}
       <h2>최근 ${POOL_DAYS}일 안에 만든 리포트가 없어요</h2>
       <p class="muted">새로 질문하거나, 이전 리포트에 나온 품목으로 ${what}.</p>
       <div class="locked-actions"><button type="button" class="btn" data-pool-all="1">이전 리포트 품목도 보기</button><a class="btn primary" href="#ai">AI 소싱에서 질문하기</a></div>
     </div>` : `
-    <div class="page-head"><div><h1>${title === '후보 비교' ? '<img class="fx-ic" src="icons/balance_scale.png" alt="" width="30" height="30">' : '<img class="fx-ic" src="icons/telescope.png" alt="" width="30" height="30">'}${title}</h1></div></div>
+    <div class="page-head"><div><h1 class="menu-title">${title === '후보 비교' ? '<img class="fx-ic" src="icons/balance_scale.png" alt="" width="30" height="30">' : '<img class="fx-ic" src="icons/telescope.png" alt="" width="30" height="30">'}${title}</h1></div></div>
     <div class="locked card">
       ${FAMascot.empty()}
       <h2>리포트 초안이 생기면 쓸 수 있어요</h2>
       <p class="muted">AI 소싱에서 질문해 리포트 초안을 만들면, 그 리포트에 나온 품목으로 ${what}.</p>
       <a class="btn primary" href="#ai">AI 소싱에서 질문하기</a>
     </div>`);
-  const poolNote = pool => `<p class="small pool-note">${S.poolAll
+  /* 고를 수 있는 품목 범위 (v0.7): 화면에 따로 줄을 두지 않고, 품목 선택 라벨 옆 ⓘ 안에 설명과 [이전 리포트 품목도 보기]를 둬요. */
+  const poolInfo = () => infoBtn('pool', '고를 수 있는 품목 설명');
+  const poolNote = pool => infoPop('pool', `${S.poolAll
     ? `모든 리포트와 이번 주 신호 카드에 나온 품목 ${pool.size}개를 보고 있어요. <button type="button" class="as-link" data-pool-all="0">최근 ${POOL_DAYS}일만 보기</button>`
-    : `최근 ${POOL_DAYS}일 리포트(★ 즐겨찾기 포함)와 이번 주 신호 카드에 나온 품목 ${pool.size}개만 고를 수 있어요. 다른 품목은 AI 소싱에서 질문하면 열려요.${openPool(true).size > pool.size ? ` <button type="button" class="as-link" data-pool-all="1">이전 리포트 품목도 보기</button>` : ''}`}</p>`;
+    : `최근 ${POOL_DAYS}일 리포트(즐겨찾기 포함)와 이번 주 신호 카드에 나온 품목 ${pool.size}개만 고를 수 있어요. 다른 품목은 AI 소싱에서 질문하면 열려요.${openPool(true).size > pool.size ? ` <button type="button" class="as-link" data-pool-all="1">이전 리포트 품목도 보기</button>` : ''}`}`);
 
   /* BS02 월별 가격 지수 히트맵 (BUSINESS_ANALYTICS §4.8, main #63·#76): 상품 인텔리전스 1행, 후보 비교 선택 품목(최대 4행).
    * 프로토타입은 합성 가격을 24개월 평균 = 100으로 바꾼 예시 값이에요. 실제 지수는 같은 달 평년(2021–2025) = 100.
@@ -1802,14 +1835,15 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     const bin = HM_BINS.filter(b => idx >= b).length + 1;
     return `<td class="hm hm-${bin}" data-tip="<b>${esc(it.name)}</b> · ${mm}<br>지수 ${idx.toFixed(1)} (100 = 평소 가격)"><span class="sr-only">${mm} 지수 ${idx.toFixed(1)}</span></td>`;
   }
-  function heatmapHtml(items) {
+  function heatmapHtml(items, opt = {}) {
     const head = D.months.map((mm, k) => `<th scope="col" class="hm-h">${k === 0 || mm.endsWith('-01') ? `<b>${mm.slice(2, 4)}.</b>` : ''}${+mm.slice(5)}</th>`).join('');
-    return `<div class="card chart-card hm-card"><h3>월별 가격 지수</h3>
+    return `<div class="card chart-card hm-card">${opt.noTitle ? '' : `<h3>월별 가격 지수 ${infoBtn('hm-' + items.map(i => i.id).join('-'), '월별 가격 지수 설명')}</h3>`}
+      ${infoPop('hm-' + items.map(i => i.id).join('-'), "가격 조사가 없는 달(빗금)은 KAMIS 기준이에요. 브리핑 '제철' 배지는 도매시장 출하 물량 기준이라 둘이 다를 수 있어요(예: 수박). 색은 지수를 반올림하기 전 값으로 정해요.")}
       <p class="small">100 = 평소 가격 · ${D.months[0]} ~ ${D.months[23]} (24개월) · <span class="sim-label">예시 값</span> 실제 지수는 같은 달 평년(2021–2025 평균) = 100 (KAMIS 도매가)</p>
       <div class="hm-wrap"><table class="hm-table" aria-label="월별 가격 지수 히트맵"><thead><tr><th scope="col" class="hm-name"><span class="sr-only">품목</span></th>${head}</tr></thead>
         <tbody>${items.map(it => `<tr><th scope="row" class="hm-name">${esc(it.name)}</th>${D.months.map((_, k) => heatCell(it, k)).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="small hm-legend"><i class="hm hm-1"></i>85 미만 <i class="hm hm-2"></i>85–95 <i class="hm hm-3"></i>95–105 <i class="hm hm-4"></i>105–115 <i class="hm hm-5"></i>115 이상 · <i class="hm hm-na"></i>빗금 = 가격 조사 없음 (KAMIS)</p>
-      <p class="small">가격 조사가 없는 달은 KAMIS 기준이에요. 브리핑 '제철' 배지는 도매시장 출하 물량 기준이라 둘이 다를 수 있어요(예: 수박).</p></div>`;
+</div>`;
   }
 
   /* 계절성 달력 (DESIGN §8.5, fe #19): 관심 시작 = 예년 상승 시작 주(MK02), 출하 = 출하 월(BS02),
@@ -1839,8 +1873,8 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
       const bin = HM_BINS.filter(b => p.idx >= b).length + 1;
       return `<td class="hm hm-${bin}" data-tip="<b>${esc(it.name)}</b> · ${mm}<br>지수 ${p.idx.toFixed(1)} (100 = 평소 가격)"><span class="sr-only">${mm} 지수 ${p.idx.toFixed(1)}</span></td>`;
     }).join('');
-    return `<div class="card season-cal"><h3>계절성 달력</h3>
-      <p class="small">1년 중 <b>사람들이 찾기 시작하는 때</b>(관심), <b>도매시장에 나오는 때</b>(출하), <b>그때 값</b>(가격)을 같은 달 칸에서 봐요. 셋은 따로 정한 값이라 겹치지 않을 수 있어요.</p>
+    return `<div class="card season-cal"><h3>계절성 달력 ${infoBtn('cal-' + it.id, '계절성 달력 설명')}</h3>
+      ${infoPop('cal-' + it.id, '1년 중 <b>사람들이 찾기 시작하는 때</b>(관심), <b>도매시장에 나오는 때</b>(출하), <b>그때 값</b>(가격)을 같은 달 칸에서 봐요. 셋은 따로 정한 값이라 겹치지 않을 수 있어요.')}
       <div class="hm-wrap"><table class="sc-table" aria-label="계절성 달력"><thead><tr><th scope="col" class="sc-name"><span class="sr-only">구분</span></th>${months.map(m => `<th scope="col" class="hm-h">${m}월</th>`).join('')}</tr></thead>
         <tbody>
           <tr><th scope="row" class="sc-name">관심 시작</th>${om ? interestCells : `<td class="sc-text" colspan="12">해마다 시작하는 때가 달라요 (예년 시작 주 없음)</td>`}</tr>
@@ -1878,17 +1912,18 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
       : `거래 성장 ${pctText(it.marketGrowth)}, 관심이 다른 품목보다 ${pctText(it.relInterest)}인 ${it.group}예요.`;
     const docs = it.docs.length;
     main().innerHTML = `
+      <div class="page-head"><div><h1 class="menu-title"><img class="fx-ic" src="icons/telescope.png" alt="" width="30" height="30">상품 인텔리전스</h1><div class="sub">품목 하나의 거래·관심·가격·등급 근거를 한 화면에서 봐요.</div></div><span class="small">데이터 기준월 ${D.meta.dataAsOf}</span></div>
       <div class="filters intel-bar">
-        <div class="intel-pick"><span>품목 선택</span>${catPickerHtml({ pid: 'intel', btnHtml: `<span class="picker-name">${esc(it.name)}</span>${gradeBadge(it.grade)}`, aria: '볼 품목 고르기', opts: POOL, pool, current: it.id })}</div>
+        <div class="intel-pick"><span>품목 선택 ${poolInfo()}</span>${catPickerHtml({ pid: 'intel', btnHtml: `<span class="picker-name">${esc(it.name)}</span>${gradeBadge(it.grade)}`, aria: '볼 품목 고르기', opts: POOL, pool, current: it.id })}</div>
         <span class="intel-bar-right"><a class="btn sm" href="#review-${it.id}">도입 검토</a><button type="button" class="btn sm primary" data-ask="${esc(it.name)}의 거래와 관심 근거를 보여 줘">이 품목으로 질문하기</button></span>
       </div>
       ${poolNote(pool)}
       ${outside ? `<div class="notice warn" style="margin-bottom:12px">${esc(asked.name)}${josa(asked.name, '은', '는')} 아직 리포트나 이번 주 신호 카드에 없어 볼 수 없어요. AI 소싱에서 ${esc(asked.name)}${josa(asked.name, '이', '가')} 들어간 질문을 하면 볼 수 있어요.</div>` : ''}
-      <section class="card">
+      <section class="card intel-summary">
         <div class="intel-head">
           <div>
-            <div class="small">${it.group} · ${it.keywords.map(esc).join(' · ')}</div>
             <h1>${esc(it.name)}</h1>
+            <div class="intel-kw"><span class="small">떠오르는 관련 키워드</span>${it.keywords.map(k => `<span class="tag">${esc(k)}</span>`).join('')}<span class="demo-tag">예시</span></div>
             <p class="muted" style="margin:0">${esc(summary)}</p>
             <div class="meta">
               <span>평가 기간 <b>${per}</b></span>
@@ -1898,16 +1933,55 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
               <span title="${esc(shipSrc(it) || '출하 시즌 (BUSINESS_ANALYTICS §4.10)')}">출하 시기 <b>${esc(shipLine(it))}</b>${shipBadge(it)}</span>
             </div>
           </div>
-          <div class="intel-grade">${gradeBadge(it.grade, true)}<div class="small">${GRADE_MEANING[it.grade]}</div></div>
         </div>
-        <div class="notice ${isNA ? 'na' : ''}" style="margin-top:12px"><b>평가 한계</b> · 등급은 평가 품목 ${ITEMS.length}개 중 등급을 낸 ${GRADED.length}개 안에서의 상대 우선순위예요. 시장 가격은 매입 원가·마진이 아니고, 관심 지수는 판매량이 아니에요.${isNA ? ' <b>이 품목은 필요한 값이 부족해 등급을 내지 않았어요.</b>' : ''}</div>
+        <p class="caution-line"><span class="badge-caution">주의</span> 등급은 평가 품목 ${ITEMS.length}개 중 등급을 낸 ${GRADED.length}개 안에서의 상대 우선순위예요. 시장 가격은 매입 원가·마진이 아니고, 관심 지수는 판매량이 아니에요.${isNA ? ' <b>이 품목은 필요한 값이 부족해 등급을 내지 않았어요.</b>' : ''}</p>
+      </section>
+      <section class="section intel-sec" id="sec-grade">
+        <div class="section-title"><h2><img class="fx-ic" src="icons/gem_stone.png" alt="" width="30" height="30">소싱 등급</h2><span class="small">예시 값 · 산식·가중치·임계값 미확정 (SG01 초안, PTS §8)</span></div>
+        <div class="card">
+          ${isNA ? `<p><b>등급을 내지 않은 이유</b> — 필요한 값이 없거나 부족하면 임의로 채우지 않고 N/A로 둬요.</p>
+            <div class="table-wrap"><table><thead><tr><th>필수 입력</th><th>상태</th><th>상세</th></tr></thead><tbody>
+              <tr><td>거래 성장</td><td><b>값 없음</b></td><td>${esc(it.naReason)}</td></tr></tbody></table></div>
+            <h3 style="margin-top:14px">등급을 내려면 필요한 근거</h3><ul class="limitations">${li(it.needs.concat(['같은 기간 도매 거래량 데이터']))}</ul>`
+          : `<div class="filters" style="gap:16px;margin-bottom:12px">${gradeBadge(it.grade, true)}
+              <div><b>${GRADE_MEANING[it.grade]}</b><div class="small">예시 백분위 평균 ${composite(it)} · 등급을 낸 품목 ${GRADED.length}개 중 ${rank}위 (상대 순위)</div></div></div>
+            <p class="small grade-cohort">백분위 = 등급을 받은 품목 ${GRADED.length}개 안의 위치예요 (SG01 코호트, 예시 값). 100에 가까울수록 우선순위가 높은 쪽이에요.</p>
+            <div class="table-wrap"><table><thead><tr><th>평가 지표</th><th class="num">근거 값</th><th>방향</th><th class="num">백분위 (예시)</th><th>출처</th><th>관찰 기간</th><th>등급 반영</th></tr></thead><tbody>
+              <tr><td>거래 성장</td><td class="num">${pctText(it.marketGrowth)}</td><td class="small nowrap">높을수록 우선</td><td class="num">${scoreOf(rg)}</td><td>${srcTag('trade')}</td><td class="small">${esc(D.meta.marketPeriod)}</td><td>반영</td></tr>
+              <tr><td>지속 관심 (3개월)</td><td class="num">${pctText(it.relInterest)}</td><td class="small nowrap">높을수록 우선</td><td class="num">${scoreOf(ri)}</td><td>${srcTag('interest')}</td><td class="small">${esc(D.meta.interestPeriod)} (작년 같은 기간 대비)</td><td>반영</td></tr>
+              <tr><td>가격 안정성</td><td class="num">CV ${it.volatility.toFixed(1)}%</td><td class="small nowrap">낮을수록 우선</td><td class="num">${scoreOf(rs)}</td><td>${srcTag('price')}</td><td class="small">${per}${it.priceGap ? ' (결측 제외)' : ''}</td><td>반영</td></tr>
+              <tr><td>데이터 커버리지</td><td class="num">${it.coverage}%</td><td class="small">—</td><td class="num">—</td><td>—</td><td class="small">${per}</td><td>적격성 조건</td></tr>
+            </tbody></table></div>`}
+          <h3 style="margin-top:14px">누락·제한된 근거</h3>
+          <ul class="limitations">${gaps.length ? li(gaps) : '<li>필수 입력 누락 없음</li>'}</ul>
+          <h3 style="margin-top:10px">해석 한계</h3>
+          <ul class="limitations">
+            <li>백분위는 등급을 받은 품목 ${GRADED.length}개 안의 위치를 0–100으로 바꾼 예시 값이에요. 품목 구성이 바뀌면 백분위와 등급도 바뀔 수 있어요. 가격 안정성은 변동성(CV)이 낮을수록 백분위가 높아요.</li>
+            <li>등급은 조사·검토 우선순위이며 판매 가능성, 수익성, 상품 성공, 매입 수량을 뜻하지 않아요.</li>
+            <li>계산이 정확하다고 사업적 타당성이 증명되지는 않아요 (PTS §8).</li>
+          </ul>
+        </div>
+      </section>
+      <section class="section intel-sec" id="sec-ai">
+        <div class="section-title"><h2><img class="fx-ic" src="icons/light_bulb.png" alt="" width="30" height="30">AI 해석</h2><span class="sim-label">시뮬레이션 — 위 지표만으로 만든 템플릿 문장</span></div>
+        <div class="ai-board">
+          <div><h3>핵심 발견</h3><ul class="limitations">${li(notes.find)}</ul></div>
+          <div><h3>검토해 볼 이유</h3><ul class="limitations">${li(notes.why)}</ul></div>
+          <div><h3>잠재 우려</h3><ul class="limitations">${li(notes.concern)}</ul></div>
+          <div><h3>추가로 필요한 정보</h3><ul class="limitations">${li(it.needs)}</ul></div>
+          <div class="ai-wide"><h3>다음 조사 단계 제안</h3><ul class="limitations">
+            <li>같은 ${it.group} 품목과 <a href="#compare">후보 비교</a>에서 비교해 상대 위치를 확인해요.</li>
+            <li>근거 문서 원문과 규격·표시 기준을 확인해요.</li>
+            <li>공급 조건·매입 원가 확인과 최종 도입 결정은 MD가 직접 해요. 이 해석은 구매 권고가 아니에요.</li>
+          </ul></div>
+        </div>
       </section>
       <nav class="subnav" aria-label="섹션 이동">
-        <a href="#" data-jump="sec-biz">비즈니스 분석</a><a href="#" data-jump="sec-mkt">마케팅 분석</a><a href="#" data-jump="sec-grade">소싱 등급 근거</a><a href="#" data-jump="sec-ai">AI 해석</a><a href="#" data-jump="sec-hist">리서치 이력·근거</a><a href="#" data-jump="sec-doc">근거 문서</a>
+        <a href="#" data-jump="sec-biz">비즈니스 분석</a><a href="#" data-jump="sec-mkt">마케팅 분석</a><a href="#" data-jump="sec-doc">근거 문서</a><a href="#" data-jump="sec-hist">리서치 이력·근거</a>
       </nav>
 
       <section class="section intel-sec" id="sec-biz">
-        <div class="section-title"><h2><img class="fx-ic" src="icons/bar_chart.png" alt="" width="30" height="30">비즈니스 분석</h2><span class="small">거래량 ${srcTag(it.marketGrowth === null ? null : 'trade')} · 가격 ${srcTag('price')}</span></div>
+        <div class="section-title"><h2><img class="fx-ic" src="icons/bar_chart.png" alt="" width="30" height="30">비즈니스 분석</h2></div>
         <div class="grid g3">
           ${tile('최근 12개월 거래량', num0(it.volumeLast12), '톤', '2025-11 ~ 2026-10')}
           ${tile('거래 성장률', pct(it.marketGrowth), '', '직전 12개월 대비')}
@@ -1918,73 +1992,38 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           <div class="card chart-card"><h3>시장 가격 추이</h3><p class="small">원/kg · 데이터 범위 ${per}${it.priceGap ? ' · 빈 구간은 결측' : ''}</p><div id="ch-price"></div></div>
         </div>
         <div style="margin-top:16px">${heatmapHtml([it])}</div>
-        <div class="card" style="margin-top:16px"><h3>시장 환경</h3><p>${esc(it.environment)}</p><p class="small">시장 가격은 KAMIS 도매가 기준이며, 개별 사업자의 매입 원가나 마진으로 해석하지 않아요.</p></div>
       </section>
 
       <section class="section intel-sec" id="sec-mkt">
-        <div class="section-title"><h2><img class="fx-ic" src="icons/megaphone.png" alt="" width="30" height="30">마케팅 분석</h2><span class="small">관심도 ${srcTag('interest')}</span></div>
+        <div class="section-title"><h2><img class="fx-ic" src="icons/megaphone.png" alt="" width="30" height="30">마케팅 분석</h2></div>
         <div class="grid g2">
           ${tile('지속 관심 (3개월)', pct(it.relInterest), '', `작년 이맘때보다 · 다른 품목 대비 (원래 값 ${pctText(it.yoyInterest)}, 중앙값 ${pctText(D.meta.interestMedianYoY)})`)}
           ${tile('급상승 관심 (2주)', it.surge ? surgeText(it) : '급상승 아님', '', `직전 12주보다 · 다른 품목 대비 · ${esc(D.meta.surgeRefWeeks)}`)}
         </div>
         ${it.surge ? `<div class="notice warn" style="margin-top:12px"><b>급상승 관심 (2주)</b> · 다른 품목보다 갑자기 늘었어요(${surgeText(it)}, ${esc(D.meta.surgeRefWeeks)}). 위 지표는 3개월 평균이라 최근 몇 주의 급상승이 덜 반영됐어요.</div>` : ''}
         <div style="margin-top:16px">${seasonCalendarHtml(it)}</div>
-        <div class="card" style="margin-top:16px"><h3>떠오르는 관련 키워드</h3><div class="kw">${it.keywords.map(k => `<span class="tag">${esc(k)}</span>`).join('')}</div><p class="small" style="margin-top:8px">예시 키워드이며 실제 검색 데이터가 아니에요.</p></div>
       </section>
 
-      <section class="section intel-sec" id="sec-grade">
-        <div class="section-title"><h2><img class="fx-ic" src="icons/gem_stone.png" alt="" width="30" height="30">소싱 등급 근거</h2><span class="small">예시 점수 · 산식·가중치·임계값 미확정 (PTS §8)</span></div>
-        <div class="card">
-          ${isNA ? `<p><b>등급을 내지 않은 이유</b> — 필요한 값이 없거나 부족하면 임의로 채우지 않고 N/A로 둬요.</p>
-            <div class="table-wrap"><table><thead><tr><th>필수 입력</th><th>상태</th><th>상세</th></tr></thead><tbody>
-              <tr><td>거래 성장</td><td><b>값 없음</b></td><td>${esc(it.naReason)}</td></tr></tbody></table></div>
-            <h3 style="margin-top:14px">등급을 내려면 필요한 근거</h3><ul class="limitations">${li(it.needs.concat(['같은 기간 도매 거래량 데이터']))}</ul>`
-          : `<div class="filters" style="gap:16px;margin-bottom:12px">${gradeBadge(it.grade, true)}
-              <div><b>${GRADE_MEANING[it.grade]}</b><div class="small">예시 지표 점수 평균 ${composite(it)} · 등급을 낸 품목 ${GRADED.length}개 중 ${rank}위 (상대 순위)</div></div></div>
-            <div class="table-wrap"><table><thead><tr><th>평가 지표</th><th class="num">근거 값</th><th class="num">예시 점수 (0–100)</th><th>출처</th><th>관찰 기간</th><th>등급 반영</th></tr></thead><tbody>
-              <tr><td>거래 성장</td><td class="num">${pctText(it.marketGrowth)}</td><td class="num">${scoreOf(rg)}</td><td>${srcTag('trade')}</td><td class="small">${esc(D.meta.marketPeriod)}</td><td>반영</td></tr>
-              <tr><td>소비자 관심 증가</td><td class="num">${pctText(it.relInterest)}</td><td class="num">${scoreOf(ri)}</td><td>${srcTag('interest')}</td><td class="small">${esc(D.meta.interestPeriod)} (작년 같은 기간 대비)</td><td>반영</td></tr>
-              <tr><td>가격 안정성</td><td class="num">CV ${it.volatility.toFixed(1)}%</td><td class="num">${scoreOf(rs)}</td><td>${srcTag('price')}</td><td class="small">${per}${it.priceGap ? ' (결측 제외)' : ''}</td><td>반영 (변동성 낮을수록 높음)</td></tr>
-              <tr><td>데이터 커버리지</td><td class="num">${it.coverage}%</td><td class="num">—</td><td>—</td><td class="small">${per}</td><td>적격성 조건</td></tr>
-            </tbody></table></div>`}
-          <h3 style="margin-top:14px">누락·제한된 근거</h3>
-          <ul class="limitations">${gaps.length ? li(gaps) : '<li>필수 입력 누락 없음</li>'}</ul>
-          <h3 style="margin-top:10px">해석 한계</h3>
-          <ul class="limitations">
-            <li>예시 점수는 등급을 낸 품목 ${GRADED.length}개 안의 순위를 0–100으로 바꾼 값이에요. 품목 구성이 바뀌면 점수와 등급도 바뀔 수 있어요.</li>
-            <li>등급은 조사·검토 우선순위이며 판매 가능성, 수익성, 상품 성공, 매입 수량을 뜻하지 않아요.</li>
-            <li>계산이 정확하다고 사업적 타당성이 증명되지는 않아요 (PTS §8).</li>
-          </ul>
-        </div>
-      </section>
 
-      <section class="section intel-sec" id="sec-ai">
-        <div class="section-title"><h2><img class="fx-ic" src="icons/light_bulb.png" alt="" width="30" height="30">AI 해석</h2><span class="sim-label">시뮬레이션 — 위 지표만으로 만든 템플릿 문장</span></div>
-        <div class="card grid g2">
-          <div><h3>핵심 발견</h3><ul class="limitations">${li(notes.find)}</ul></div>
-          <div><h3>검토해 볼 이유</h3><ul class="limitations">${li(notes.why)}</ul></div>
-          <div><h3>잠재 우려</h3><ul class="limitations">${li(notes.concern)}</ul></div>
-          <div><h3>추가로 필요한 정보</h3><ul class="limitations">${li(it.needs)}</ul></div>
-          <div style="grid-column:1/-1"><h3>다음 조사 단계 제안</h3><ul class="limitations">
-            <li>같은 ${it.group} 품목과 <a href="#compare">후보 비교</a>에서 비교해 상대 위치를 확인해요.</li>
-            <li>근거 문서 원문과 규격·표시 기준을 확인해요.</li>
-            <li>공급 조건·매입 원가 확인과 최종 도입 결정은 MD가 직접 해요. 이 해석은 구매 권고가 아니에요.</li>
-          </ul></div>
-        </div>
+
+
+      <section class="section intel-sec" id="sec-doc">
+        <div class="section-title"><h2><img class="fx-ic" src="icons/page_facing_up.png" alt="" width="30" height="30">근거 문서</h2><span class="small">가상 문서 — 실제 문서가 아님</span></div>
+        <div class="grid g2">${it.docs.map(d => `<div class="card"><span class="tag doc">${esc(d.type)}</span><h3 style="margin-top:6px">${esc(d.title)}</h3><p class="small">${esc(d.publisher)} · ${d.date}</p><p>${esc(d.snippet)}</p></div>`).join('')}</div>
       </section>
 
       <section class="section intel-sec" id="sec-hist">
         <div class="section-title"><h2><img class="fx-ic" src="icons/flashlight.png" alt="" width="30" height="30">리서치 이력·근거</h2><span class="small">기록의 리포트 ${total}개 기준</span></div>
         <div class="grid g4">
           ${tile('리포트 등장', hist.length, '건', `전체 ${total}건 중`)}
-          ${tile('최고 순서', hist.length ? Math.min(...hist.map(h => h.rank)) + '번째' : '—', '', hist.length ? `1번째 ${hist.filter(h => h.rank === 1).length}회` : '아직 리포트에 없음')}
+          ${tile('최고 순서', hist.length ? Math.min(...hist.map(h => h.rank)) : '—', hist.length ? '번째' : '', hist.length ? `1번째 ${hist.filter(h => h.rank === 1).length}회` : '아직 리포트에 없음')}
           ${tile('연결된 근거', (it.marketGrowth === null ? 2 : 3) + docs, '개', `데이터 출처 ${it.marketGrowth === null ? 2 : 3} · 문서 ${docs}`)}
           ${tile('근거 보강 필요', gaps.length, '건', gaps.length ? '아래 목록 참고' : '누락 없음')}
         </div>
         <div class="grid g2" style="margin-top:16px">
           <div class="card"><h3>리서치 이력</h3>
             ${hist.length ? `<div class="table-wrap"><table><thead><tr><th>생성일</th><th>질문</th><th class="num">순서</th></tr></thead><tbody>
-              ${hist.map(h => `<tr><td class="small">${esc(h.r.createdAt)}</td><td><a href="#report-${h.c.id}-${h.r.id}">${esc(h.r.question)}</a><div class="small">${esc(h.c.title)} · ${esc(reportName(h.r, true))}</div></td><td class="num">${h.rank}번째</td></tr>`).join('')}
+              ${hist.map(h => `<tr><td class="small">${esc(h.r.createdAt)}</td><td><a href="#report-${h.c.id}-${h.r.id}">${esc(h.r.question)}</a><div class="small">${esc(fullName(h.c, h.r))}</div></td><td class="num">${h.rank}번째</td></tr>`).join('')}
             </tbody></table></div>` : '<p class="empty">이 품목이 들어간 리포트가 아직 없어요. AI 소싱에서 질문해 보세요.</p>'}
             <p class="small" style="margin-top:8px">순서는 각 리포트의 정렬 기준에 따른 위치이며 소싱 등급과 달라요.</p></div>
           <div class="card"><h3>근거 보강 필요</h3>
@@ -2002,11 +2041,6 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
             ${it.docs.map(d => `<tr><td>문서 · ${esc(d.type)}</td><td class="num">—</td><td><span class="tag doc">${esc(d.title)}</span></td><td class="small">${d.date}</td><td>가상 문서</td><td class="num">${hist.length}건</td></tr>`).join('')}
           </tbody></table></div>
         </div>
-      </section>
-
-      <section class="section intel-sec" id="sec-doc">
-        <div class="section-title"><h2><img class="fx-ic" src="icons/page_facing_up.png" alt="" width="30" height="30">근거 문서</h2><span class="small">가상 문서 — 실제 문서가 아님</span></div>
-        <div class="grid g2">${it.docs.map(d => `<div class="card"><span class="tag doc">${esc(d.type)}</span><h3 style="margin-top:6px">${esc(d.title)}</h3><p class="small">${esc(d.publisher)} · ${d.date}</p><p>${esc(d.snippet)}</p></div>`).join('')}</div>
       </section>`;
 
     initCmpPicker(document.getElementById('intel-picker'), pid => { if (pid !== it.id) location.hash = '#intel-' + pid; });
@@ -2128,11 +2162,12 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     const per = D.months[0] + ' ~ ' + D.months[23];
     const colStyle = k => `style="--c:${PAL[k]};--c-soft:${PAL_SOFT[k]}"`;
     main().innerHTML = `
-      <div class="page-head"><div><h1><img class="fx-ic" src="icons/balance_scale.png" alt="" width="30" height="30">후보 비교</h1><div class="sub">2–4개 품목을 같은 관찰 기간(${per})과 단위로 비교해요.</div></div><span class="small">데이터 기준월 ${D.meta.dataAsOf}</span></div>
-      <div class="card">
+      <div class="page-head"><div><h1 class="menu-title"><img class="fx-ic" src="icons/balance_scale.png" alt="" width="30" height="30">후보 비교</h1><div class="sub">2–4개 품목을 같은 관찰 기간(${per})과 단위로 비교해요.</div></div><span class="small">데이터 기준월 ${D.meta.dataAsOf}</span></div>
+      <div class="cmp-pickbar">
         <div class="filters">
           ${ids.map((id, k) => `<span class="chip cmp-chip" ${colStyle(k)}><i class="cmp-dot" style="background:${PAL[k]}"></i>${esc(byId[id].name)}<button type="button" class="cmp-x" data-rm="${id}" aria-label="${esc(byId[id].name)} 빼기">×</button></span>`).join('')}
           ${ids.length < 4 && opts.length ? catPickerHtml({ pid: 'cmp', btn: '+ 후보 추가', aria: '비교할 품목 고르기', opts, pool }) : `<span class="small">${ids.length >= 4 ? '최대 4개' : '고를 수 있는 품목을 다 넣었어요'}</span>`}
+          ${poolInfo()}
           ${ids.length ? '<button type="button" class="btn sm cmp-reset" id="cmp-reset">모두 빼기</button>' : ''}
         </div>
         ${poolNote(pool)}
@@ -2158,8 +2193,9 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     const row = (label, f, cls = 'num') => `<tr><th scope="row">${label}</th>${cs.map((c, k) => `<td class="${cls} cmp-col" ${colStyle(k)}>${f(c)}</td>`).join('')}</tr>`;
     const srcN = c => (c.marketGrowth === null ? 2 : 3);
     body.innerHTML = `
-      ${warn.length ? `<div class="notice warn"><b>비교할 때 유의</b><ul class="limitations">${warn.map(w => `<li>${esc(w)}</li>`).join('')}</ul>빈 값은 0으로 채우지 않아요.</div>` : '<div class="notice info">고른 품목 모두 같은 관찰 기간·단위의 데이터를 갖추고 있어요.</div>'}
-      <div class="table-wrap section"><table class="cmp-table">
+      ${warn.length ? `<div class="caution-list">${warn.map(w => `<p class="caution-line"><span class="badge-caution">주의</span> ${esc(w)}</p>`).join('')}<p class="small">빈 값은 0으로 채우지 않아요.</p></div>` : '<p class="small cmp-ok">고른 품목 모두 같은 관찰 기간·단위의 데이터를 갖추고 있어요.</p>'}
+      <section class="section intel-sec cmp-sec"><div class="section-title"><h2><img class="fx-ic" src="icons/bar_chart.png" alt="" width="30" height="30">지표 비교</h2></div>
+      <div class="table-wrap"><table class="cmp-table">
         <thead><tr><th class="cmp-label">지표</th>${cs.map((c, k) => `<th class="cmp-col" ${colStyle(k)}><a href="#intel-${c.id}">${esc(c.name)}</a></th>`).join('')}</tr></thead>
         <tbody>
           ${row('소싱 등급', c => gradeBadge(c.grade), '')}
@@ -2170,14 +2206,16 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           ${row('가격 변동성 (CV)', c => c.volatility.toFixed(1) + '%')}
           ${row('출하 시기', c => esc(shipLine(c)), '')}
           ${row('근거 상태', c => { const g = evidenceGaps(c); return `${evidenceState(c)} · 커버리지 ${c.coverage}% · 출처 ${srcN(c)} · 문서 ${c.docs.length}${g.length ? `<br><span class="small">보강 필요: ${g.map(esc).join(' · ')}</span>` : ''}`; }, '')}
-        </tbody></table></div>
-      <div class="section">${heatmapHtml(cs)}</div>
-      ${compareHistory(cs)}
-      <div class="grid g3 section">
+        </tbody></table></div></section>
+      <section class="section intel-sec cmp-sec"><div class="section-title"><h2><img class="fx-ic" src="icons/chart_increasing.png" alt="" width="30" height="30">지표 그래프</h2></div>
+      <div class="grid g3">
         <div class="card chart-card"><h3>거래 성장률</h3><p class="small">% · 최근 12개월 vs 직전 12개월</p><div id="cc-growth"></div></div>
         <div class="card chart-card"><h3>지속 관심 (3개월)</h3><p class="small">% · 작년 이맘때보다 · 다른 품목 대비 (16개 품목 중앙값 기준)</p><div id="cc-ig"></div></div>
         <div class="card chart-card"><h3>가격 변동성</h3><p class="small">% (CV) · 낮을수록 안정</p><div id="cc-vol"></div></div>
-      </div>`;
+      </div></section>
+      <section class="section intel-sec cmp-sec"><div class="section-title"><h2><img class="fx-ic" src="icons/spiral_calendar.png" alt="" width="30" height="30">월별 가격 지수 ${infoBtn('hm-' + cs.map(i => i.id).join('-'), '월별 가격 지수 설명')}</h2></div>
+      ${heatmapHtml(cs, { noTitle: true })}</section>
+      ${compareHistory(cs)}`;
     const C = window.FACharts;
     const bar = (el, key, signed) => C.barChart(document.getElementById(el), {
       labels: cs.map(c => c.name), values: cs.map(c => (c[key] === undefined ? null : c[key])), colors: cs.map((_, k) => PAL[k]),
@@ -2194,14 +2232,14 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     const rel = all.filter(x => x.r.run && cs.some(it => (x.r.run.ids || []).includes(it.id)))
       .sort((a, b) => (b.c.updatedTs - a.c.updatedTs) || (b.r.no - a.r.no));
     const cell = (r, it) => { const k = (r.run.ids || []).indexOf(it.id); return k >= 0 ? `<b>${k + 1}번째</b>` : (r.run.na || []).includes(it.id) ? gradeBadge('N/A') : '<span class="na-text">—</span>'; };
-    return `<div class="card section"><div class="section-title"><h2><img class="fx-ic" src="icons/flashlight.png" alt="" width="30" height="30">리서치 이력 비교</h2><span class="small">리포트 ${all.length}개 중 고른 품목이 들어간 ${rel.length}개 · — = 그 리포트에 없음</span></div>
+    return `<section class="section intel-sec cmp-sec"><div class="section-title"><h2><img class="fx-ic" src="icons/flashlight.png" alt="" width="30" height="30">리서치 이력 비교</h2><span class="small">리포트 ${all.length}개 중 고른 품목이 들어간 ${rel.length}개 · — = 그 리포트에 없음</span></div><div class="cmp-hist-body">
       ${rel.length ? `<div class="table-wrap"><table class="cmp-table cmp-history"><thead><tr><th class="cmp-label">리포트 (질문)</th><th class="cmp-order">정렬 기준</th>${cs.map((it, k) => `<th class="cmp-col" style="--c:${PAL[k]};--c-soft:${PAL_SOFT[k]}">${esc(it.name)}</th>`).join('')}</tr></thead>
-      <tbody>${rel.map(({ c, r }) => `<tr><td><a href="#report-${c.id}-${r.id}">${esc(r.question)}</a><div class="small">${esc(reportName(r, true))} · ${esc(r.createdAt)}</div></td><td class="small">${esc(r.subtitle)}</td>${cs.map((it, k) => `<td class="cmp-col" style="--c:${PAL[k]};--c-soft:${PAL_SOFT[k]}">${cell(r, it)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      <tbody>${rel.map(({ c, r }) => `<tr><td><a href="#report-${c.id}-${r.id}">${esc(r.question)}</a><div class="small">${esc(fullName(c, r))} · ${esc(r.createdAt)}</div></td><td class="small">${esc(r.subtitle)}</td>${cs.map((it, k) => `<td class="cmp-col" style="--c:${PAL[k]};--c-soft:${PAL_SOFT[k]}">${cell(r, it)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
         : '<p class="empty">고른 품목이 들어간 리포트가 없어요.</p>'}
-      <p class="small" style="margin-top:8px">여러 질문에서 반복해서 앞쪽에 오르는 품목은 조사 우선순위를 높일 근거가 될 수 있지만, 순서는 질문 조건에 따라 달라지며 등급과 별개예요.</p></div>`;
+      <p class="small" style="margin-top:8px">여러 질문에서 반복해서 앞쪽에 오르는 품목은 조사 우선순위를 높일 근거가 될 수 있지만, 순서는 질문 조건에 따라 달라지며 등급과 별개예요.</p></div></section>`;
   }
 
-  /* ---- 모아 보기 › ★ 리포트 (즐겨찾기한 생성 리포트만, 12/8 결정 ①) ---- */
+  /* ---- 즐겨찾기 › 리포트 (즐겨찾기한 생성 리포트만, 12/8 결정 ①) ---- */
   function screenReports(cid, rid) {
     const favs = favList();
     const itemsOf = r => (r.run.ids || []).map(id => byId[id]).filter(Boolean);
@@ -2221,7 +2259,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
       inp.addEventListener('input', () => { S.favQ = inp.value; apply(); });
       apply();
     };
-    const head = `<div class="page-head"><div><h1><img class="fx-ic" src="icons/backpack.png" alt="" width="30" height="30">모아 보기 · ★ 리포트</h1><div class="sub">즐겨찾기(★)한 완성 리포트를 모아 봐요. 초안은 들어가지 않아요.</div></div>${favs.length && !sel ? `<span class="small">${favs.length}개</span>` : ''}</div>`;
+    const head = `<div class="page-head"><div><h1 class="menu-title"><img class="fx-ic" src="icons/package.png" alt="" width="30" height="30">즐겨찾기 · 리포트</h1><div class="sub">보석을 눌러 즐겨찾기한 완성 리포트를 모아 봐요. 초안은 들어가지 않아요.</div></div>${favs.length && !sel ? `<span class="small">${favs.length}개</span>` : ''}</div>`;
     if (sel) {
       const { c, r } = sel, its = itemsOf(r), charts = [];
       main().innerHTML = head + `
@@ -2229,12 +2267,16 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           <section class="fav-main">
             <div class="fav-bar">
               ${its.length ? `<span class="fav-items"><span class="small">품목 보기</span>${its.map(i => `<button type="button" class="item-txt" data-item="${i.id}" aria-haspopup="dialog">${esc(i.name)}</button>${gradeBadge(i.grade)}`).join('')}</span>` : '<span></span>'}
-              <span class="fav-actions">${starBtn(c, r, 'title-star')}<a class="btn sm" href="#report-${c.id}-${r.id}">대화에서 열기</a>${r.run.oos ? '' : '<button type="button" class="btn sm primary" id="dl">다운로드</button>'}</span>
+              <span class="fav-actions"><a class="btn sm" href="#report-${c.id}-${r.id}">대화에서 열기</a>${r.run.oos ? '' : '<button type="button" class="btn sm primary" id="dl">다운로드</button>'}</span>
             </div>
             <article class="card report-doc fav-doc" id="report-doc">
-              <header class="fav-doc-head"><span class="small">프레시 어드벤처 소싱 검토 리포트</span><h2>${esc(reportName(r, true))} · ${esc(r.subtitle)}</h2>
-                <span class="small">대화 '${esc(c.title)}' · 작성 ${esc(r.createdAt)} · 데이터 기준월 ${esc(D.meta.dataAsOf)}</span>
-                <p class="fav-question">질문 “${esc(r.question)}”</p></header>
+              <header class="fav-doc-head"><span class="small">프레시 어드벤처 소싱 검토 리포트</span><h2>${esc(reportName(r, true))} · ${esc(r.subtitle)}${starBtn(c, r, 'title-star')}</h2>
+                <span class="small">대화 '${esc(c.title)}' · 작성 ${esc(r.createdAt)} · 데이터 기준월 ${esc(D.meta.dataAsOf)}</span></header>
+              <div class="card q-card q-green"><span class="q-label">질문</span><p class="q-text">“${esc(r.question)}”</p>
+                ${r.run.oos ? '' : `<div class="table-wrap q-table"><table><thead><tr><th>항목</th><th>내용</th></tr></thead><tbody>
+                  <tr><td>이렇게 이해했어요</td><td><b>${esc(r.run.label)}</b></td></tr>
+                  <tr><td>관찰 기간</td><td>거래 ${esc(D.meta.marketPeriod)} · 관심 ${esc(D.meta.interestPeriod)}</td></tr>
+                </tbody></table></div>`}</div>
               ${reportSections(r, charts)}</article>
           </section>
           <aside class="fav-side" aria-label="즐겨찾기한 리포트">
@@ -2247,7 +2289,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
             <div class="fav-side-body">
             <ul class="fav-cards" id="fav-list">${favs.map(x => `<li data-hay="${esc(hay(x))}"><a class="fav-card ${x.r === r ? 'active' : ''}" href="#reports-${x.c.id}-${x.r.id}" title="${esc(x.r.question)}" ${x.r === r ? 'aria-current="page"' : ''}>
               <b class="fav-q">${esc(x.r.subtitle)}</b>
-              <span class="fav-meta">리포트 ${x.r.no} · ${esc(x.c.title)} · ${esc(dayOf(x.r.createdAt))}</span></a></li>`).join('')}</ul>
+              <span class="fav-meta">${esc(fullName(x.c, x.r))} · ${esc(dayOf(x.r.createdAt))}</span></a></li>`).join('')}</ul>
             <p class="small fav-none" id="fav-none" hidden>찾는 리포트가 없어요.</p>
             </div>
           </aside>
@@ -2271,11 +2313,10 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     const row = ({ c, r }, href) => { const its = itemsOf(r); return `
       <li class="rep-row st-done has-star" data-hay="${esc(hay({ c, r }))}">
         <a class="rep-link fav-link" href="${href}" aria-label="${esc(reportName(r))} 열기">
-          <span class="rep-no" aria-hidden="true">${r.no}</span>
           <span class="rep-main">
-            <span class="rep-top"><b class="rep-name">리포트 ${r.no}</b><span class="rep-sub">${esc(r.subtitle)}</span>${demoTag(r)}</span>
+            <span class="rep-top"><b class="rep-name">${esc(c.title)}<span class="rep-sep" aria-hidden="true">›</span>리포트 ${r.no}</b>${r.subtitle && r.subtitle !== c.title ? `<span class="rep-sub">${esc(r.subtitle)}</span>` : ''}${demoTag(r)}</span>
             <span class="rep-q">“${esc(r.question)}”</span>
-            <span class="rep-meta"><span class="rep-conv">대화 · ${esc(c.title)}</span>${its.length ? `<span>품목 ${esc(its.slice(0, 4).map(i => i.name).join(', '))}${its.length > 4 ? ` 외 ${its.length - 4}` : ''}</span>` : ''}<span>${esc(r.createdAt)}</span></span>
+            <span class="rep-meta">${its.length ? `<span>품목 ${esc(its.slice(0, 4).map(i => i.name).join(', '))}${its.length > 4 ? ` 외 ${its.length - 4}` : ''}</span>` : ''}<span>${esc(r.createdAt)}</span></span>
           </span>
           <span class="rep-go" aria-hidden="true">›</span>
         </a>${starBtn(c, r, 'row-star')}
@@ -2286,7 +2327,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     main().innerHTML = head + (favs.length
       ? `${searchBox}<ol class="rep-rows" id="fav-list">${favs.map(x => row(x, `#reports-${x.c.id}-${x.r.id}`)).join('')}</ol>
         <p class="notice na" id="fav-none" hidden>찾는 리포트가 없어요.</p>`
-      : `<div class="notice info">아직 즐겨찾기한 리포트가 없어요. 완성된 리포트 제목 옆이나 대화 화면의 ☆를 누르면 여기에 모여요.</div>
+      : `<div class="empty-scene">${FAMascot.empty()}<p>아직 즐겨찾기한 리포트가 없어요. 완성된 리포트 제목 옆이나 대화 화면의 빈 보석을 누르면 여기에 모여요.</p></div>
         ${recent.length ? `<h2 class="fav-recent-h">최근 완성된 리포트</h2><ol class="rep-rows">${recent.slice(0, 3).map(x => row(x, `#report-${x.c.id}-${x.r.id}`)).join('')}</ol>` : ''}`);
     bindSearch();
   }
@@ -2294,14 +2335,16 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
   /* ---- 안내 ---- */
   function screenHelp() {
     main().innerHTML = `
-      <div class="page-head"><div><h1><img class="fx-ic" src="icons/world_map.png" alt="" width="30" height="30">안내</h1><div class="sub">프로토타입 v2 (2026-12-07 팀 결정 반영)</div></div></div>
+      <div class="page-head"><div><h1 class="menu-title"><img class="fx-ic" src="icons/world_map.png" alt="" width="30" height="30">안내</h1><div class="sub">프로토타입 v2 (2026-12-07 팀 결정 반영)</div></div></div>
       <div class="grid g2">
         <div class="card"><h2>이 화면은</h2><ul class="plain">
           <li>모든 수치·등급은 <b>합성(가상) 값</b>이에요. 실제 분석 결과가 아니에요.</li>
+          <li>글꼴: 서비스 이름 <b>레코체</b>(출처: 레시피코리아), 그 밖은 모두 Pretendard(OFL). 아이콘: Microsoft Fluent Emoji 3D(MIT).</li>
           <li>AI 응답은 정해진 규칙으로 흉내 낸 시뮬레이션이에요. 실제 LLM을 호출하지 않아요.</li>
           <li>대화 기록은 이 브라우저에만 저장돼요. <button type="button" class="btn sm" id="reset">예시 대화로 초기화</button></li></ul></div>
         <div class="card"><h2>반영한 결정</h2><ul class="plain">
-          <li>왼쪽 메뉴 (DESIGN §13.1, 12/9): AI 소싱 · 분석 도구(상품 인텔리전스 · 후보 비교 · 도입 검토 [2차 시연]) · 모아 보기(★ 리포트) · 기록(대화). 도입 검토 기록은 2차 시연부터 기록·모아 보기에 들어가요</li>
+          <li>왼쪽 메뉴 (DESIGN §13.1, 12/9): AI 소싱 · 분석 도구(상품 인텔리전스 · 후보 비교 · 도입 검토 [2차 시연]) · 즐겨찾기(리포트) · 기록(대화). (12/11 '모아 보기' → '즐겨찾기') 도입 검토 기록은 2차 시연부터 기록·모아 보기에 들어가요</li>
+          <li>12/11 (DESIGN v0.7): 브랜딩 글꼴 — 서비스 이름 레코체, 본문(KPI 포함) 모두 Pretendard · 사이드바 글자 왼쪽 끝 정렬 · 소싱 등급 근거 탭에 입력별 방향·백분위(등급 받은 품목 안의 위치) (main #119)</li>
           <li>12/10 (fe #30, 이선진 화면 구성): 도입 검토 = 도입 시뮬레이션 한 화면 — 왼쪽 '내 가정'(입력 4칸·출처와 확인 날짜·KAMIS 도매가·확인할 점), 오른쪽 결론 한 문장 · 매출 막대(발주 금액 → 고정비 → 이익, 손익분기 표시) · 지표 4개 · 매입가가 달라지면(낮을 때·입력값·높을 때). 계산은 sim-calc.js가 서버 대신 해요. 시연용 주소: <code>?sim=error</code> 서버 오류, <code>?sim=na</code> 변동성 값 없음</li>
           <li>12/10 (DESIGN v0.6): 서비스 이름 '프레시 어드벤처', AI 소싱 메뉴에 두더지 마스코트(다른 메뉴 선택과 구분되는 버튼 모양), 키 색 연두+갈색, 등급 배지 이모지 모양, 제목 앞 점 장식 → 탐험 이모지 아이콘(Fluent 3D, MIT), 리포트 '탐험 중' 땅굴 로딩(단계 = 보석), 빈 화면·잠금 화면 빈 땅굴 장면</li>
           <li>12/10 (fe #19·#21): 관심 추이 선·월별 계절 지수 대신 계절성 달력(관심 시작 주 · 출하 월) · 히트맵 색은 반올림 전 값으로, 범례 '빗금 = 가격 조사 없음' · 리포트 가격은 원/kg 대신 가격 변동성·최근 월 가격지수</li>

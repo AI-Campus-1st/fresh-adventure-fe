@@ -42,9 +42,6 @@
 .nav a.nav-main { background: #fff; border: 1.5px solid var(--lime-300); color: var(--mole-700); box-shadow: 0 2px 0 var(--lime-100); }
 .nav a.nav-main:hover { background: var(--lime-50); color: var(--mole-700); }
 .nav a.nav-main.active { background: var(--lime-300); border-color: var(--lime-300); color: var(--mole-700); box-shadow: 0 2px 0 #93c38b; }
-.nav-mole { width: 26px; height: 26px; margin: -4px 0 -4px -4px; display: grid; place-items: center; }
-.nav-mole .fa-mole { width: 26px; height: 26px; transition: transform .25s var(--ease-bounce); }
-.nav a.nav-main:hover .nav-mole .fa-mole { transform: rotate(-6deg) scale(1.08); }
 /* No round dot decorations: the selected item is shown by its fill and weight. */
 .nav a.active::before { display: none; }
 .nav a.active { padding-left: 14px; }
@@ -52,8 +49,12 @@
 .basket-btn { background: var(--lime-300); color: var(--mole-700); box-shadow: 0 2px 0 #93c38b, 0 6px 18px rgba(72, 65, 63, .18); }
 .basket-btn b { color: var(--mole-700); }
 
-/* ---- Brand: service name in Korean, no mark ---- */
-.brand b { color: var(--mole-700); font-size: 17px; letter-spacing: -.01em; }
+/* ---- Brand: "프레시 + 두더지 / 어드벤처" — the mole sits in the 4th column, above '처', at the size of one character (v0.7) ---- */
+.brand { display: flex; align-items: center; text-align: left; }
+.brand-mole { display: inline-block; width: 1.15em; height: 1.15em; margin: -.15em 0 0 -.06em; vertical-align: -.22em; } /* 두더지는 글자 한 칸보다 살짝 크게 (20px 기준 약 22px) */
+.brand-mole .fa-mole { display: block; width: 100%; height: 100%; transition: transform .25s var(--ease-bounce); }
+.brand:hover .brand-mole .fa-mole { transform: rotate(-8deg) scale(1.08); }
+.brand b { color: var(--mole-700); font-size: 17px; letter-spacing: -.01em; line-height: 1.15; }
 
 /* ---- Explore icons (Fluent Emoji 3D, MIT) replace the round "fruit dot" before titles ---- */
 .section-title h2::before, .page-head h1::before { content: none; display: none; }
@@ -141,3 +142,302 @@ img.sig-icon { width: 28px; height: 28px; margin: 0; flex: none; }
 .sb.onset { background: var(--onset); border-color: var(--onset); }
 .sb.peak.onset { background: linear-gradient(135deg, var(--onset) 50%, var(--lime-500) 50%); }
 .sb.prep { background: var(--lime-100); border-color: var(--lime-300); }
+.nowrap { white-space: nowrap; }
+
+/* ---- Branding fonts (DESIGN.md §3, v0.7) — original TTF files, not subset or converted (licences forbid modifying the font file) ----
+   레코체 = 서비스 이름만. (GS 혜자로운은 12/11에 빼기로 함 — 본문은 모두 Pretendard.)
+   Page titles, conclusions and body use the base font Pretendard. */
+@font-face { font-family: "Recipekorea"; src: url("fonts/Recipekorea-FONT.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+:root {
+  --font-brand: "Recipekorea", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+.brand b { font-family: var(--font-brand); font-weight: 400; font-size: 20px; letter-spacing: 0; line-height: 1.15; }
+.nav a.nav-main > span:last-child { font-family: inherit; font-weight: 700; font-size: 16px; }
+.stat .value small { font-family: "Pretendard", sans-serif; }
+
+/* ---- Sidebar: one left text edge (v0.7). Sidebar padding 14px + item padding 14px = every label starts at 28px:
+   service name, AI 소싱, group labels, menu items, 기록 heading, 전체 보기, 도입 검토 기록. ---- */
+.sidebar .brand { padding: 4px 14px; }
+.nav a.nav-main { padding-left: 12.5px; padding-right: 12.5px; } /* + 1.5px border = 14px */
+.nav a.nav-subitem, .nav a.nav-subitem.active { padding-left: 14px; }
+.conv-foot { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; }
+.conv-foot .nav-later { padding: 4px 14px; }
+.nav .nav-later { padding-left: 14px; }
+.conv-list > li > .conv-row { padding-left: 2.5px; } /* caret ▸ also starts at the 28px edge */
+
+/* ---- AI 소싱: a big mole waiting behind the briefing card (v0.7) ----
+   The mole sits behind .brief-zone (only head and shoulders show above its top edge); its paws are a
+   separate small SVG drawn in front, resting on the card edge. Decorative only (aria-hidden). */
+.brief-wrap { position: relative; margin-top: 130.5px; } /* 큰 두더지 헬멧 위끝(멈춘 상태) = 사이드바 서비스 로고 위끝 */
+.brief-wrap .brief-zone { position: relative; z-index: 1; }
+.brief-mole { position: absolute; left: 24px; top: -142px; width: 180px; height: 214px; z-index: 0; pointer-events: none; }
+.brief-mole .fa-mole { width: 180px; height: 214px; }
+.brief-paws { position: absolute; left: 24px; top: -142px; width: 180px; height: 214px; z-index: 2; pointer-events: none; overflow: visible; }
+.brief-mole .fa-mole { transform-origin: 50% 100%; animation: fa-peek 5s ease-in-out infinite; }
+@keyframes fa-peek { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-5px) rotate(-2deg); } 90% { transform: translateY(0) rotate(1deg); } }
+/* The page question is the mole's speech bubble, to the right of its head. */
+.mole-say { position: absolute; left: 224px; top: -136px; z-index: 1; max-width: calc(100% - 240px); background: #fff; border: 1.5px solid var(--lime-300); border-radius: 22px; padding: 14px 22px 15px; box-shadow: 0 2px 0 var(--lime-100), 0 8px 24px rgba(72, 65, 63, .08); }
+.mole-say::before, .mole-say::after { content: ""; position: absolute; top: 34px; width: 0; height: 0; border-style: solid; }
+.mole-say::before { left: -14px; border-width: 9px 14px 9px 0; border-color: transparent var(--lime-300) transparent transparent; }
+.mole-say::after { left: -11px; border-width: 8px 12px 8px 0; border-color: transparent #fff transparent transparent; }
+.mole-say h1 { font-size: 26px; }
+.mole-say p { margin-top: 4px; }
+@media (max-width: 900px) {
+  .brief-mole, .brief-paws { display: none; }
+  .brief-wrap { margin-top: 0; }
+  .mole-say { position: static; max-width: none; background: none; border: 0; box-shadow: none; padding: 0; margin-bottom: 20px; }
+  .mole-say::before, .mole-say::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .brief-mole .fa-mole { animation: none; } }
+@media print { .brief-mole, .brief-paws, .mole-say::before, .mole-say::after { display: none; } .mole-say { position: static; border: 0; box-shadow: none; padding: 0; } .brief-wrap { margin-top: 0; } }
+
+/* ---- ⓘ 설명 (v0.7): explanation text folded behind an ⓘ next to its heading ---- */
+/* ⓘ follows the size of the text next to it: circle ≈ 1.05× the label's font size. */
+h1 .info-btn, h2 .info-btn, h3 .info-btn, .pool-note .info-btn, .ev-title + p .info-btn, p.small .info-btn { display: inline-grid; place-items: center; font-size: .78em; width: 1.35em; height: 1.35em; margin-left: .3em; vertical-align: .08em; font-weight: 500; line-height: 1; border-width: 1px; }
+.info-btn { color: var(--text-2); }
+.info-btn:hover, .info-btn[aria-expanded="true"] { border-color: var(--mole-700); color: var(--mole-700); }
+.info-pop { margin: 6px 0 10px; padding: 10px 14px; background: #fff; border: 1px solid var(--border-strong); border-radius: 12px; color: var(--text-2); line-height: 1.6; max-width: 72ch; }
+.info-pop ul { margin: 0; padding-left: 18px; }
+.info-pop li { margin: 2px 0; }
+.info-pop .ev-notes { margin: 0; }
+@media print { .info-btn { display: none; } .info-pop[hidden] { display: block !important; } }
+/* Briefing: the "기준" date sits right after the title (v0.7), not at the far right. */
+.brief-zone .zone-head { justify-content: flex-start; align-items: baseline; gap: 10px; }
+.brief-zone .zone-head .small { color: var(--text-3); }
+/* Menu-name page titles (상품 인텔리전스 · 후보 비교 · 도입 검토 · 모아 보기 · 기록 · 안내) use the logo colour (v0.7).
+   Other titles (대화, 리포트, 근거 보기, AI 소싱 질문) keep the text colour. Font stays Pretendard 700. */
+h1.menu-title { color: var(--mole-700); }
+/* Menu-name titles: one brand line's size (glyph ≈ 18px, like '프레시'), glyph top aligned with the service name's first line. */
+h1.menu-title { font-size: 20.5px; line-height: 1.3; }
+h1.menu-title .fx-ic { width: 24px; height: 24px; vertical-align: -5px; margin-right: 6px; }
+.page-head:has(h1.menu-title) { margin-top: -7.5px; } /* glyph top = 서비스 이름 첫 줄 글자 위끝 (56px) */
+/* Menu-name title block is separated from the content below by a line (v0.7). */
+.page-head:has(h1.menu-title) { padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+/* Menu title block: the description and "데이터 기준월" share one size and one baseline row (v0.7). */
+.page-head:has(h1.menu-title) { align-items: flex-end; }
+.page-head:has(h1.menu-title) .sub, .page-head:has(h1.menu-title) > .small { font-size: 14px; line-height: 1.55; margin: 0; }
+.page-head:has(h1.menu-title) > .small { color: var(--text-2); white-space: nowrap; }
+
+/* ---- KPI board (v0.7): every KPI group uses the 도입 검토 look — one row between two thin lines,
+   columns split by vertical lines, label above, big number in Pretendard 700. No grey tiles. ---- */
+.grid:has(> .stat) { gap: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.grid > .stat { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 10px 16px; border-left: 1px solid var(--border); }
+.grid > .stat:first-child { padding-left: 0; border-left: 0; }
+.stat .label { font-size: 12px; color: var(--text-2); }
+.stat .value { font-size: 20px; margin-top: 2px; }
+.stat .foot { margin-top: 2px; }
+@media (max-width: 900px) {
+  .grid:has(> .stat) { grid-template-columns: minmax(0, 1fr); }
+  .grid > .stat { padding-left: 0; border-left: 0; }
+  .grid > .stat + .stat { border-top: 1px solid var(--border); }
+}
+/* Report '품목 요약' cards: their four numbers become a 2×2 mini board. */
+.ris-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 6px 0 4px; }
+.ris-kpis .ris-kv { display: block; padding: 6px 0 6px 10px; border-left: 1px solid var(--border); min-width: 0; }
+.ris-kpis .ris-kv:nth-child(odd) { padding-left: 0; border-left: 0; }
+.ris-kpis .ris-kv:nth-child(n+3) { border-top: 1px solid var(--border); }
+.ris-kpis .ris-kv span { display: block; font-size: 11.5px; color: var(--text-2); }
+.ris-kpis .ris-kv b { font-weight: 700; font-size: 15px; }
+.ris-kpis .ris-kv b .small, .ris-kpis .ris-kv b span { font-family: "Pretendard", sans-serif; font-size: 11px; font-weight: 500; display: inline; }
+
+/* ---- 12/11 v0.7 round: body text is Pretendard only (brand font = service name only) ---- */
+.stat .value, .sim-amts b, .sim-kpis b, .ris-kpis .ris-kv b { font-family: inherit; letter-spacing: 0; }
+.ris-kpis .ris-kv b .small, .ris-kpis .ris-kv b span { font-family: inherit; }
+
+/* Sidebar: 즐겨찾기 items (no ★) sit on the same text edge and size as other menu items. */
+.nav .nav-later { font-size: 13.5px; padding: 7px 14px; }
+
+/* 상품 인텔리전스 head: keywords right under the item name. */
+.intel-kw { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 8px; }
+.intel-kw > .small { margin-right: 2px; }
+.intel-kw .tag { margin: 0; }
+/* '주의' badge replaces the boxed '평가 한계' notice. Red is the caution status colour. */
+.caution-line { margin: 12px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+.badge-caution { display: inline-block; font-size: 11.5px; font-weight: 700; color: #fff; background: #b91c1c; border-radius: 6px; padding: 1px 8px; margin-right: 6px; vertical-align: 1px; }
+.intel-pick > span .info-btn { margin-left: .25em; }
+
+/* 후보 비교: the add-candidate row sits right under the title, no wrapping card, on the content's left edge. */
+.cmp-pickbar { margin: 0 0 18px; }
+.cmp-pickbar .filters { padding: 0; margin: 0; gap: 8px; align-items: center; }
+
+/* Edit-memo outline and highlights: mole brown instead of yellow. */
+/* 선택 점선 테두리는 노랑으로 되돌림 (12/11 혜인) — 버튼·칩 강조만 갈색 */
+.memo-block.mb-card:hover, .memo-block.mb-corner:hover, .memo-on { outline: 2px dashed #fcd34d; }
+.block-memo:hover, .block-memo.has { background: #f4efeb; border-color: var(--mole-500); color: var(--mole-700); }
+.memo-chip { background: #f4efeb; border-color: #d6cbc3; }
+.memo-mark { background: #ece2da; }
+.cmp-table tbody tr:has(th.memo-on) th, .cmp-table tbody tr:has(th.memo-on) td, .cmp-history tbody tr:has(td.mb-hrow.memo-on) td { background: #f6f1ed; }
+
+/* ---- Blocks in the KPI-board tone (v0.7): no rounded boxes or grey fills for content blocks — thin lines only.
+   Kept as boxes on purpose: AI 소싱 briefing zone and its signal cards, the 도입 검토 input panel, locked/empty
+   states, the '탐험 중' loader card, modals, menus, notices and the memo popover. ---- */
+.main .card:not(.locked):not(.explore):not(.hero) { background: transparent; border: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 16px 0; }
+.main .card:not(.locked):not(.explore):not(.hero) + .card { margin-top: 0; border-top: 0; }
+.main .grid:has(> .card) { gap: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.main .grid > .card:not(.locked):not(.explore):not(.hero) { border-top: 0; border-bottom: 0; border-left: 1px solid var(--border); padding: 18px 24px; }
+.main .grid > .card:not(.locked):not(.explore):not(.hero):first-child { border-left: 0; padding-left: 0; }
+.main .grid > .card:not(.locked):not(.explore):not(.hero):last-child { padding-right: 0; }
+.main .grid > .card + .card { margin-top: 0; }
+@media (max-width: 900px) {
+  .main .grid > .card:not(.locked):not(.explore):not(.hero) { border-left: 0; padding-left: 0; padding-right: 0; }
+  .main .grid > .card + .card { border-top: 1px solid var(--border); }
+}
+.table-wrap { border: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: transparent; }
+.table-wrap table th { border-radius: 0; }
+.ris-grid { gap: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.ris-card { border: 0; border-radius: 0; border-left: 1px solid var(--border); background: transparent; padding: 12px 14px; }
+.ris-card:first-child { border-left: 0; padding-left: 0; }
+.hm-card, .season-cal { padding-top: 16px; }
+
+/* ---- 상품 인텔리전스: each section is clearly separated — big gap above, title with a strong brown rule. ---- */
+.intel-sec { margin-top: 56px; }
+.intel-sec > .section-title { padding-bottom: 10px; border-bottom: 2px solid var(--mole-700); margin-bottom: 0; }
+.intel-sec > .section-title + .card, .intel-sec > .section-title + .grid, .intel-sec > .section-title + .table-wrap { border-top: 0; }
+
+.subnav { margin-top: 40px; }
+
+/* ---- 12/11 round: spacing, summary box, section titles, AI 해석 board ---- */
+/* Breathing room: blocks inside a section are 24px apart; KPI board to the next block 28px. */
+.intel-sec > * + *, .intel-sec > .grid + .grid, .intel-sec > div + div { margin-top: 24px !important; }
+/* Content never touches the section title rule: 16px gap below the brown line. */
+.intel-sec > .section-title + * { margin-top: 16px !important; }
+.intel-sec > .section-title + .card, .intel-sec > .section-title + .grid:has(> .card) { padding-top: 0; }
+.intel-sec > .grid:has(> .stat) + * { margin-top: 28px !important; }
+.intel-sec .card h3, .intel-sec .card > h3 { margin-bottom: 8px; }
+.intel-sec .limitations li { margin: 3px 0; }
+/* Item summary: a pale lime box (the only boxed block at the top of the page). */
+.main .card.intel-summary:not(.locked):not(.explore):not(.hero) { background: var(--lime-50); border: 1px solid var(--lime-100); border-radius: var(--radius); padding: 20px 22px; }
+/* Section names larger. */
+.intel-sec > .section-title h2 { font-size: 21px; }
+.intel-sec > .section-title h2 .fx-ic { width: 30px; height: 30px; vertical-align: -6px; }
+/* KPI numbers a bit larger, units stay small. */
+.stat .value { font-size: 24px; }
+.stat .value small { font-size: 13px; }
+/* AI 해석: KPI-board grid — cells split by thin lines, title above, list below. */
+.ai-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.ai-board > div { padding: 14px 18px; border-left: 1px solid var(--border); border-top: 1px solid var(--border); min-width: 0; }
+.ai-board > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+.ai-board > div:nth-child(-n+2) { border-top: 0; }
+.ai-board > .ai-wide { grid-column: 1 / -1; border-left: 0; padding-left: 0; }
+.ai-board h3 { font-size: 13px; color: var(--text-2); margin: 0 0 6px; font-weight: 700; }
+.ai-board ul { margin: 0; }
+@media (max-width: 760px) { .ai-board { grid-template-columns: minmax(0, 1fr); } .ai-board > div { border-left: 0; padding-left: 0; } .ai-board > div:nth-child(2) { border-top: 1px solid var(--border); } }
+
+/* No double rule: a block right after a KPI board starts without its own top line (the gap separates them). */
+.intel-sec > .grid:has(> .stat) + .grid, .intel-sec > .grid:has(> .stat) + .card { border-top: 0 !important; }
+/* Short values in narrow number columns never wrap ("1번째"). */
+.table-wrap td.num, .table-wrap th.num { white-space: nowrap; }
+
+/* ---- Same section rules on other screens (v0.7) ---- */
+/* 후보 비교: titled sections like 상품 인텔리전스; the first one starts closer to the picker. */
+#cmp-body > .intel-sec:first-of-type, #cmp-body > .caution-list + .intel-sec { margin-top: 32px; }
+.caution-list { display: flex; flex-direction: column; gap: 4px; margin: 0 0 4px; }
+.caution-list .caution-line { margin: 0; }
+.cmp-ok { margin: 0; }
+/* 리포트: numbered sections as open blocks (no box), title with the brown rule, generous gaps. */
+.ol-sec, .ol-key { border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; margin-top: 40px; }
+.ol-sec .ol-title, .ol-key .ol-title { padding-bottom: 8px; border-bottom: 2px solid var(--mole-700); margin-bottom: 14px; }
+.ol-sec .ol-title b, .ol-key .ol-title b { font-size: 18px; }
+.ol-sec .table-wrap { border-radius: 0; }
+/* 근거 보기: the signal title gets the same weight and rule. */
+.ev-title { font-size: 21px; padding-bottom: 10px; border-bottom: 2px solid var(--mole-700); margin-bottom: 12px; }
+/* 리포트 본문 섹션(1. 요약 …): same title weight + brown rule as other screens. */
+.rsec { margin-top: 40px; }
+.rsec > h2 { font-size: 19px; padding-bottom: 8px; border-bottom: 2px solid var(--mole-700); margin: 0 0 14px; }
+.report-doc .rsec > h2 { border-top: 0; padding-top: 0; margin-top: 0; font-size: 19px; }
+.intel-sec > .section-title + .card, .intel-sec > .section-title + .grid, .intel-sec > .section-title + .table-wrap { border-top: 0 !important; }
+/* Memo hover outline follows the square block style (v0.7). */
+.memo-block.mb-card:hover, .memo-block.mb-corner:hover, .memo-on { border-radius: 0; }
+.cmp-hist-body { margin-top: 16px; }
+.rsec .caution-list { gap: 6px; }
+/* 리포트: '과일 4개'와 '후보 비교에서 열기 ›'를 한 줄에, 등급 설명은 배지로 (v0.7). */
+.rcmp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.rcmp-top { display: none; }
+.grade-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.grade-list li { display: flex; align-items: center; gap: 8px; }
+.rsec > h2 .info-btn { font-size: 13px; width: 20px; height: 20px; vertical-align: 3px; }
+/* 리포트: 질문 + '이렇게 이해했어요' 블럭은 상자로 묶어 리포트 본문(1. 요약 …)과 나눔 (v0.7). */
+.main .card.q-card:not(.locked):not(.explore):not(.hero) { background: var(--cream-50); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 8px; }
+.q-card .table-wrap { border-top: 1px solid var(--border); border-bottom: 0; margin-top: 8px; }
+.q-card table th { background: transparent; }
+
+/* ---- 즐겨찾기 = 보석 (v0.7) ---- */
+.star-btn { display: inline-grid; place-items: center; color: inherit; padding: 4px; border-radius: 10px; }
+.star-btn:hover { background: #fbeef3; }
+.star-btn .fav-gem { width: 24px; height: 24px; display: block; transition: transform .2s var(--ease-bounce); }
+.star-btn:hover .fav-gem { transform: scale(1.08) rotate(-4deg); }
+.title-star .fav-gem { width: 28px; height: 28px; }
+.rep-star { display: inline-grid; place-items: center; margin-left: auto; }
+.rep-star .fav-gem { width: 14px; height: 14px; }
+.fav-gem.pop { animation: fa-gem-pop .55s var(--ease-bounce); }
+@keyframes fa-gem-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25) rotate(-6deg); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .fav-gem.pop, .star-btn .fav-gem { animation: none; transition: none; } }
+.star-btn .fav-gem { width: 28px; height: 28px; }
+.title-star .fav-gem { width: 32px; height: 32px; }
+.rep-star .fav-gem { width: 16px; height: 16px; }
+/* Report title: the gem sits right after the title — the hidden ✎ no longer reserves space (v0.7). */
+.rtitle .subtitle-edit { padding-right: 2px; }
+.rtitle .subtitle-edit .pen { display: none; }
+.rtitle .subtitle-edit:hover .pen, .rtitle .subtitle-edit:focus-visible .pen { display: inline; }
+.rtitle .title-star { margin-left: 0; padding: 2px; vertical-align: -4px; }
+
+/* ---- 즐겨찾기 (v0.7) ---- */
+/* Opened report: same head as the report screen — gem right after the title, question block in a cream box. */
+.fav-doc-head { border-bottom: 0; margin-bottom: 14px; }
+.fav-doc-head h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fav-doc-head .title-star { margin-left: 0; padding: 2px; }
+.fav-doc .q-card { margin-bottom: 8px; }
+/* Narrow column: item cards 2 per row, split by thin lines like the KPI board. */
+.fav-doc .ris-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fav-doc .ris-card { border-left: 0; padding: 12px 14px 12px 0; }
+.fav-doc .ris-card:nth-child(even) { border-left: 1px solid var(--border); padding-left: 14px; padding-right: 0; }
+.fav-doc .ris-card:nth-child(n+3) { border-top: 1px solid var(--border); }
+/* Tool row: item chips on the left, buttons on the right. */
+.fav-bar { justify-content: space-between; }
+.fav-actions { display: inline-flex; gap: 8px; margin-left: auto; }
+/* Side list: selection shown like the menu's selected item — pale lime fill, no box outline. */
+.fav-card { border: 0; border-radius: 14px; background: transparent; box-shadow: none; padding: 8px 12px; }
+.fav-card:hover { background: var(--surface-2); border: 0; }
+.fav-card.active { background: var(--lime-100); border: 0; box-shadow: none; }
+.fav-card.active .fav-q { color: var(--ink); font-weight: 700; }
+/* 즐겨찾기 목록: 대화마다 번호가 다시 시작해 '1'이 겹쳐 보여서 번호 동그라미는 뺌 (v0.7). */
+.fav-link { grid-template-columns: minmax(0, 1fr) auto 16px; padding-left: 20px; }
+@media (max-width: 640px) { .fav-link { grid-template-columns: minmax(0, 1fr); } }
+
+/* 12/11 기록·즐겨찾기 번호 통일: 번호 원 없이 "리포트 n" 글자로만 */
+.rep-link, .rep-link.fav-link { grid-template-columns: minmax(0, 1fr) auto 16px; padding-left: 20px; }
+.rep-link.fav-link { grid-template-columns: minmax(0, 1fr) 16px; }
+.rep-sep { margin: 0 6px; color: var(--text-3, #9ca3af); font-weight: 500; }
+@media (max-width: 640px) { .rep-link, .rep-link.fav-link { grid-template-columns: minmax(0, 1fr); } }
+
+/* 12/11 대화 밖 리포트 이름 '대화 제목 › 리포트 n': 길면 대화 제목만 말줄임, '› 리포트 n'은 항상 보이게 */
+.fn { display: inline-flex; min-width: 0; max-width: 100%; vertical-align: bottom; }
+.fn-conv { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-rep { flex: none; white-space: nowrap; }
+.fn-sep { margin: 0 4px; opacity: .6; }
+.basket-for .fn { max-width: 220px; }
+
+/* 12/11 AI 소싱 버튼: 둥근 끝에 글자가 붙어 보여 앞에 단색 반짝(✦). 아이콘이 28px 기준선, 글자는 안쪽에서 시작 */
+.nav a.nav-main { gap: 8px; }
+.nav a.nav-main .nav-spark { flex: none; }
+
+/* 12/11 분석 도구·즐겨찾기도 기록처럼 구역으로: 위 구분선 + 같은 제목 모양(.conv-head와 동일) */
+@media (min-width: 901px) {
+  .nav-group { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 10px; gap: 2px; }
+  .nav-group .nav-label { font-size: 12px; font-weight: 600; color: var(--text-2); letter-spacing: 0; padding: 0 14px 4px; }
+}
+
+/* 12/11 빈 화면(기록·즐겨찾기) 두더지 크게: 320px → 560px. 잠긴 카드(.locked) 안 그림은 그대로 */
+.empty-scene { padding: 40px 16px 16px; }
+.empty-scene .fa-empty { max-width: 560px; margin-bottom: 18px; }
+.empty-scene p { font-size: 15px; }
+
+/* 12/11 빈 화면 그림은 머리 아래 남은 빈칸의 정가운데: main을 세로 flex로, 빈 화면 블록이 남은 높이를 채우고 가운데 정렬.
+   아래 여백은 위 여백과 같게(72px → 28px) 해서 보이는 빈칸 기준으로 가운데. */
+@media (min-width: 901px) {
+  /* 빈 화면 블록이 화면 맨 끝일 때만(즐겨찾기에서 아래에 '최근 완성된 리포트'가 붙으면 위쪽 그대로). */
+  .main:has(.empty-scene:last-child) { display: flex; flex-direction: column; padding-bottom: 28px; }
+  .main > #hist-list:last-child:has(> .empty-scene) { flex: 1; display: flex; flex-direction: column; }
+  .main:has(.empty-scene:last-child) .empty-scene:last-child { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 16px; }
+  .empty-scene .fa-empty { width: 560px; }
+}

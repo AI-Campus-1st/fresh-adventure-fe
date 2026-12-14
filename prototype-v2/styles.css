@@ -1,17 +1,12 @@
 /* fresh-adventure — Concept Prototype styles
    Desktop-first B2B workspace. Friendly theme: fresh green, colour-block cards, big radii (DESIGN.md). */
 
-/* IBM Plex Sans KR (SIL OFL 1.1, fonts/OFL.txt) — self-hosted so the prototype stays offline.
-   Korean face first (no range), Latin face after with a range so Latin glyphs come from the smaller file.
-   The family ships up to 700; there is no 800. */
-@font-face { font-family: 'IBM Plex Sans KR'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/ibm-plex-sans-kr-korean-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'IBM Plex Sans KR'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/ibm-plex-sans-kr-korean-500-normal.woff2') format('woff2'); }
-@font-face { font-family: 'IBM Plex Sans KR'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/ibm-plex-sans-kr-korean-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'IBM Plex Sans KR'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/ibm-plex-sans-kr-korean-700-normal.woff2') format('woff2'); }
-@font-face { font-family: 'IBM Plex Sans KR'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/ibm-plex-sans-kr-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: 'IBM Plex Sans KR'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/ibm-plex-sans-kr-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: 'IBM Plex Sans KR'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/ibm-plex-sans-kr-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: 'IBM Plex Sans KR'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/ibm-plex-sans-kr-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+/* Pretendard (SIL OFL 1.1, fonts/LICENSE-Pretendard.txt) — self-hosted so the prototype stays offline (DESIGN.md §3, v0.7).
+   Official "subset" web build (KS X 1001 Hangul + Latin), 400/500/600/700. */
+@font-face { font-family: 'Pretendard'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/Pretendard-Regular.subset.woff2') format('woff2'); }
+@font-face { font-family: 'Pretendard'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/Pretendard-Medium.subset.woff2') format('woff2'); }
+@font-face { font-family: 'Pretendard'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/Pretendard-SemiBold.subset.woff2') format('woff2'); }
+@font-face { font-family: 'Pretendard'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/Pretendard-Bold.subset.woff2') format('woff2'); }
 
 :root {
   /* Friendly theme (DESIGN.md v0.2): fresh green, warm neutrals, colour-block cards, big radii. */
@@ -51,7 +46,7 @@
   --radius-lg: 28px;
   --radius-pill: 999px;
   --sidebar: 224px;
-  font-family: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--text);
   background: var(--bg);
   font-size: 14px;
