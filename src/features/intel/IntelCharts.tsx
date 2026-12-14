@@ -1,0 +1,166 @@
+// Charts on 상품 인텔리전스 (DESIGN §14.3 6·7) from the chart components C1, C2, C3, C5 (fe #34, CHART_INTERFACE v0.2).
+// Adapters turn API responses into props; their results are memoised here so a page re-render does not redraw the
+// charts (fe #34 review). An adapter throws on a data error (e.g. two units for one variety); that chart then shows
+// a message instead of breaking the whole page.
+import { useMemo, type ReactNode } from 'react';
+import {
+  MonthlyPriceLine,
+  MonthlyVolumeLine,
+  PriceIndexHeatmap,
+  SeasonalityCalendar,
+  evidenceRowOf,
+  missingRanges,
+  toMonthlyPrice,
+  toMonthlyVolume,
+  toPriceIndexHeatmap,
+  toSeasonalityCalendar,
+  toSeasonalityShipping,
+  type EvidenceResponse,
+  type ItemApi,
+  type ItemsResponse,
+  type MarketMonthlyResponse,
+  type MonthlyVolumeLineProps,
+  type PriceIndexMonthlyResponse,
+  type PricesMonthlyResponse,
+} from '../../components/charts';
+import type { Loaded } from '../../hooks/useApi';
+
+type Built<P> = { ok: true; props: P } | { ok: false; message: string } | null;
+
+function build<P>(make: () => P): Built<P> {
+  try {
+    return { ok: true, props: make() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+function Slot<P>({ title, loaded, built, children }: { title: string; loaded: Loaded<unknown>; built: Built<P>; children: (p: P) => ReactNode }) {
+  let body: ReactNode;
+  if (loaded.state === 'loading' || loaded.state === 'idle') body = <p className="muted small">불러오는 중…</p>;
+  else if (loaded.state === 'error') body = <p className="load-error">{title}을(를) 불러오지 못했어요. ({loaded.message})</p>;
+  else if (!built) body = null;
+  else if (!built.ok) body = <p className="load-error">{title}을(를) 그리지 못했어요. ({built.message})</p>;
+  else body = children(built.props);
+  return (
+    <div className="chart-block">
+      <h3 className="chart-block__title">{title}</h3>
+      {body}
+    </div>
+  );
+}
+
+const body = <T,>(r: Loaded<T>): T | null => (r.state === 'ok' ? r.body : null);
+
+/**
+ * Both line charts use the price-index window (24 months, the same columns as the heatmap below), so the two lines
+ * line up month by month (2026-12-11, 혜인). The adapter fills a month without a volume row with 0 ('거래 없음');
+ * months after the last row are not "no trades" but "not loaded yet", so they become empty points with a footnote.
+ */
+function volumeInWindow(resp: MarketMonthlyResponse, span: { from: string; to: string }, props: MonthlyVolumeLineProps): MonthlyVolumeLineProps {
+  const last = resp.data.rows.reduce<string | null>((m, r) => (m === null || r.ym > m ? r.ym : m), null);
+  if (last === null || last >= span.to) return props;
+  const [series] = props.series;
+  const points = series.points.map((p) => (p.ym > last ? { ym: p.ym, value: null, status: 'na' as const, naReason: '월별 자료 없음' } : p));
+  const footnotes = [...missingRanges(points).map((r) => r.label), `월별 거래량 자료는 ${last}까지 들어와 있어요.`];
+  return { ...props, series: [{ ...series, points }], footnotes };
+}
+
+interface Props {
+  item: ItemApi | null;
+  items: Loaded<ItemsResponse>;
+  monthly: Loaded<MarketMonthlyResponse>;
+  prices: Loaded<PricesMonthlyResponse>;
+  index: Loaded<PriceIndexMonthlyResponse>;
+  evidence: Loaded<EvidenceResponse>;
+}
+
+/**
+ * 비즈니스 분석: monthly volume (C1), monthly price (C2), price-index heatmap with one row (C3).
+ * volumeNaReason: BS01 `na_reason` when BS01 is `na` (건고추). C1 then shows N/A and the reason instead of the line:
+ * the monthly volumes stay in the API as reference values, but screens do not show them (BUSINESS_ANALYTICS §3.6,
+ * DESIGN §16 "마트에 남은 거래량 숫자도 보이지 않음"; main PR #127).
+ */
+export function BusinessCharts({
+  item,
+  monthly,
+  prices,
+  index,
+  evidence,
+  volumeNaReason = null,
+}: Omit<Props, 'items'> & { volumeNaReason?: string | null }) {
+  const ev = body(evidence);
+  const mm = body(monthly);
+  const pr = body(prices);
+  const ix = body(index);
+
+  const span = useMemo(() => {
+    const rows = ix?.data.rows ?? [];
+    return rows.length ? { from: rows[0]!.ym, to: rows[rows.length - 1]!.ym } : null;
+  }, [ix]);
+
+  const volume = useMemo(
+    () =>
+      mm && span
+        ? build(() =>
+            volumeInWindow(mm, span, toMonthlyVolume(mm, { testId: 'c1', period: span, ...(ev ? { evidence: evidenceRowOf(ev, 'bs01') } : {}) })),
+          )
+        : null,
+    [mm, ev, span],
+  );
+  const price = useMemo(() => {
+    if (!pr || !span) return null;
+    const shippingMonths = item ? toSeasonalityShipping(item).months : undefined;
+    return build(() =>
+      toMonthlyPrice(pr, {
+        testId: 'c2',
+        period: span,
+        ...(shippingMonths ? { shippingMonths } : {}),
+        ...(ev ? { evidence: evidenceRowOf(ev, 'bs02') } : {}),
+      }),
+    );
+  }, [pr, item, ev, span]);
+  const heat = useMemo(
+    () => (ix ? build(() => toPriceIndexHeatmap([ix], { testId: 'c3', ...(ev ? { evidence: evidenceRowOf(ev, 'bs02') } : {}) })) : null),
+    [ix, ev],
+  );
+
+  return (
+    <>
+      {volumeNaReason !== null ? (
+        <div className="chart-block" data-testid="c1-na">
+          <h3 className="chart-block__title">월별 도매 거래량</h3>
+          <p className="kpi__na">
+            <span className="na-badge">N/A</span>
+            {volumeNaReason && <span className="kpi__na-reason">{volumeNaReason}</span>}
+          </p>
+        </div>
+      ) : (
+        <Slot title="월별 도매 거래량" loaded={monthly} built={volume}>
+          {(p) => <MonthlyVolumeLine {...p} />}
+        </Slot>
+      )}
+      <Slot title="월별 도매 가격" loaded={prices} built={price}>
+        {(list) => (list.length === 0 ? <p className="muted small">가격 조사 자료가 없어요.</p> : list.map((p) => <MonthlyPriceLine key={p.testId ?? p.unitLabel} {...p} />))}
+      </Slot>
+      <Slot title="월별 가격 지수" loaded={index} built={heat}>
+        {(p) => <PriceIndexHeatmap {...p} />}
+      </Slot>
+    </>
+  );
+}
+
+/** 마케팅 분석: seasonality calendar (C5). The interest-start row waits for the MK02 API, so it is not drawn yet. */
+export function SeasonCalendar({ item, items, index }: Pick<Props, 'item' | 'items' | 'index'>) {
+  const it = body(items);
+  const ix = body(index);
+  const cal = useMemo(
+    () => (it && ix && item ? build(() => toSeasonalityCalendar({ item, itemsMeta: it.meta, priceIndex: ix }, { testId: 'c5' })) : null),
+    [it, ix, item],
+  );
+  return (
+    <Slot title="계절성 달력" loaded={index} built={cal}>
+      {(p) => <SeasonalityCalendar {...p} />}
+    </Slot>
+  );
+}

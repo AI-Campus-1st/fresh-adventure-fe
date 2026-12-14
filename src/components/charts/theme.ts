@@ -33,8 +33,8 @@ export const SEASON = {
   shippingBand: '#80c074', // report season band (--lime-500)
 } as const;
 
-/** §3 font stack. */
-export const FONT_FAMILY = '"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", sans-serif';
+/** §3 font stack: Pretendard, the app font (DESIGN v0.7, tokens.css `--font`; 민지 12/11). */
+export const FONT_FAMILY = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", sans-serif';
 
 export const THEME_NAME = 'fresh-adventure';
 
