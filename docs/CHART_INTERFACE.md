@@ -247,7 +247,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
   - C1·C2 표 칸: `data-item`·`data-series`·`data-ym`·`data-status`·`data-value`(null이면 빈 값). C4: 바깥 `data-comparable`, 표 칸 `data-item`·`data-metric`·`data-status`·`data-value`.
   - C3 칸: `data-item`·`data-ym`·`data-status`·`data-value`. C5: 줄 `data-row`(`interest`·`shipping`·`price`), 출하 칸 `data-month`·`data-shipping`, 가격 칸 `data-month`·`data-ym`·`data-status`·`data-value`, 관심 시작 칸 `data-onset`.
 - C5 가격 줄: 16품목 × 12칸 = 192칸(2025-12 ~ 2026-11), `na` 46칸(출하 기간 아님 43 + 조사 가격 없음 3)이 마트 `bs02_price_index_monthly`와 같아야 함 (2026-12-10 마트 기준).
-- **실제 API 대사 테스트** `tests/integration/bi04_reconcile.test.tsx` (data #81, 지혜인 요청): 로컬 Compose API(`BI04_API_URL`, 기본 `http://127.0.0.1:18000`) → 어댑터 → 컴포넌트 `data-*`가 API 값 그대로인지 칸마다 보고, 개수는 아래 마트 숫자와 맞춥니다. API가 없으면 건너뜁니다. 마트 CSV는 읽지도 레포에 두지도 않습니다. 품목을 하나씩 불러요(로컬 백엔드 DB 연결 15개).
+- **실제 API 대사 테스트** `tests/integration/bi04_reconcile.test.tsx` (data #81, 지혜인 요청): 로컬 Compose API(`BI04_API_URL`, 기본 `http://127.0.0.1:8000` = data `compose.yaml` 백엔드 기본 포트. `BACKEND_PORT`를 바꿨으면 `BI04_API_URL=http://127.0.0.1:18000`처럼 지정) → 어댑터 → 컴포넌트 `data-*`가 API 값 그대로인지 칸마다 보고, 개수는 아래 마트 숫자와 맞춥니다. API가 없으면 건너뜁니다. 마트 CSV는 읽지도 레포에 두지도 않습니다. 품목을 하나씩 불러요(로컬 백엔드 DB 연결 15개).
 
 | 차트 | 기대값 (zip v4, 2026-12-15 마트) |
 | --- | --- |
@@ -288,4 +288,4 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | 0.1 | 2026-12-10 | DRAFT | DESIGN §8.5·§14.4 변경 반영(fe #26, fe #18 `78d4106`): C5 아래 C3 1행 없음, 관심 시작 칸 색·`weekLabel`·`onsetDate`, 리포트 시즌 띠 `variant: 'band'`. C4 관심 막대 이름 '지속 관심 (3개월)'. C5 `가격 (최근 12개월)` 줄 `price: HeatmapCell[]` 추가(calendar만, band 제외), BI04 192칸·`na` 46칸 (DESIGN §8.5 fe #27, 지혜인). C5 `breaks?` 추가(어댑터 fe #29 리뷰, 지혜인) |
 | 0.2 | 2026-12-11 | DRAFT | V03 차트 컴포넌트 C1–C5 구현 반영(C5 관심 줄은 MK02 API 전이라 `pending`이면 그리지 않음). C1·C2 `footnotes` prop 추가(결측 각주를 어댑터가 만듦), C2 어댑터 옵션 `shippingMonths`. C5 관심 시작 색 하늘색 → 두더지 갈색(DESIGN v0.6 §8.5). 앞뒤가 빈 한 달 값은 점으로(§5). §6 그리는 방식(C1·C2·C4 ECharts SVG, C3·C5 HTML 표)과 `data-*` 속성 목록. §7 ① `/evidence` 구현됨(be #15) → `evidenceRowOf`. 혜인 리뷰(fe #34) 반영: §1 페이지는 어댑터 결과를 `useMemo`로, 값과 단위는 붙여 씀(`15,920원/kg`), 음수는 모든 단위에서 마이너스 기호 `−` |
 | 0.3 | 2026-12-15 | DRAFT | C3 히트맵 설명 `HEATMAP_NOTE`를 차트에서 빼고 `index.ts`에서 내보냄. 페이지가 제목 옆 ⓘ에 둠(DESIGN §6, data #81 A안, 지혜인 fe #39). 범례의 `빗금 = 가격 조사 없음 (KAMIS)`는 그대로 |
-| 0.4 | 2026-12-15 | DRAFT | §6 실제 API 대사 테스트(`tests/integration/bi04_reconcile.test.tsx`, data #81 지혜인 요청)와 차트별 기대값 표 (zip v4 마트: C1 1,120칸, C2 951값, C3 384/90, C4 48/1, C5 192/46·출하 128, 근거 32) |
+| 0.4 | 2026-12-15 | DRAFT | §6 실제 API 대사 테스트(`tests/integration/bi04_reconcile.test.tsx`, data #81 지혜인 요청)와 차트별 기대값 표 (zip v4 마트: C1 1,120칸, C2 951값, C3 384/90, C4 48/1, C5 192/46·출하 128, 근거 32). 기본 주소는 Compose 백엔드 기본 포트 `8000`(지혜인 리뷰), 다른 포트는 `BI04_API_URL` |

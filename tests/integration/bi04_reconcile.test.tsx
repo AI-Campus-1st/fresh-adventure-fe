@@ -1,7 +1,8 @@
 // BI04 / D22v: live API -> chart adapters -> rendered components. Every drawn cell must carry the API value as it
 // came (nothing recomputed), and the counts must match the mart numbers in CHART_INTERFACE §6 and DESIGN §16.4.
 // Needs the local Compose backend (fresh-adventure-data, `docker compose up -d`); skipped when it does not answer.
-// Mart CSV files are not read and not kept in this repository. Base URL: BI04_API_URL (default http://127.0.0.1:18000).
+// Mart CSV files are not read and not kept in this repository. Base URL: BI04_API_URL (default http://127.0.0.1:8000,
+// the Compose backend port; set it when BACKEND_PORT is changed, e.g. BI04_API_URL=http://127.0.0.1:18000).
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -26,7 +27,7 @@ import {
 import { heatStep } from '../../src/components/charts/theme';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
-const BASE = (env.BI04_API_URL ?? 'http://127.0.0.1:18000').replace(/\/$/, '');
+const BASE = (env.BI04_API_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '');
 
 async function apiUp(): Promise<boolean> {
   try {
