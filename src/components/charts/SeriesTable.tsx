@@ -42,6 +42,7 @@ export function SeriesTable({ series, unitLabel, extra }: SeriesTableProps) {
                   data-ym={p.ym}
                   data-status={p.status}
                   data-value={p.value ?? ''}
+                  data-filled-from={p.filledFrom}
                 >
                   {p.value === null ? <span className="fa-missing">{NO_DATA_LABEL}</span> : formatValue(p.value, unitLabel)}
                   {notes.length > 0 && <span className="fa-table__note"> · {notes.join(' · ')}</span>}

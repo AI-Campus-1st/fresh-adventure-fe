@@ -13,11 +13,13 @@ import {
   PriceIndexHeatmap,
   SeasonalityCalendar,
   evidenceRowOf,
+  sparseMonthlyPrice,
   toCompareBar,
   toMonthlyPrice,
   toMonthlyVolume,
   toPriceIndexHeatmap,
   toSeasonalityCalendar,
+  toSeasonalityShipping,
   type EvidenceResponse,
   type ItemsResponse,
   type MarketMonthlyResponse,
@@ -48,7 +50,9 @@ async function get<T>(path: string): Promise<T> {
 const EXPECT = {
   items: 16,
   c1: { cells: 1120, rows: 1117, zeroMonths: 3 }, // 16 × 70 months; 단감 2021-06, 2022-06, 2026-07 have no trade
-  c2: { charts: 16, values: 951 },
+  // filled: 마늘 깐마늘 July 2021–2026 take 햇깐마늘 prices (fe #38). page: the 24-month window of the price index,
+  // where the six fruits KAMIS surveys only in season get the sentence instead of the chart and 마늘 has 2 filled months.
+  c2: { charts: 16, values: 951, filled: 6, page: { sparse: ['F01', 'F03', 'F05', 'F06', 'F07', 'F08'], filled: 2 } },
   c3: { cells: 384, na: 90 },
   c4: { bars: 48, na: 1 }, // 3 metrics × 16; 고추 growth is na
   c5: { price: 192, priceNa: 46, shipping: 128 },
@@ -128,9 +132,10 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
     expect({ cells: n, rows, zeroMonths: zero }).toEqual(EXPECT.c1);
   });
 
-  it('C2 monthly price: every API row drawn once with its value, other cells empty', () => {
+  it('C2 monthly price: every API row drawn with its value, filled months carry the other variety\'s real price', () => {
     let charts = 0;
     let values = 0;
+    let filled = 0;
     const bad: string[] = [];
     for (const d of data) {
       const want = new Map(d.prices.data.rows.map((r) => [`${d.name} ${r.variety}|${r.ym}`, r.month_avg]));
@@ -138,7 +143,10 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
       for (const props of toMonthlyPrice(d.prices)) {
         charts++;
         for (const c of cells(renderToStaticMarkup(<MonthlyPriceLine {...props} />)).filter((x) => x['data-ym'])) {
-          const key = `${c['data-series']}|${c['data-ym']}`;
+          // A filled month (fe #38) is checked against the variety it came from.
+          const from = c['data-filled-from'];
+          if (from) filled++;
+          const key = from ? `${d.name} ${from}|${c['data-ym']}` : `${c['data-series']}|${c['data-ym']}`;
           const w = want.get(key) ?? null;
           if (w !== null) seen.add(key);
           if (!same(c['data-value'], w) || c['data-status'] !== (w === null ? 'na' : 'available')) bad.push(`${d.id} ${key}`);
@@ -148,7 +156,26 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
       values += seen.size;
     }
     expect(bad).toEqual([]);
-    expect({ charts, values }).toEqual(EXPECT.c2);
+    expect({ charts, values, filled }).toEqual({ charts: EXPECT.c2.charts, values: EXPECT.c2.values, filled: EXPECT.c2.filled });
+  });
+
+  it('C2 on the page window (24 months of the price index): items without a price every month get the sentence', () => {
+    const sparse: string[] = [];
+    let filled = 0;
+    for (const d of data) {
+      const rows = d.index.data.rows;
+      const period = { from: rows[0]!.ym, to: rows[rows.length - 1]!.ym };
+      const item = items.data.find((i) => i.item_id === d.id)!;
+      const notice = sparseMonthlyPrice(d.prices, { period, shippingMonths: toSeasonalityShipping(item).months });
+      if (notice) {
+        sparse.push(d.id);
+        expect(notice.text).toContain(`제철(${notice.seasonLabel})에만`);
+        expect(notice.coveredMonths).toBe(new Set(d.prices.data.rows.filter((r) => r.ym >= period.from && r.ym <= period.to).map((r) => r.ym)).size);
+      } else {
+        for (const props of toMonthlyPrice(d.prices, { period })) filled += props.series.flatMap((s) => s.points).filter((p) => p.filledFrom).length;
+      }
+    }
+    expect({ sparse, filled }).toEqual(EXPECT.c2.page);
   });
 
   it('C3 price-index heatmap: status, value, colour step, na reason', () => {

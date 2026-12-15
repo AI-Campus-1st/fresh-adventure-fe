@@ -44,6 +44,8 @@ export interface Point {
   status: ValueStatus;
   naReason?: string | null;
   note?: string | null; // tooltip extra text when a value exists (e.g. C1 '거래 없음')
+  /** C2 only: this one-month gap of the line holds another variety's real price (API `variety`), drawn dashed (§5). */
+  filledFrom?: string;
 }
 
 export interface Series {
@@ -77,6 +79,14 @@ export interface MonthlyPriceLineProps extends BaseChartProps {
   unitLabel: string; // '원/' + row unit, e.g. '원/10kg'
   priceDays?: Record<Ym, number | null>; // tooltip '조사 n일'
   footnotes?: string[]; // §5, off-season-only gaps left out; prefixed with the variety when there are several
+}
+
+/** C2 page state when even all varieties together leave months empty (DESIGN §7 자료가 띄엄띄엄인 차트): no chart, one grey line. */
+export interface SparsePriceNotice {
+  coveredMonths: number; // months with a price in any variety
+  totalMonths: number; // months in the chart period
+  seasonLabel: string | null; // BS02 shipping season, BUSINESS_ANALYTICS §4.10 form ('12–5월'); null when not seasonal
+  text: string; // the sentence the page shows instead of the chart (no badge)
 }
 
 /** C3 heatmap cell. */
