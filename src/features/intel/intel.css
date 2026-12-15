@@ -34,6 +34,9 @@
 .kpi__foot { font-size: 12px; color: var(--text-3); }
 .kpi__na { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .kpi__na-reason { font-size: 12.5px; color: var(--text-3); font-style: italic; }
+/* DESIGN §7 계산하지 않는 값: '-' in the value slot, reason sentence always beside it, no badge. */
+.kpi__dash { display: flex; flex-direction: column; gap: 2px; }
+.kpi__dash-reason { font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
 /* A chart that is not drawn (DESIGN §7 자료가 띄엄띄엄인 차트·계산하지 않는 값): one plain sentence, no badge. */
 .chart-block__note { margin: 10px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.6; }
 .na-badge { padding: 1px 8px; border: 1px dashed #cbd5e1; border-radius: var(--radius-pill); background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; }

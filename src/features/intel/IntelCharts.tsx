@@ -87,7 +87,8 @@ interface Props {
 
 /**
  * 비즈니스 분석: monthly volume (C1), monthly price (C2), price-index heatmap with one row (C3).
- * volumeNaReason: BS01 `na_reason` when BS01 is `na` (건고추). C1 then shows N/A and the reason instead of the line:
+ * volumeNaReason: BS01 `na_reason` when BS01 is `na` (건고추). C1 then shows the reason sentence instead of the line, no badge
+ * (DESIGN §7 계산하지 않는 값, main #132):
  * the monthly volumes stay in the API as reference values, but screens do not show them (BUSINESS_ANALYTICS §3.6,
  * DESIGN §16 "마트에 남은 거래량 숫자도 보이지 않음"; main PR #127).
  */
@@ -140,10 +141,7 @@ export function BusinessCharts({
       {volumeNaReason !== null ? (
         <div className="chart-block" data-testid="c1-na">
           <h3 className="chart-block__title">월별 도매 거래량</h3>
-          <p className="kpi__na">
-            <span className="na-badge">N/A</span>
-            {volumeNaReason && <span className="kpi__na-reason">{volumeNaReason}</span>}
-          </p>
+          <p className="chart-block__note">{volumeNaReason}</p>
         </div>
       ) : (
         <Slot title="월별 도매 거래량" loaded={monthly} built={volume}>
