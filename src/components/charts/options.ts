@@ -45,9 +45,22 @@ export interface LineInput {
 export function lineData(s: Series): Array<{ value: number | null; symbol: 'circle' | 'none' }> {
   const isNull = (i: number) => s.points[i]?.value == null; // also true outside the array
   return s.points.map((p, i) => ({
-    value: p.value,
-    symbol: p.value !== null && isNull(i - 1) && isNull(i + 1) ? 'circle' : 'none',
+    value: p.filledFrom ? null : p.value, // a filled month is drawn by the dashed overlay only (fillOverlayData)
+    symbol: p.value !== null && !p.filledFrom && isNull(i - 1) && isNull(i + 1) ? 'circle' : 'none',
   }));
+}
+
+/**
+ * C2 months filled with another variety's price (DESIGN §7, fe #38): the solid line breaks there, and this dashed
+ * overlay joins the month before, the filled month and the month after. null everywhere else; null when nothing is filled.
+ */
+export function fillOverlayData(s: Series): Array<number | null> | null {
+  if (!s.points.some((p) => p.filledFrom)) return null;
+  const keep = new Set<number>();
+  s.points.forEach((p, i) => {
+    if (p.filledFrom) [i - 1, i, i + 1].forEach((j) => keep.add(j));
+  });
+  return s.points.map((p, i) => (keep.has(i) ? p.value : null));
 }
 
 function lineOption({ series, unitLabel, extra }: LineInput): ChartOption {
@@ -78,17 +91,33 @@ function lineOption({ series, unitLabel, extra }: LineInput): ChartOption {
     tooltip: { trigger: 'axis', axisPointer: { type: 'line' }, formatter: tooltipFormatter },
     xAxis: { type: 'category', data: yms, boundaryGap: false },
     yAxis: { type: 'value', name: unitLabel, axisLabel: { formatter: (v: number) => axisNumber(v) } },
-    series: series.map((s) => ({
-      type: 'line' as const,
-      name: s.name,
-      data: lineData(s), // null stays null: an empty point and a break in the line, never 0
-      connectNulls: false,
-      showSymbol: true, // only isolated points carry a marker (lineData); the others have symbol 'none'
-      symbolSize: CHART.hoverRadius * 2,
-      lineStyle: { width: CHART.lineWidth, color: PALETTE[s.slot] },
-      itemStyle: { color: PALETTE[s.slot], borderColor: '#ffffff', borderWidth: 2 },
-      emphasis: { focus: 'none' as const },
-    })),
+    series: series.flatMap((s) => {
+      const line = {
+        type: 'line' as const,
+        name: s.name,
+        data: lineData(s), // null stays null: an empty point and a break in the line, never 0
+        connectNulls: false,
+        showSymbol: true, // only isolated points carry a marker (lineData); the others have symbol 'none'
+        symbolSize: CHART.hoverRadius * 2,
+        lineStyle: { width: CHART.lineWidth, color: PALETTE[s.slot] },
+        itemStyle: { color: PALETTE[s.slot], borderColor: '#ffffff', borderWidth: 2 },
+        emphasis: { focus: 'none' as const },
+      };
+      const fill = fillOverlayData(s);
+      if (!fill) return [line];
+      // Same colour, dashed, no legend entry (not in legend.data) and no tooltip of its own (the formatter reads `series`).
+      const overlay = {
+        type: 'line' as const,
+        name: `${s.name} (다른 품종 가격)`,
+        data: fill,
+        connectNulls: false,
+        showSymbol: false,
+        lineStyle: { width: CHART.lineWidth, color: PALETTE[s.slot], type: 'dashed' as const },
+        itemStyle: { color: PALETTE[s.slot] },
+        emphasis: { focus: 'none' as const },
+      };
+      return [line, overlay];
+    }),
   };
 }
 

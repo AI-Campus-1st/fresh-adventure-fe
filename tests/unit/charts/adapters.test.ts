@@ -12,7 +12,9 @@ import {
   evidenceRowOf,
   isoWeekThursday,
   missingRanges,
+  seasonLabel,
   seasonMonths,
+  sparseMonthlyPrice,
   toCompareBar,
   toMonthlyPrice,
   toMonthlyVolume,
@@ -20,6 +22,7 @@ import {
   toSeasonalityCalendar,
   toSeasonalityInterest,
   toSeasonalityShipping,
+  varietyLabel,
   weekOfMonthLabel,
 } from '../../../src/components/charts/adapters';
 import type {
@@ -162,6 +165,111 @@ describe('C2 toMonthlyPrice', () => {
       meta: priceMeta,
     };
     expect(toMonthlyPrice(resp).map((c) => c.unitLabel)).toEqual(['원/10kg', '원/5kg']);
+  });
+});
+
+describe('C2 one-month gap filled by another variety (DESIGN §7, fe #38)', () => {
+  type Row = [variety: string, ym: string, price: number, days: number];
+  const garlic = (rows: Row[]): PricesMonthlyResponse => ({
+    data: {
+      item_id: 'V07',
+      item_name_ko: '마늘',
+      units: { month_avg: 'krw' },
+      rows: rows.map(([variety, ym, month_avg, price_days]) => ({ variety, ym, month_avg, unit: '20kg', grade: '상품', price_days })),
+    },
+    meta: meta(['KAMIS']),
+  });
+  const P = '깐마늘(대서)(03)';
+  const N = '햇깐마늘(대서)(04)';
+  // zip v4 values: 깐마늘 2025-06 185,573 · 2025-08 152,080; 햇깐마늘 2025-07 154,400 (조사 23일)
+  const base: Row[] = [
+    [P, '2025-06', 185573, 20],
+    [P, '2025-08', 152080, 21],
+    [N, '2025-07', 154400, 23],
+  ];
+
+  it('takes the real price of the other variety, never an average, and drops the donor line used up by fills', () => {
+    const [c] = toMonthlyPrice(garlic(base));
+    expect(c!.series.map((s) => s.name)).toEqual([`마늘 ${P}`]);
+    expect(c!.series[0]!.points[1]).toEqual({
+      ym: '2025-07',
+      value: 154400,
+      status: 'available',
+      note: '7월은 햇깐마늘(대서) 가격이에요',
+      filledFrom: N,
+    });
+    expect(c!.priceDays).toEqual({ '2025-06': 20, '2025-07': 23, '2025-08': 21 }); // single line: the donor's days
+    expect(c!.footnotes).toEqual(['2025-07: 햇깐마늘(대서) 가격으로 이었어요']);
+  });
+
+  it('keeps the donor line when it also has prices outside the gaps', () => {
+    const [c] = toMonthlyPrice(garlic([...base, [N, '2025-08', 150000, 5]]));
+    expect(c!.series.map((s) => s.name)).toEqual([`마늘 ${P}`, `마늘 ${N}`]);
+    expect(c!.series[0]!.points[1]!.note).toBe('7월은 햇깐마늘(대서) 가격이에요 · 조사 23일');
+    expect(c!.priceDays).toBeUndefined();
+    expect(c!.footnotes).toEqual([`${P}: 2025-07: 햇깐마늘(대서) 가격으로 이었어요`, `${N}: 2025-06 데이터 없음`]);
+  });
+
+  it('does not fill a gap of two months, an edge month, or a month no other variety has', () => {
+    const two = toMonthlyPrice(garlic([[P, '2025-05', 1, 1], [P, '2025-08', 1, 1], [N, '2025-06', 2, 1], [N, '2025-07', 2, 1]]))[0]!;
+    expect(two.series[0]!.points.some((p) => p.filledFrom)).toBe(false);
+    const edge = toMonthlyPrice(garlic([[P, '2025-06', 1, 1], [N, '2025-07', 2, 1]]))[0]!;
+    expect(edge.series[0]!.points.some((p) => p.filledFrom)).toBe(false);
+    const none = toMonthlyPrice(garlic([[P, '2025-06', 1, 1], [P, '2025-08', 1, 1]]))[0]!;
+    expect(none.series[0]!.points[1]).toEqual({ ym: '2025-07', value: null, status: 'na', naReason: null });
+  });
+
+  it('two varieties filling each other keep both lines', () => {
+    const c = toMonthlyPrice(garlic([[P, '2025-05', 1, 1], [N, '2025-06', 2, 1], [P, '2025-07', 1, 1], [N, '2025-08', 2, 1], [P, '2025-09', 1, 1], [N, '2025-10', 2, 1]]))[0]!;
+    expect(c.series.map((s) => s.name)).toEqual([`마늘 ${P}`, `마늘 ${N}`]);
+  });
+
+  it('varietyLabel drops the KAMIS code', () => {
+    expect(varietyLabel(N)).toBe('햇깐마늘(대서)');
+    expect(varietyLabel('수박')).toBe('수박');
+  });
+});
+
+describe('C2 sparse prices: no chart, one grey sentence (DESIGN §7, fe #38)', () => {
+  const rows = (yms: string[]): PricesMonthlyResponse => ({
+    data: {
+      item_id: 'F01',
+      item_name_ko: '딸기',
+      units: { month_avg: 'krw' },
+      rows: yms.map((ym) => ({ variety: '설향(00)', ym, month_avg: 1, unit: '2kg', grade: '상품', price_days: 1 })),
+    },
+    meta: meta(['KAMIS']),
+  });
+  const period = { from: '2024-12', to: '2026-11' };
+  const strawberry = ['2024-12', '2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04'];
+
+  it('딸기 11 of 24 months: the sentence with the BS02 season', () => {
+    expect(sparseMonthlyPrice(rows(strawberry), { period, shippingMonths: [12, 1, 2, 3, 4, 5] })).toEqual({
+      coveredMonths: 11,
+      totalMonths: 24,
+      seasonLabel: '12–5월',
+      text: '제철(12–5월)에만 도매가격을 조사해서 24개월 흐름을 보여 드리기엔 자료가 부족해요. 월별 가격 흐름은 아래 월별 가격 지수에서 볼 수 있어요.',
+    });
+  });
+
+  it('every month covered (by any variety): null, the chart is drawn', () => {
+    const all = Array.from({ length: 24 }, (_, i) => `${i === 0 ? '2024' : i <= 12 ? '2025' : '2026'}-${String(i === 0 ? 12 : ((i - 1) % 12) + 1).padStart(2, '0')}`);
+    expect(sparseMonthlyPrice(rows(all), { period })).toBeNull();
+    expect(sparseMonthlyPrice(rows([]), { period })).toBeNull();
+  });
+
+  it('a year-round item with an empty month gets the sentence without a season', () => {
+    expect(sparseMonthlyPrice(rows(['2024-12']), { period, shippingMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] })?.text).toMatch(
+      /^도매가격을 조사하지 않은 달이 있어서 24개월/,
+    );
+  });
+
+  it('seasonLabel in the form of BUSINESS_ANALYTICS §4.10', () => {
+    expect(seasonLabel([7, 8, 9])).toBe('7–9월');
+    expect(seasonLabel([10, 11, 12, 1, 2])).toBe('10–2월');
+    expect(seasonLabel([5])).toBe('5월');
+    expect(seasonLabel([])).toBeNull();
+    expect(seasonLabel(undefined)).toBeNull();
   });
 });
 

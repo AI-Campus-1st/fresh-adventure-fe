@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | CHART_INTERFACE |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | DRAFT |
 | Document Owner | 김민지 |
 | Reviewer | 지혜인 (페이지 통합, J08b) |
@@ -80,6 +80,7 @@ export interface Point {
   status: ValueStatus;
   naReason?: string | null;
   note?: string | null;                 // 값이 있을 때 툴팁 보조 문구 (예: C1 '거래 없음')
+  filledFrom?: string;                  // C2만: 이 달은 다른 품종의 실제 가격으로 이은 1개월 빈칸 (API variety 그대로, §4 C2)
 }
 
 export interface Series {
@@ -128,10 +129,30 @@ export interface MonthlyPriceLineProps extends BaseChartProps {
 ```
 
 - 어댑터: `rows: [{variety, ym, month_avg, unit, grade, price_days}]`를 `variety`로 나눕니다.
-- **품종별 선**(김민지 결정). 대표 품종을 고르거나 품종을 이어 붙이지 않습니다(지표 정의는 BS02 담당 이선진). 지금 마트에서 품종이 둘 이상인 품목은 4개(사과 2, 배추 4, 무 4, 마늘 2)이고, 품목 안에서 단위가 같습니다.
+- **품종별 선**(김민지 결정). 대표 품종을 고르거나 품종을 하나의 가격으로 합치지 않습니다(지표 정의는 BS02 담당 이선진). 예외는 아래 **1개월 빈칸 잇기** 하나입니다. 지금 마트에서 품종이 둘 이상인 품목은 4개(사과 2, 배추 4, 무 4, 마늘 2)이고, 품목 안에서 단위가 같습니다.
 - **단위가 다른 품종은 한 축에 겹치지 않습니다**(DESIGN §8.3 이중 축 금지). 그런 품목이 생기면 품종별로 차트를 나눕니다.
 - 원/kg로 바꾸지 않습니다. `meta.notes`의 "시장 가격 ≠ 매입 원가"를 Caption 아래에 둡니다.
-- 출하 기간이 아닌 달(가격 없음)은 선을 끊습니다(DESIGN §7 일부 기간 결측). 행이 없는 달은 `value = null`, `status = 'na'`입니다(가격 API는 비시즌과 조사 없음을 구분하지 않음).
+- 가격이 없는 달은 선을 끊습니다(DESIGN §7 일부 기간 결측). 행이 없는 달은 `value = null`, `status = 'na'`입니다(가격 API는 비시즌과 조사 없음을 구분하지 않음).
+- **1개월 빈칸 잇기** (DESIGN §7 v0.7.1, fe #38 지혜인 결정): 한 품종 선에서 앞뒤 달은 있고 가운데 한 달만 비었는데, **같은 단위의 다른 품종이 그 달 가격을 갖고 있으면** 그 실제 값을 넣습니다. 앞뒤 평균처럼 없는 값은 만들지 않습니다.
+  - 그 점: `value` = 다른 품종의 `month_avg`, `filledFrom` = 그 품종, `note` = `'7월은 햇깐마늘(대서) 가격이에요'`(품종 이름 끝 KAMIS 코드 `(04)`는 뺌). 품종이 1개면 `priceDays`에 그 품종의 조사 일수, 여러 개면 `note` 뒤에 ` · 조사 n일`.
+  - 그림: 실선은 그 달에서 끊고, 같은 색 **점선**이 앞 달–그 달–뒤 달을 잇습니다(범례 없음). 각주: `'2025-07, 2026-07: 햇깐마늘(대서) 가격으로 이었어요'`(품종이 여러 개면 `'{variety}: '` 접두).
+  - 다른 품종의 가격이 기간 안에서 **모두** 빈칸 잇기에 쓰이면 그 품종 선은 따로 그리지 않습니다(같은 가격이 두 번 나오지 않게). 다른 달 가격도 있으면 그 품종 선은 그대로 둡니다.
+  - 2개월 이상 빈칸, 맨 앞·맨 뒤 달, 다른 품종도 없는 달은 지금처럼 끊고 각주를 답니다.
+  - 지금 마트: 마늘 깐마늘(대서) 7월 ← 햇깐마늘(대서). API 전체 기간(2021–2026) 6칸, 화면 24개월(2024-12–2026-11) 2칸(2025-07 154,400원 조사 23일, 2026-07 154,339원 조사 12일). 햇깐마늘 선은 그리지 않습니다.
+- **자료가 띄엄띄엄인 품목** (DESIGN §7 v0.7.1, fe #38): 품종을 모두 합쳐도 차트 기간 안에 가격이 없는 달이 있으면 C2를 그리지 않습니다. 페이지가 `sparseMonthlyPrice(resp, { period, shippingMonths })`를 먼저 부르고, 결과가 있으면 차트 자리에 `text`를 **회색 문장 한 줄**로 둡니다. **N/A 배지는 붙이지 않습니다**(계산할 수 없는 값이 아니라 자료가 적은 것).
+
+```ts
+export interface SparsePriceNotice {
+  coveredMonths: number;                // 품종을 합쳐 가격이 있는 달 수
+  totalMonths: number;                  // 차트 기간의 달 수
+  seasonLabel: string | null;           // BS02 출하 시기, BUSINESS_ANALYTICS §4.10 형식 ('12–5월'). 시즌 품목이 아니면 null
+  text: string;                         // 차트 대신 보여 줄 문장
+}
+```
+
+  - 문장: `'제철(12–5월)에만 도매가격을 조사해서 24개월 흐름을 보여 드리기엔 자료가 부족해요. 월별 가격 흐름은 아래 월별 가격 지수에서 볼 수 있어요.'` 시즌 품목이 아니면 앞부분이 `'도매가격을 조사하지 않은 달이 있어서'`입니다(지금 마트에는 없음).
+  - `period`·`shippingMonths`는 `toMonthlyPrice`에 넘기는 것과 같은 값을 넘깁니다. 행이 하나도 없으면 `null`이고, 페이지는 지금처럼 '가격 조사 자료가 없어요'를 씁니다.
+  - 지금 마트(화면 24개월): 딸기 11/24, 참외 12, 포도 8, 감귤 11, 복숭아 6, 단감 10. 나머지 10품목은 24/24라 그대로 그립니다(사과·배추·무는 품종을 합치면 24/24).
 - **조사 일수:** 같은 달에도 품종마다 `price_days`가 다릅니다(지금 마트에서 59개 품목·월, 예: 배추). 그래서 품종이 1개일 때만 `priceDays`를 쓰고, 여러 개면 각 점의 `note`에 `'조사 n일'`을 넣습니다.
 - 계열 이름: `item_name_ko + ' ' + variety` (예: `사과 후지(05)`). `grade`는 1차에서 쓰지 않습니다.
 - 어댑터 옵션 `shippingMonths`(`toSeasonalityShipping(item).months`, `/items`): 주면 출하 기간이 아닌 달로만 된 결측 구간을 각주에서 뺍니다(§5). 안 주면 모든 구간을 각주에 넣습니다.
@@ -230,6 +251,8 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | 입력 | 차트 안 | 차트 밖 (페이지) |
 | --- | --- | --- |
 | `value = null`, `status = 'na'` | 점·칸 비움, 툴팁에 `na_reason` | — |
+| 1개월 빈칸을 다른 품종이 채움 (C2) | 그 품종의 실제 값으로 점선 연결, 툴팁·표에 `'7월은 {품종} 가격이에요'`, 각주 `'{달}: {품종} 가격으로 이었어요'` (§4 C2) | — |
+| 품종을 합쳐도 빈 달이 있음 (C2) | 그리지 않음 | 차트 자리에 `sparseMonthlyPrice().text` 회색 문장 한 줄, 배지 없음 (§4 C2) |
 | 연속 결측 구간 | 선 끊기 + 각주 `YYYY-MM~YYYY-MM 데이터 없음` (한 달이면 `YYYY-MM 데이터 없음`, 어댑터가 구간 계산해 `footnotes`로 넘김). 앞뒤가 모두 비어 선이 안 생기는 한 달 값은 점으로 그림. **출하 기간이 아닌 달로만 된 구간은 각주에 넣지 않음** (`/items` `shipping_season` 기준; 시즌 품목은 비시즌 구간이 품종마다 6–7개라 각주가 길어짐) | — |
 | `evidence.status = 'sufficient'` | 없음 | — |
 | `'partial'` | Caption 끝에 `근거 일부 · {evidence_note}`. 단, MK01 지표에서 관측이 다 있고(`coverage_pct = 100`) `caution` 때문에만 생긴 `partial`은 표시하지 않음 (아래 MK01 줄이 우선) | MK01 caution이면 [근거 보기]에 저검색량 문구 |
@@ -244,7 +267,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 - 컴포넌트는 `testId`와 그린 값을 `data-*` 속성으로 남겨 e2e에서 마트와 대조합니다.
   - 그리는 방식: C1·C2·C4는 ECharts(SVG 렌더러), C3·C5는 HTML 표(칸마다 스크린리더 문구와 `data-*`가 필요해서). C1·C2·C4 값은 차트 아래 `표로 보기` 표에 같이 둡니다.
   - 공통: `<figure data-testid data-evidence>` (`data-evidence` = `chart` | `partial` | `insufficient` | `not_applicable`).
-  - C1·C2 표 칸: `data-item`·`data-series`·`data-ym`·`data-status`·`data-value`(null이면 빈 값). C4: 바깥 `data-comparable`, 표 칸 `data-item`·`data-metric`·`data-status`·`data-value`.
+  - C1·C2 표 칸: `data-item`·`data-series`·`data-ym`·`data-status`·`data-value`(null이면 빈 값). C2에서 다른 품종 가격으로 이은 칸은 `data-filled-from`(그 품종)이 붙고, 대사는 그 품종의 API 행과 맞춥니다. C4: 바깥 `data-comparable`, 표 칸 `data-item`·`data-metric`·`data-status`·`data-value`.
   - C3 칸: `data-item`·`data-ym`·`data-status`·`data-value`. C5: 줄 `data-row`(`interest`·`shipping`·`price`), 출하 칸 `data-month`·`data-shipping`, 가격 칸 `data-month`·`data-ym`·`data-status`·`data-value`, 관심 시작 칸 `data-onset`.
 - C5 가격 줄: 16품목 × 12칸 = 192칸(2025-12 ~ 2026-11), `na` 46칸(출하 기간 아님 43 + 조사 가격 없음 3)이 마트 `bs02_price_index_monthly`와 같아야 함 (2026-12-10 마트 기준).
 - **실제 API 대사 테스트** `tests/integration/bi04_reconcile.test.tsx` (data #81, 지혜인 요청): 로컬 Compose API(`BI04_API_URL`, 기본 `http://127.0.0.1:8000` = data `compose.yaml` 백엔드 기본 포트. `BACKEND_PORT`를 바꿨으면 `BI04_API_URL=http://127.0.0.1:18000`처럼 지정) → 어댑터 → 컴포넌트 `data-*`가 API 값 그대로인지 칸마다 보고, 개수는 아래 마트 숫자와 맞춥니다. API가 없으면 건너뜁니다. 마트 CSV는 읽지도 레포에 두지도 않습니다. 품목을 하나씩 불러요(로컬 백엔드 DB 연결 15개).
@@ -252,7 +275,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | 차트 | 기대값 (zip v4, 2026-12-15 마트) |
 | --- | --- |
 | C1 거래량 | 16품목 × 70개월 = 1,120칸 = API 1,117행 + 행 없는 달 0 3칸 (단감 2021-06, 2022-06, 2026-07) |
-| C2 가격 | 차트 16개, 값 951칸 = API 951행, 나머지 칸은 빈 값(`na`) |
+| C2 가격 | API 전체 기간: 차트 16개, API 951행이 모두 그려짐(이은 칸 6 = 마늘 7월 ← 햇깐마늘), 나머지 칸은 빈 값(`na`). 화면 24개월: 조회 불가 6품목(딸기·참외·포도·감귤·복숭아·단감), 이은 칸 2 |
 | C3 히트맵 | 384칸, `na` 90칸 (DESIGN §16.4) |
 | C4 비교 막대 | 지표 3개 × 16 = 48개, `na` 1 (고추 거래 성장률) |
 | C5 계절성 달력 | 가격 192칸, `na` 46칸 (위 줄, DESIGN §16.4), 출하 칸 128개, 관심 시작 줄 없음 (MK02 API 전) |
@@ -268,6 +291,8 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 - KAMIS 가격: 품종별 선 (§4 C2), 조사 일수는 품종이 여러 개면 점마다 (§4 C2)
 - 계절성 달력: C3에 얹지 않고 C5로 따로 (§4 C5, fe #19)
 - 비시즌 구간은 결측 각주에서 뺌 (§5)
+- C2 1개월 빈칸은 다른 품종의 실제 값으로 점선 연결, 그 값을 모두 내준 품종 선은 따로 그리지 않음 (§4 C2, fe #38 지혜인 결정에 맞춤)
+- C2 조회 불가 판단은 어댑터 `sparseMonthlyPrice`가 하고, 문장 표시는 페이지가 함 (§4 C2, fe #38)
 - C3·C5는 ECharts 대신 HTML 표로 그림 (§6)
 
 확인이 필요한 것:
@@ -289,3 +314,4 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | 0.2 | 2026-12-11 | DRAFT | V03 차트 컴포넌트 C1–C5 구현 반영(C5 관심 줄은 MK02 API 전이라 `pending`이면 그리지 않음). C1·C2 `footnotes` prop 추가(결측 각주를 어댑터가 만듦), C2 어댑터 옵션 `shippingMonths`. C5 관심 시작 색 하늘색 → 두더지 갈색(DESIGN v0.6 §8.5). 앞뒤가 빈 한 달 값은 점으로(§5). §6 그리는 방식(C1·C2·C4 ECharts SVG, C3·C5 HTML 표)과 `data-*` 속성 목록. §7 ① `/evidence` 구현됨(be #15) → `evidenceRowOf`. 혜인 리뷰(fe #34) 반영: §1 페이지는 어댑터 결과를 `useMemo`로, 값과 단위는 붙여 씀(`15,920원/kg`), 음수는 모든 단위에서 마이너스 기호 `−` |
 | 0.3 | 2026-12-15 | DRAFT | C3 히트맵 설명 `HEATMAP_NOTE`를 차트에서 빼고 `index.ts`에서 내보냄. 페이지가 제목 옆 ⓘ에 둠(DESIGN §6, data #81 A안, 지혜인 fe #39). 범례의 `빗금 = 가격 조사 없음 (KAMIS)`는 그대로 |
 | 0.4 | 2026-12-15 | DRAFT | §6 실제 API 대사 테스트(`tests/integration/bi04_reconcile.test.tsx`, data #81 지혜인 요청)와 차트별 기대값 표 (zip v4 마트: C1 1,120칸, C2 951값, C3 384/90, C4 48/1, C5 192/46·출하 128, 근거 32). 기본 주소는 Compose 백엔드 기본 포트 `8000`(지혜인 리뷰), 다른 포트는 `BI04_API_URL` |
+| 0.5 | 2026-12-15 | DRAFT | C2 월별 도매 가격 표시 규칙(fe #38, DESIGN §7 v0.7.1 fe #42): 1개월 빈칸을 같은 단위의 다른 품종 실제 값으로 점선 연결(`Point.filledFrom`, 툴팁·각주, 값을 모두 내준 품종 선은 그리지 않음; 평균으로 채우지 않음), 품종을 합쳐도 빈 달이 있으면 차트 대신 회색 문장(`sparseMonthlyPrice`, `SparsePriceNotice`, 배지 없음). §5 두 줄, §6 `data-filled-from`과 C2 기대값(이은 칸 6, 화면 24개월 조회 불가 6품목·이은 칸 2), §7 결정 2개 |

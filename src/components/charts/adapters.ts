@@ -34,6 +34,7 @@ import type {
   SeasonalityShipping,
   Series,
   SlotIndex,
+  SparsePriceNotice,
   ValueStatus,
   Ym,
   YmPeriod,
@@ -295,6 +296,48 @@ export interface MonthlyPriceOptions extends ChartOptions {
   shippingMonths?: number[];
 }
 
+/** KAMIS variety without its code, for sentences: '햇깐마늘(대서)(04)' -> '햇깐마늘(대서)'. */
+export function varietyLabel(variety: string): string {
+  return variety.replace(/\(\d+\)$/, '');
+}
+
+/** Tooltip and table note on a month filled with another variety's price (DESIGN §7, fe #38). */
+export function filledNote(ym: Ym, donorVariety: string): string {
+  return `${parseYm(ym).month}월은 ${varietyLabel(donorVariety)} 가격이에요`;
+}
+
+/** Shipping months as BUSINESS_ANALYTICS §4.10 writes them: '7–9월', '12–5월'; null for none or all 12. */
+export function seasonLabel(months: number[] | undefined): string | null {
+  if (!months || months.length === 0 || months.length >= 12) return null;
+  const first = months[0]!;
+  const last = months[months.length - 1]!;
+  return first === last ? `${first}월` : `${first}–${last}월`;
+}
+
+/**
+ * C2 is not drawn when even all varieties together leave a month of the period without a price (DESIGN §7
+ * 자료가 띄엄띄엄인 차트, fe #38): today the six fruits KAMIS surveys only in season. The page shows `text` in grey
+ * instead of the chart, without a badge. Returns null when the chart is drawn (or when there are no rows at all).
+ * Pass the same `period` and `shippingMonths` as to `toMonthlyPrice`.
+ */
+export function sparseMonthlyPrice(resp: PricesMonthlyResponse, opts: MonthlyPriceOptions = {}): SparsePriceNotice | null {
+  const rows = resp.data.rows;
+  if (rows.length === 0) return null;
+  const period = opts.period ?? periodOf(rows.map((r) => r.ym))!;
+  const yms = monthRange(period.from, period.to);
+  const covered = new Set(rows.map((r) => r.ym));
+  const coveredMonths = yms.filter((ym) => covered.has(ym)).length;
+  if (coveredMonths === yms.length) return null;
+  const season = seasonLabel(opts.shippingMonths);
+  const why = season ? `제철(${season})에만 도매가격을 조사해서` : '도매가격을 조사하지 않은 달이 있어서';
+  return {
+    coveredMonths,
+    totalMonths: yms.length,
+    seasonLabel: season,
+    text: `${why} ${yms.length}개월 흐름을 보여 드리기엔 자료가 부족해요. 월별 가격 흐름은 아래 월별 가격 지수에서 볼 수 있어요.`,
+  };
+}
+
 /**
  * /prices/monthly -> C2, one line per variety.
  *
@@ -304,6 +347,10 @@ export interface MonthlyPriceOptions extends ChartOptions {
  * A variety whose unit changes between rows is a data error and throws. With several groups, `testId` gets `-0`, `-1`, … .
  *
  * Months without a row (off season or no survey) are null / 'na' so the line breaks; never 0.
+ * One-month gap filled by another variety (DESIGN §7, fe #38): when a variety has a price the month before and the
+ * month after, and another variety of the same unit has a price in the gap month, the point takes that real price
+ * with `filledFrom` and a note (drawn dashed, footnoted). No value is ever made up (no averages). A variety whose every
+ * price in the period went into such gaps is not drawn as its own line, so one price is not shown twice (마늘 햇깐마늘).
  * price_days differs between varieties in the same month, so `priceDays` (one value per month) is set only for a
  * single-series chart; with several varieties each available point carries `note: '조사 n일'` instead.
  */
@@ -337,17 +384,47 @@ export function toMonthlyPrice(resp: PricesMonthlyResponse, opts: MonthlyPriceOp
   const yms = monthRange(period.from, period.to);
   const meta = toSourceMeta(resp.meta, period);
 
-  return [...groups].map(([unit, groupVarieties], g) => {
+  return [...groups].map(([unit, allVarieties], g) => {
+    const byVariety = new Map(allVarieties.map((v) => [v, new Map(varieties.get(v)!.map((r) => [r.ym, r]))]));
+
+    // One-month gaps that another variety fills: variety -> ym -> donor variety (first donor in API order).
+    const fills = new Map<string, Map<Ym, string>>();
+    const used = new Set<string>(); // `${donor}|${ym}`
+    for (const v of allVarieties) {
+      const own = byVariety.get(v)!;
+      for (let i = 1; i < yms.length - 1; i++) {
+        const ym = yms[i]!;
+        if (own.has(ym) || !own.has(yms[i - 1]!) || !own.has(yms[i + 1]!)) continue;
+        const donor = allVarieties.find((d) => d !== v && byVariety.get(d)!.has(ym));
+        if (donor === undefined) continue;
+        if (!fills.has(v)) fills.set(v, new Map());
+        fills.get(v)!.set(ym, donor);
+        used.add(`${donor}|${ym}`);
+      }
+    }
+    // A donor whose every price in the period filled a gap has no line of its own (a variety that was filled itself
+    // always keeps its line, so two varieties filling each other can never both disappear).
+    const groupVarieties = allVarieties.filter((v) => {
+      if (fills.has(v)) return true;
+      const inPeriod = yms.filter((ym) => byVariety.get(v)!.has(ym));
+      return inPeriod.length === 0 || !inPeriod.every((ym) => used.has(`${v}|${ym}`));
+    });
+
     const single = groupVarieties.length === 1;
     const priceDays: Record<Ym, number | null> = {};
     const series: Series[] = groupVarieties.map((variety, i) => {
-      const byYm = new Map(varieties.get(variety)!.map((r) => [r.ym, r]));
+      const own = byVariety.get(variety)!;
+      const filled = fills.get(variety);
       const points: Point[] = yms.map((ym) => {
-        const r = byYm.get(ym);
+        const donor = filled?.get(ym);
+        const r = own.get(ym) ?? (donor !== undefined ? byVariety.get(donor)!.get(ym) : undefined);
         if (single) priceDays[ym] = r ? r.price_days : null;
         if (!r) return { ym, value: null, status: 'na', naReason: null };
         const p: Point = { ym, value: r.month_avg, status: 'available' };
-        if (!single) p.note = `조사 ${r.price_days}일`;
+        const notes = [donor !== undefined ? filledNote(ym, donor) : null, single ? null : `조사 ${r.price_days}일`];
+        const note = notes.filter((n): n is string => n !== null).join(' · ');
+        if (note) p.note = note;
+        if (donor !== undefined) p.filledFrom = donor;
         return p;
       });
       return { itemId: data.item_id, name: `${data.item_name_ko} ${variety}`, slot: slotAt(i), points };
@@ -364,9 +441,15 @@ export function toMonthlyPrice(resp: PricesMonthlyResponse, opts: MonthlyPriceOp
       unitLabel,
     };
     if (single) props.priceDays = priceDays;
-    const footnotes = series.flatMap((s, i) =>
-      missingRanges(s.points, opts.shippingMonths).map((r) => (single ? r.label : `${groupVarieties[i]!}: ${r.label}`)),
-    );
+    const footnotes = series.flatMap((s, i) => {
+      const prefix = single ? '' : `${groupVarieties[i]!}: `;
+      const gaps = missingRanges(s.points, opts.shippingMonths).map((r) => `${prefix}${r.label}`);
+      // One line per donor: '2025-07, 2026-07: 햇깐마늘(대서) 가격으로 이었어요'
+      const byDonor = new Map<string, Ym[]>();
+      for (const p of s.points) if (p.filledFrom) byDonor.set(p.filledFrom, [...(byDonor.get(p.filledFrom) ?? []), p.ym]);
+      const joined = [...byDonor].map(([donor, months]) => `${prefix}${months.join(', ')}: ${varietyLabel(donor)} 가격으로 이었어요`);
+      return [...gaps, ...joined];
+    });
     if (footnotes.length > 0) props.footnotes = footnotes;
     return props;
   });

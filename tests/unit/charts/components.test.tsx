@@ -150,6 +150,50 @@ describe('C2 MonthlyPriceLine', () => {
   });
 });
 
+describe('C2 one-month gap filled by another variety', () => {
+  const filled: MonthlyPriceLineProps = {
+    meta: meta('KAMIS', '2025-06', '2025-08'),
+    ariaLabel: '마늘 월평균 도매가격',
+    unitLabel: '원/20kg',
+    priceDays: { '2025-06': 20, '2025-07': 23, '2025-08': 21 },
+    footnotes: ['2025-07: 햇깐마늘(대서) 가격으로 이었어요'],
+    series: [
+      {
+        itemId: 'V07',
+        name: '마늘 깐마늘(대서)(03)',
+        slot: 0,
+        points: [
+          { ym: '2025-06', value: 185573, status: 'available' },
+          { ym: '2025-07', value: 154400, status: 'available', note: '7월은 햇깐마늘(대서) 가격이에요', filledFrom: '햇깐마늘(대서)(04)' },
+          { ym: '2025-08', value: 152080, status: 'available' },
+        ],
+      },
+    ],
+  };
+
+  it('option: the solid line breaks at the filled month, a dashed overlay joins it, no extra legend', () => {
+    const o = priceLineOption(filled) as {
+      series: Array<{ name: string; data: unknown[]; lineStyle: { type?: string; color: string } }>;
+      legend: { show: boolean };
+    };
+    expect(o.series).toHaveLength(2);
+    expect((o.series[0]!.data as Array<{ value: number | null }>).map((d) => d.value)).toEqual([185573, null, 152080]);
+    expect(o.series[1]!.data).toEqual([185573, 154400, 152080]);
+    expect(o.series[1]!.lineStyle.type).toBe('dashed');
+    expect(o.series[1]!.lineStyle.color).toBe(o.series[0]!.lineStyle.color);
+    expect(o.legend.show).toBe(false);
+  });
+
+  it('table: real value, the variety it came from, its survey days, and the footnote', () => {
+    const html = renderToStaticMarkup(<MonthlyPriceLine {...filled} />);
+    expect(html).toContain('data-filled-from="햇깐마늘(대서)(04)"');
+    expect(html).toContain('154,400원/20kg');
+    expect(html).toContain('7월은 햇깐마늘(대서) 가격이에요 · 조사 23일');
+    expect(html).toContain('2025-07: 햇깐마늘(대서) 가격으로 이었어요');
+    expect(count(html, /data-filled-from/g)).toBe(1);
+  });
+});
+
 // ---- C3 ----
 
 const cell = (ym: string, indexPct: number | null, naReason: string | null = null): HeatmapCell => ({
