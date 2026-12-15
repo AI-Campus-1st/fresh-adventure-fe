@@ -21,6 +21,10 @@ export function heatCellClass(cell: HeatmapCell, breaks: readonly [number, numbe
   return cell.status === 'na' || cell.indexPct === null ? 'fa-hm-na' : `fa-hm-${heatStep(cell.indexPct, breaks)}`;
 }
 
+/**
+ * How to read the hatched months. The page shows it behind the ⓘ next to the chart title (DESIGN §6, data #81 A안,
+ * fe #39); the chart does not draw it. The legend keeps '빗금 = 가격 조사 없음 (KAMIS)' because that is a source note.
+ */
 export const HEATMAP_NOTE =
   "가격 조사가 없는 달은 KAMIS 기준이에요. 브리핑 '제철' 배지는 도매시장 출하 물량 기준이라 둘이 다를 수 있어요(예: 수박).";
 
@@ -33,12 +37,7 @@ export function PriceIndexHeatmap(props: PriceIndexHeatmapProps) {
       ariaLabel={props.ariaLabel}
       testId={props.testId}
       evidence={props.evidence}
-      legend={
-        <>
-          <HeatLegend breaks={breaks} />
-          <p className="fa-chart__note">{HEATMAP_NOTE}</p>
-        </>
-      }
+      legend={<HeatLegend breaks={breaks} />}
     >
       <div className="fa-scroll">
         <table className="fa-heatmap">

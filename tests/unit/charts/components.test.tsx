@@ -8,6 +8,7 @@ import { CompareBar } from '../../../src/components/charts/CompareBar';
 import { MonthlyPriceLine } from '../../../src/components/charts/MonthlyPriceLine';
 import { MonthlyVolumeLine } from '../../../src/components/charts/MonthlyVolumeLine';
 import { barExtent, barSlotText, compareBarOption, escapeHtml, priceLineOption, volumeLineOption } from '../../../src/components/charts/options';
+import { HEATMAP_NOTE } from '../../../src/components/charts';
 import { PriceIndexHeatmap } from '../../../src/components/charts/PriceIndexHeatmap';
 import { SeasonalityCalendar } from '../../../src/components/charts/SeasonalityCalendar';
 import type {
@@ -187,11 +188,15 @@ describe('C3 PriceIndexHeatmap', () => {
     expect(html).toContain('fa-heatmap__cell fa-hm-na" title="2025-02 · 출하 기간 아님"');
   });
 
-  it('month header marks the year change; legend and fixed note', () => {
+  it('month header marks the year change; legend keeps the source note', () => {
     expect(html).toContain('>24.12<');
     expect(html).toContain('>25.1<');
     expect(html).toContain('빗금 = 가격 조사 없음 (KAMIS)');
-    expect(html).toContain('브리핑 &#x27;제철&#x27; 배지는 도매시장 출하 물량 기준'); // React escapes the quote
+  });
+
+  it('HEATMAP_NOTE is exported for the page ⓘ, not drawn by the chart (data #81 A안)', () => {
+    expect(HEATMAP_NOTE).toContain("브리핑 '제철' 배지는 도매시장 출하 물량 기준");
+    expect(html).not.toContain('도매시장 출하 물량 기준');
   });
 });
 

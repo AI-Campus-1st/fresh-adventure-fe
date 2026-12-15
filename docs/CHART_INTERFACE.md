@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Document | CHART_INTERFACE |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | DRAFT |
 | Document Owner | 김민지 |
 | Reviewer | 지혜인 (페이지 통합, J08b) |
 | Repository | `fresh-adventure-fe` |
 | Path | `docs/CHART_INTERFACE.md` |
-| Last Updated | 2026-12-11 |
+| Last Updated | 2026-12-15 |
 
 차트 컴포넌트(김민지)와 페이지(지혜인) 사이의 props 약속입니다(TEAM_ROLES §7.4, ROADMAP V02). 모양 규칙(색·축·툴팁·결측 표시 모양)은 [DESIGN](DESIGN.md) §7·§8을 따르고 여기서 다시 정하지 않습니다. 필드 이름은 API_SPEC v0.2(main #94)와 DATA_SPEC §5·§7(data)을 그대로 씁니다.
 
@@ -156,6 +156,7 @@ export interface PriceIndexHeatmapProps extends BaseChartProps {
 
 - 행 순서 = 선택 칩 순서. 행마다 24칸, 같은 `ym` 열에 맞춥니다.
 - `status = 'na'` 칸은 회색 빗금(DESIGN §8.4). 툴팁: `YYYY-MM · 지수 n` 또는 `YYYY-MM · 출하 기간 아님`.
+- 범례: 색 단계와 `빗금 = 가격 조사 없음 (KAMIS)`(출처 표시라 차트에 둠). 빗금 읽는 법 `HEATMAP_NOTE`는 차트가 그리지 않고 내보내기만 하며, 페이지가 차트 제목 옆 ⓘ에 둡니다(DESIGN §6, data #81 A안, fe #39).
 - BI04 기준: 16품목 384칸, `na` 90칸(출하 기간 아님 86 + 조사 가격 없음 4)이 마트와 같아야 함(TEST_PLAN BI04).
 
 ### C4 `CompareBar` — 후보 간 한 지표 비교
@@ -274,3 +275,4 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | 0.1 | 2026-12-10 | DRAFT | 첫 초안: 1차 차트 4개(C1–C4), 공통 타입, 차트별 props, 상태별 표시(BI03), BI04 연결. 결정 2개(거래량 톤, 품종별 선), 열린 질문 4개(fe #19–#22). 기준: API_SPEC v0.2(main #94 head `704bd72`), DATA_SPEC v0.2 §5·§7, DESIGN v0.5(fe #18 head `7b2e2c5`). 리뷰 중 반영: 히트맵 경계값 확정(fe #21, 이선진); 지혜인 리뷰(fe #23) — C1 빠진 달 = 0·'거래 없음'(단감 원본 0건 확인), C4 `comparable` prop·MK01 caution `partial` 우선순위·`insufficient`는 그 막대만, C3 `naReason` 마트 값 그대로, C2 `unitLabel`·`source`는 어댑터가 만듦; fe #19 1차 제외·fe #20 확인. 어댑터 초안 반영: C5 계절성 달력 추가(fe #19, 출하·관심 2줄, 가격은 C3 1행), C2 조사 일수는 품종이 여러 개면 점마다, 비시즌 구간은 결측 각주에서 뺌, 백엔드와 맞출 것 4개(§7) |
 | 0.1 | 2026-12-10 | DRAFT | DESIGN §8.5·§14.4 변경 반영(fe #26, fe #18 `78d4106`): C5 아래 C3 1행 없음, 관심 시작 칸 색·`weekLabel`·`onsetDate`, 리포트 시즌 띠 `variant: 'band'`. C4 관심 막대 이름 '지속 관심 (3개월)'. C5 `가격 (최근 12개월)` 줄 `price: HeatmapCell[]` 추가(calendar만, band 제외), BI04 192칸·`na` 46칸 (DESIGN §8.5 fe #27, 지혜인). C5 `breaks?` 추가(어댑터 fe #29 리뷰, 지혜인) |
 | 0.2 | 2026-12-11 | DRAFT | V03 차트 컴포넌트 C1–C5 구현 반영(C5 관심 줄은 MK02 API 전이라 `pending`이면 그리지 않음). C1·C2 `footnotes` prop 추가(결측 각주를 어댑터가 만듦), C2 어댑터 옵션 `shippingMonths`. C5 관심 시작 색 하늘색 → 두더지 갈색(DESIGN v0.6 §8.5). 앞뒤가 빈 한 달 값은 점으로(§5). §6 그리는 방식(C1·C2·C4 ECharts SVG, C3·C5 HTML 표)과 `data-*` 속성 목록. §7 ① `/evidence` 구현됨(be #15) → `evidenceRowOf`. 혜인 리뷰(fe #34) 반영: §1 페이지는 어댑터 결과를 `useMemo`로, 값과 단위는 붙여 씀(`15,920원/kg`), 음수는 모든 단위에서 마이너스 기호 `−` |
+| 0.3 | 2026-12-15 | DRAFT | C3 히트맵 설명 `HEATMAP_NOTE`를 차트에서 빼고 `index.ts`에서 내보냄. 페이지가 제목 옆 ⓘ에 둠(DESIGN §6, data #81 A안, 지혜인 fe #39). 범례의 `빗금 = 가격 조사 없음 (KAMIS)`는 그대로 |
