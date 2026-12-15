@@ -15,3 +15,5 @@
 | `page_facing_up.png` | 구역: 근거 문서 |
 | `flashlight.png` | 구역: 리서치 이력·근거 |
 | `light_bulb.png` | 구역: AI 해석 (LLM 연결 후) |
+| `rocket.png` | 브리핑 카드: 관심 급상승 |
+| `chart_increasing.png` | 브리핑 카드: 거래·관심 동시 성장 |

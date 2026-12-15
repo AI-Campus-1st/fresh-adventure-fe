@@ -1,0 +1,71 @@
+/* AI 소싱 briefing and question box (DESIGN v0.7.1 §14.1, §15.1; ported from prototype-v2 v2.css and mascot.css). */
+.brief-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.brief-head h2 { margin: 0; font-size: 14px; color: var(--mole-700); }
+.brief-head .info-pop { order: 2; flex: 0 0 100%; max-width: none; box-sizing: border-box; margin: 2px 0 0; }
+.brief-head .brief-week { order: 1; }
+.brief-week { font-size: 12.5px; color: var(--text-3); }
+.brief-example { margin: 10px 0 0; font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
+.demo-tag { display: inline-block; margin-right: 6px; font-size: 11px; font-weight: 700; color: #92400e; background: #fef3c7; border: 1px solid #fcd34d; border-radius: var(--radius-pill); padding: 1px 8px; }
+.brief-summary { margin: 12px 0 14px; font-size: 15px; font-weight: 600; color: var(--text); line-height: 1.55; }
+.brief-foot { margin: 10px 0 0; font-size: 12.5px; }
+
+.as-link { border: 0; background: none; padding: 0; font: inherit; color: var(--mole-700); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Signal cards: same height, up to 3 item rows, fixed order. */
+.sig-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sig-card { display: flex; flex-direction: column; width: 100%; padding: 14px 16px 12px; border: 1px solid var(--border); border-radius: 16px; background: #fff; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.sig-card:hover { border-color: var(--lime-500); box-shadow: 0 4px 16px rgba(72, 65, 63, .08); transform: translateY(-1px); }
+.sig-card:focus-visible { outline: 2px solid var(--mole-700); outline-offset: 2px; }
+.sig-card h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 15px; }
+.sig-icon { width: 28px; height: 28px; flex: none; }
+.sig-top { list-style: none; margin: 0; padding: 0; }
+.sig-top li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.sig-top li:last-child { border-bottom: 0; }
+.sig-nm { font-weight: 600; }
+.sig-val { color: var(--mole-700); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; }
+.sig-empty { display: block; padding: 8px 0; color: var(--text-3); font-size: 13px; line-height: 1.6; }
+.ship-badge { display: inline-block; margin-left: 4px; font-size: 11.5px; font-weight: 600; color: #166534; background: #dcfce7; border-radius: 6px; padding: 1px 6px; cursor: help; white-space: nowrap; vertical-align: middle; }
+.ship-badge.end { color: #9a3412; background: #ffedd5; }
+
+/* Opened detail. */
+.sig-expanded { padding: 14px 20px 18px; border: 1px solid var(--lime-500); border-radius: 16px; background: #fff; outline: none; }
+.sig-exp-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 1px solid var(--border); }
+.sig-tabs { display: flex; gap: 2px; overflow-x: auto; }
+.sig-tabs button { padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-weight: 500; color: var(--text-2); white-space: nowrap; cursor: pointer; }
+.sig-tabs button:hover { color: var(--text); }
+.sig-tabs button.active { color: var(--text); border-bottom-color: var(--mole-700); font-weight: 700; }
+.sig-close { margin-bottom: 6px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: #fff; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.sig-exp-title { margin: 14px 0 4px; font-size: 17px; }
+.sig-basis { margin: 0 0 10px; font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
+.sig-none { margin: 8px 0; padding: 12px 14px; border-radius: 12px; background: var(--cream-50); color: var(--text-2); font-size: 13.5px; }
+.sig-notes { margin: 12px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--text-2); line-height: 1.7; }
+.sig-gaps { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.8; }
+.sig-group td { padding-top: 14px; font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--cream-50); }
+.sig-judge td { color: var(--text-2); }
+.boundary, .sig-caution { display: block; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.boundary { color: #92400e; }
+.sig-caution { color: var(--text-2); font-weight: 500; }
+
+/* Question box. */
+.ask-zone { margin: 32px auto 0; max-width: 1040px; }
+.ask-title { margin: 0 0 10px; font-size: 18px; color: var(--mole-700); }
+.ask { padding: 12px 16px; border: 2px solid var(--lime-300); border-radius: 18px; background: #fff; }
+.ask textarea { display: block; width: 100%; border: 0; resize: vertical; font: inherit; font-size: 16px; line-height: 1.5; color: var(--text); background: transparent; outline: none; }
+.suggest-line { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
+.suggest-x { border: 0; background: none; font-size: 16px; color: var(--text-3); cursor: pointer; }
+.ask-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; color: var(--text-3); }
+.send-btn { padding: 8px 16px; border: 1px solid var(--lime-300); border-radius: var(--radius-pill); background: var(--lime-300); color: var(--mole-700); font: inherit; font-weight: 700; cursor: pointer; }
+.send-btn:disabled { cursor: not-allowed; opacity: .55; }
+.ask-qs { margin-top: 12px; text-align: center; color: var(--text-3); }
+.ask-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.ask-chip { padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: #fff; font: inherit; font-size: 13.5px; color: var(--text); cursor: pointer; }
+.ask-chip:hover { background: var(--lime-50); border-color: var(--lime-300); }
+
+@media (max-width: 900px) {
+  .sig-cards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sig-card { transition: none; }
+  .sig-card:hover { transform: none; }
+}

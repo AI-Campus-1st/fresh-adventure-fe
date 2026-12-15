@@ -1,7 +1,15 @@
 // AI 소싱 (DESIGN v0.7 §14.1): a big mole waits behind the weekly briefing card and asks the page question in a
 // speech bubble. Only its head and shoulders show above the card; its paws are drawn in front, resting on the edge.
-// The briefing comes from GET /v1/briefing (MK04), which the backend has not implemented yet (2026-12-11).
+// The briefing comes from GET /v1/briefing (MK04). Until the backend serves it, the recorded example is shown with a
+// "예시 데이터" tag (features/briefing/briefingExample.ts).
+import { useState } from 'react';
 import { Mole } from '../components/common/Mole';
+import { AskZone } from '../features/briefing/AskZone';
+import { BriefingZone } from '../features/briefing/BriefingZone';
+import { chipQuestions, SIGNAL_TITLE, type SignalKey } from '../features/briefing/signals';
+import { useBriefing } from '../features/briefing/useBriefing';
+import '../features/intel/intel.css';
+import '../features/briefing/briefing.css';
 
 /** Paws on the card edge, drawn in front of the card (same coordinates as the mole, prototype-v2). */
 function Paws() {
@@ -18,6 +26,9 @@ function Paws() {
 }
 
 export function AiSourcingPage() {
+  const load = useBriefing();
+  const [open, setOpen] = useState<SignalKey | null>(null);
+  const briefing = load.state === 'ok' ? load.body.data : null;
   return (
     <div className="ai-page">
       <div className="brief-wrap">
@@ -29,11 +40,21 @@ export function AiSourcingPage() {
           <p>이번 주 브리핑을 확인하고, 궁금한 품목과 시장을 질문하세요.</p>
         </header>
         <Paws />
-        <section className="brief-zone" aria-labelledby="brief-title">
-          <h2 id="brief-title">이번 주 브리핑</h2>
-          <p className="muted">브리핑 API가 준비되면 여기에 이번 주 신호 카드가 나와요.</p>
-        </section>
+        {load.state === 'ok' ? (
+          <BriefingZone briefing={load.body.data} isExample={load.source === 'example'} open={open} onOpen={setOpen} />
+        ) : (
+          <section className="brief-zone" aria-labelledby="brief-title">
+            <h2 id="brief-title">이번 주 브리핑</h2>
+            <p className="muted" role={load.state === 'error' ? 'alert' : undefined}>
+              {load.state === 'error' ? `브리핑을 불러오지 못했어요 (${load.message})` : '이번 주 브리핑을 불러오는 중이에요.'}
+            </p>
+          </section>
+        )}
       </div>
+      <AskZone
+        chipsLabel={open ? `'${SIGNAL_TITLE[open]}' 브리핑으로 질문하기` : '이번 주 브리핑으로 질문하기'}
+        questions={briefing ? chipQuestions(open, briefing) : []}
+      />
     </div>
   );
 }
