@@ -8,3 +8,11 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 .skip-link { position: absolute; left: 8px; top: -48px; padding: 8px 12px; background: var(--mole-700); color: #fff; border-radius: var(--radius-sm); z-index: 10; }
 .skip-link:focus { top: 8px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* ⓘ 설명 (DESIGN v0.7 §6, components/common/InfoTitle.tsx): button sized to the title text (diameter ≈ 1.05 × the
+   title font: 1.35em × .78em), box under the title; every box opens when printing. */
+.info-btn { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; margin-left: .3em; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: #fff; color: var(--text-2); font: inherit; font-size: .78em; font-weight: 500; line-height: 1; vertical-align: .08em; cursor: pointer; }
+.info-btn:hover, .info-btn[aria-expanded="true"] { border-color: var(--mole-700); color: var(--mole-700); }
+.info-pop { margin: 6px 0 10px; padding: 10px 14px; max-width: 72ch; background: #fff; border: 1px solid var(--border-strong); border-radius: 12px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.info-pop[hidden] { display: none; }
+@media print { .info-btn { display: none; } .info-pop[hidden] { display: block; } }

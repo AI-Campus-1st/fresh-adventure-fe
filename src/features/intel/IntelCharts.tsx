@@ -23,6 +23,8 @@ import {
   type PriceIndexMonthlyResponse,
   type PricesMonthlyResponse,
 } from '../../components/charts';
+import { HEATMAP_NOTE } from '../../components/charts/PriceIndexHeatmap';
+import { InfoTitle } from '../../components/common/InfoTitle';
 import type { Loaded } from '../../hooks/useApi';
 
 type Built<P> = { ok: true; props: P } | { ok: false; message: string } | null;
@@ -35,7 +37,9 @@ function build<P>(make: () => P): Built<P> {
   }
 }
 
-function Slot<P>({ title, loaded, built, children }: { title: string; loaded: Loaded<unknown>; built: Built<P>; children: (p: P) => ReactNode }) {
+type SlotInfo = { label: string; content: ReactNode };
+
+function Slot<P>({ title, info, loaded, built, children }: { title: string; info?: SlotInfo; loaded: Loaded<unknown>; built: Built<P>; children: (p: P) => ReactNode }) {
   let body: ReactNode;
   if (loaded.state === 'loading' || loaded.state === 'idle') body = <p className="muted small">불러오는 중…</p>;
   else if (loaded.state === 'error') body = <p className="load-error">{title}을(를) 불러오지 못했어요. ({loaded.message})</p>;
@@ -44,7 +48,11 @@ function Slot<P>({ title, loaded, built, children }: { title: string; loaded: Lo
   else body = children(built.props);
   return (
     <div className="chart-block">
-      <h3 className="chart-block__title">{title}</h3>
+      {info ? (
+        <InfoTitle className="chart-block__title" title={title} label={info.label} info={info.content} />
+      ) : (
+        <h3 className="chart-block__title">{title}</h3>
+      )}
       {body}
     </div>
   );
@@ -144,7 +152,8 @@ export function BusinessCharts({
       <Slot title="월별 도매 가격" loaded={prices} built={price}>
         {(list) => (list.length === 0 ? <p className="muted small">가격 조사 자료가 없어요.</p> : list.map((p) => <MonthlyPriceLine key={p.testId ?? p.unitLabel} {...p} />))}
       </Slot>
-      <Slot title="월별 가격 지수" loaded={index} built={heat}>
+      {/* How to read the heatmap folds behind the title ⓘ (DESIGN §6; data #81 A안: the chart exports HEATMAP_NOTE, the page shows it). */}
+      <Slot title="월별 가격 지수" info={{ label: '월별 가격 지수 설명', content: HEATMAP_NOTE }} loaded={index} built={heat}>
         {(p) => <PriceIndexHeatmap {...p} />}
       </Slot>
     </>
