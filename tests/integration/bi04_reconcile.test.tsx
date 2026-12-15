@@ -1,0 +1,267 @@
+// BI04 / D22v: live API -> chart adapters -> rendered components. Every drawn cell must carry the API value as it
+// came (nothing recomputed), and the counts must match the mart numbers in CHART_INTERFACE §6 and DESIGN §16.4.
+// Needs the local Compose backend (fresh-adventure-data, `docker compose up -d`); skipped when it does not answer.
+// Mart CSV files are not read and not kept in this repository. Base URL: BI04_API_URL (default http://127.0.0.1:18000).
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  CompareBar,
+  MonthlyPriceLine,
+  MonthlyVolumeLine,
+  PriceIndexHeatmap,
+  SeasonalityCalendar,
+  evidenceRowOf,
+  toCompareBar,
+  toMonthlyPrice,
+  toMonthlyVolume,
+  toPriceIndexHeatmap,
+  toSeasonalityCalendar,
+  type EvidenceResponse,
+  type ItemsResponse,
+  type MarketMonthlyResponse,
+  type PriceIndexMonthlyResponse,
+  type PricesMonthlyResponse,
+} from '../../src/components/charts';
+import { heatStep } from '../../src/components/charts/theme';
+
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const BASE = (env.BI04_API_URL ?? 'http://127.0.0.1:18000').replace(/\/$/, '');
+
+async function apiUp(): Promise<boolean> {
+  try {
+    return (await fetch(`${BASE}/v1/health/db`, { signal: AbortSignal.timeout(2000) })).ok;
+  } catch {
+    return false;
+  }
+}
+const UP = await apiUp();
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}/v1${path}`);
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+// Mart numbers (zip v4, 2026-12-15): CHART_INTERFACE §6, DESIGN §16.4.
+const EXPECT = {
+  items: 16,
+  c1: { cells: 1120, rows: 1117, zeroMonths: 3 }, // 16 × 70 months; 단감 2021-06, 2022-06, 2026-07 have no trade
+  c2: { charts: 16, values: 951 },
+  c3: { cells: 384, na: 90 },
+  c4: { bars: 48, na: 1 }, // 3 metrics × 16; 고추 growth is na
+  c5: { price: 192, priceNa: 46, shipping: 128 },
+  evidence: { charts: 32 }, // C1 (bs01) + C2 (bs02) per item
+};
+const BREAKS = [85, 95, 105, 115] as const;
+const EVIDENCE_KIND: Record<string, string> = { sufficient: 'chart', partial: 'partial', insufficient: 'insufficient', not_applicable: 'not_applicable' };
+
+type Cell = Record<string, string>;
+function cells(html: string): Cell[] {
+  return [...html.matchAll(/<td ([^>]*)>/g)].map((m) =>
+    Object.fromEntries([...m[1]!.matchAll(/([a-zA-Z-]+)="([^"]*)"/g)].map((a) => [a[1]!, a[2]!])),
+  );
+}
+const same = (got: string | undefined, want: number | null) => (want === null ? got === '' : got !== '' && Math.abs(Number(got) - want) < 1e-9);
+
+interface Item {
+  id: string;
+  name: string;
+  monthly: MarketMonthlyResponse;
+  prices: PricesMonthlyResponse;
+  index: PriceIndexMonthlyResponse;
+  evidence: EvidenceResponse;
+  market: Parameters<typeof toCompareBar<'growth_pct'>>[0][number]['resp'];
+  interest: Parameters<typeof toCompareBar<'interest_growth_yoy_rel_pct'>>[0][number]['resp'];
+  volatility: Parameters<typeof toCompareBar<'cv_pct'>>[0][number]['resp'];
+}
+
+describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () => {
+  let items: ItemsResponse;
+  let data: Item[];
+
+  beforeAll(async () => {
+    items = await get<ItemsResponse>('/items');
+    data = [];
+    // One item at a time (7 requests each): the local backend is a single worker.
+    for (const it of items.data) {
+      data.push(
+        await (async () => {
+        const p = `/items/${it.item_id}`;
+        const [monthly, prices, index, evidence, market, interest, volatility] = await Promise.all([
+          get<MarketMonthlyResponse>(`${p}/market/monthly`),
+          get<PricesMonthlyResponse>(`${p}/prices/monthly`),
+          get<PriceIndexMonthlyResponse>(`${p}/price-index/monthly`),
+          get<EvidenceResponse>(`${p}/evidence`),
+          get<Item['market']>(`${p}/market`),
+          get<Item['interest']>(`${p}/interest`),
+          get<Item['volatility']>(`${p}/price-volatility`),
+        ]);
+        return { id: it.item_id, name: it.item_name_ko, monthly, prices, index, evidence, market, interest, volatility };
+        })(),
+      );
+    }
+  }, 60_000);
+
+  it('16 items', () => {
+    expect(data).toHaveLength(EXPECT.items);
+  });
+
+  it('C1 monthly volume: API rows as tonnes, months without a row are 0 (거래 없음)', () => {
+    let n = 0;
+    let zero = 0;
+    let rows = 0;
+    const bad: string[] = [];
+    for (const d of data) {
+      const byYm = new Map(d.monthly.data.rows.map((r) => [r.ym, r.volume_kg === null ? null : r.volume_kg / 1000]));
+      rows += byYm.size;
+      const drawn = cells(renderToStaticMarkup(<MonthlyVolumeLine {...toMonthlyVolume(d.monthly)} />)).filter((c) => c['data-ym']);
+      for (const c of drawn) {
+        const want = byYm.has(c['data-ym']!) ? byYm.get(c['data-ym']!)! : 0;
+        if (!byYm.has(c['data-ym']!)) zero++;
+        if (!same(c['data-value'], want) || c['data-status'] !== 'available') bad.push(`${d.id} ${c['data-ym']}`);
+        n++;
+      }
+    }
+    expect(bad).toEqual([]);
+    expect({ cells: n, rows, zeroMonths: zero }).toEqual(EXPECT.c1);
+  });
+
+  it('C2 monthly price: every API row drawn once with its value, other cells empty', () => {
+    let charts = 0;
+    let values = 0;
+    const bad: string[] = [];
+    for (const d of data) {
+      const want = new Map(d.prices.data.rows.map((r) => [`${d.name} ${r.variety}|${r.ym}`, r.month_avg]));
+      const seen = new Set<string>();
+      for (const props of toMonthlyPrice(d.prices)) {
+        charts++;
+        for (const c of cells(renderToStaticMarkup(<MonthlyPriceLine {...props} />)).filter((x) => x['data-ym'])) {
+          const key = `${c['data-series']}|${c['data-ym']}`;
+          const w = want.get(key) ?? null;
+          if (w !== null) seen.add(key);
+          if (!same(c['data-value'], w) || c['data-status'] !== (w === null ? 'na' : 'available')) bad.push(`${d.id} ${key}`);
+        }
+      }
+      if (seen.size !== want.size) bad.push(`${d.id} drawn ${seen.size}/${want.size}`);
+      values += seen.size;
+    }
+    expect(bad).toEqual([]);
+    expect({ charts, values }).toEqual(EXPECT.c2);
+  });
+
+  it('C3 price-index heatmap: status, value, colour step, na reason', () => {
+    let n = 0;
+    let na = 0;
+    const bad: string[] = [];
+    for (let g = 0; g < data.length; g += 4) {
+      const group = data.slice(g, g + 4);
+      const rows = new Map(group.flatMap((d) => d.index.data.rows.map((r) => [`${d.id}|${r.ym}`, r] as const)));
+      const html = renderToStaticMarkup(<PriceIndexHeatmap {...toPriceIndexHeatmap(group.map((d) => d.index))} />);
+      for (const c of cells(html).filter((x) => x['data-ym'])) {
+        const where = `${c['data-item']} ${c['data-ym']}`;
+        const r = rows.get(`${c['data-item']}|${c['data-ym']}`);
+        if (!r) {
+          bad.push(`${where} no API row`);
+          continue;
+        }
+        const cls = c['class'] ?? '';
+        const colour = r.status === 'na' ? cls.includes('fa-hm-na') : cls.includes(`fa-hm-${heatStep(r.index_pct!, [...BREAKS])}`);
+        const reason = r.status !== 'na' || (c['title'] ?? '').endsWith(r.na_reason ?? '');
+        if (c['data-status'] !== r.status || !same(c['data-value'], r.index_pct) || !colour || !reason) bad.push(where);
+        n++;
+        if (r.status === 'na') na++;
+      }
+    }
+    expect(bad).toEqual([]);
+    expect({ cells: n, na }).toEqual(EXPECT.c3);
+  });
+
+  it('C4 compare bars: growth, relative interest, volatility as the API sends them', () => {
+    const metrics = [
+      ['growth_pct', (d: Item) => d.market, 'status'],
+      ['interest_growth_yoy_rel_pct', (d: Item) => d.interest, 'rel_status'],
+      ['cv_pct', (d: Item) => d.volatility, 'status'],
+    ] as const;
+    let n = 0;
+    let na = 0;
+    const bad: string[] = [];
+    for (const [metric, resp, statusCol] of metrics) {
+      for (let g = 0; g < data.length; g += 4) {
+        const group = data.slice(g, g + 4);
+        const props = toCompareBar(
+          group.map((d) => ({ resp: resp(d), evidenceRows: d.evidence.data.rows })) as Parameters<typeof toCompareBar>[0],
+          metric,
+        );
+        for (const c of cells(renderToStaticMarkup(<CompareBar {...props} />)).filter((x) => x['data-metric'])) {
+          const d = group.find((x) => x.id === c['data-item'])!;
+          const api = resp(d).data as unknown as Record<string, unknown>;
+          const want = (api[metric] as number | null) ?? null;
+          if (c['data-status'] !== api[statusCol] || !same(c['data-value'], want)) bad.push(`${metric} ${d.id}`);
+          n++;
+          if (c['data-status'] === 'na') na++;
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+    expect({ bars: n, na }).toEqual(EXPECT.c4);
+  });
+
+  it('C5 seasonality calendar: last 12 index months, shipping months, interest row hidden until MK02 API', () => {
+    let price = 0;
+    let priceNa = 0;
+    let shipping = 0;
+    const bad: string[] = [];
+    for (const d of data) {
+      const item = items.data.find((i) => i.item_id === d.id)!;
+      const all = cells(renderToStaticMarkup(<SeasonalityCalendar {...toSeasonalityCalendar({ item, itemsMeta: items.meta, priceIndex: d.index })} />));
+      const last12 = new Map(d.index.data.rows.slice(-12).map((r) => [r.ym, r]));
+      for (const c of all.filter((x) => x['data-ym'])) {
+        const r = last12.get(c['data-ym']!);
+        if (!r || r.month !== Number(c['data-month']) || c['data-status'] !== r.status || !same(c['data-value'], r.index_pct)) {
+          bad.push(`${d.id} ${c['data-ym']}`);
+          continue;
+        }
+        price++;
+        if (r.status === 'na') priceNa++;
+      }
+      const s = item.shipping_season;
+      const want = new Set<number>();
+      if (s && s.status === 'available') {
+        if (s.season_type === 'year_round') for (let k = 1; k <= 12; k++) want.add(k);
+        else for (let k = s.season_start_month!; ; k = (k % 12) + 1) {
+          want.add(k);
+          if (k === s.season_end_month) break;
+        }
+      }
+      const got = new Set(all.filter((x) => x['data-shipping'] === 'true').map((x) => Number(x['data-month'])));
+      if (got.size !== want.size || [...want].some((k) => !got.has(k))) bad.push(`${d.id} shipping`);
+      if (all.some((x) => x['data-onset'] === 'true')) bad.push(`${d.id} interest row drawn`);
+      shipping += got.size;
+    }
+    expect(bad).toEqual([]);
+    expect({ price, priceNa, shipping }).toEqual(EXPECT.c5);
+  });
+
+  it('evidence badge on C1 (bs01) and C2 (bs02) follows /evidence', () => {
+    let n = 0;
+    const bad: string[] = [];
+    for (const d of data) {
+      const pairs: Array<[string, string]> = [
+        ['bs01', renderToStaticMarkup(<MonthlyVolumeLine {...toMonthlyVolume(d.monthly, { evidence: evidenceRowOf(d.evidence, 'bs01') })} />)],
+        ...toMonthlyPrice(d.prices, { evidence: evidenceRowOf(d.evidence, 'bs02') }).map(
+          (p) => ['bs02', renderToStaticMarkup(<MonthlyPriceLine {...p} />)] as [string, string],
+        ),
+      ];
+      for (const [ind, html] of pairs) {
+        const row = evidenceRowOf(d.evidence, ind)!;
+        const got = /data-evidence="([a-z_]+)"/.exec(html)?.[1];
+        if (got !== EVIDENCE_KIND[row.evidence_status]) bad.push(`${d.id} ${ind}`);
+        if (row.evidence_status === 'partial' && !html.includes('근거 일부')) bad.push(`${d.id} ${ind} caption`);
+        n++;
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(n).toBe(EXPECT.evidence.charts);
+  });
+});
