@@ -62,7 +62,8 @@ function volumeInWindow(resp: MarketMonthlyResponse, span: { from: string; to: s
   if (last === null || last >= span.to) return props;
   const [series] = props.series;
   const points = series.points.map((p) => (p.ym > last ? { ym: p.ym, value: null, status: 'na' as const, naReason: '월별 자료 없음' } : p));
-  const footnotes = [...missingRanges(points).map((r) => r.label), `월별 거래량 자료는 ${last}까지 들어와 있어요.`];
+  // The trailing run after `last` is said once by the sentence below, so only gaps up to `last` are listed (fe #37 review).
+  const footnotes = [...missingRanges(points.filter((p) => p.ym <= last)).map((r) => r.label), `월별 거래량 자료는 ${last}까지 들어와 있어요.`];
   return { ...props, series: [{ ...series, points }], footnotes };
 }
 

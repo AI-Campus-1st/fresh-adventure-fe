@@ -24,12 +24,18 @@ export function period(from: string | null, to: string | null): string {
   return from && to ? `${from} ~ ${to}` : '';
 }
 
-/** BS02 shipping season (DESIGN §14.3 출하 시기). A season across the year end has start > end. */
+/**
+ * BS02 shipping season in the form of BUSINESS_ANALYTICS §4.10 "Product Intelligence display": `7–9월` (en dash),
+ * `연중 출하`, and `-` for 고추 (`na`) or no row. A season across the year end has start > end (`12–5월`).
+ * The "· 지금 제철" / "· 지금 제철 끝물" suffix follows the briefing badge rule, so it waits for the briefing API
+ * instead of being judged here (fe #37 review, 민지).
+ */
 export function shippingText(s: ShippingSeasonApi | null): string {
-  if (!s || s.status === 'na') return '—';
+  if (!s || s.status === 'na') return '-';
   if (s.season_type === 'year_round') return '연중 출하';
-  if (s.season_start_month && s.season_end_month) return `${s.season_start_month}월 ~ ${s.season_end_month}월`;
-  return '—';
+  const { season_start_month: from, season_end_month: to } = s;
+  if (from && to) return from === to ? `${from}월` : `${from}–${to}월`;
+  return '-';
 }
 
 /** DQ01 evidence status (DATA_SPEC §7) in the words of DESIGN §7. */
