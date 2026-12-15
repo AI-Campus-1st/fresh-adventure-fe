@@ -4,6 +4,7 @@
 // a message instead of breaking the whole page.
 import { useMemo, type ReactNode } from 'react';
 import {
+  HEATMAP_NOTE,
   MonthlyPriceLine,
   MonthlyVolumeLine,
   PriceIndexHeatmap,
@@ -23,7 +24,6 @@ import {
   type PriceIndexMonthlyResponse,
   type PricesMonthlyResponse,
 } from '../../components/charts';
-import { HEATMAP_NOTE } from '../../components/charts/PriceIndexHeatmap';
 import { InfoTitle } from '../../components/common/InfoTitle';
 import type { Loaded } from '../../hooks/useApi';
 
@@ -153,7 +153,7 @@ export function BusinessCharts({
         {(list) => (list.length === 0 ? <p className="muted small">가격 조사 자료가 없어요.</p> : list.map((p) => <MonthlyPriceLine key={p.testId ?? p.unitLabel} {...p} />))}
       </Slot>
       {/* How to read the heatmap folds behind the title ⓘ (DESIGN §6; data #81 A안: the chart exports HEATMAP_NOTE, the page shows it). */}
-      <Slot title="월별 가격 지수" info={{ label: '월별 가격 지수 설명', content: HEATMAP_NOTE }} loaded={index} built={heat}>
+      <Slot title="월별 가격 지수" info={{ label: '설명 보기', content: HEATMAP_NOTE }} loaded={index} built={heat}>
         {(p) => <PriceIndexHeatmap {...p} />}
       </Slot>
     </>
