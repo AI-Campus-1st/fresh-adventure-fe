@@ -35,20 +35,30 @@
 .empty-scene .fa-empty { width: 100%; max-width: 560px; height: auto; margin-bottom: 18px; }
 .empty-scene p { margin: 0; max-width: 40ch; font-size: 15px; color: var(--text-2); }
 
-/* AI 소싱: mole behind the briefing with a speech bubble (DESIGN §14.1). */
-.ai-hero { display: flex; align-items: flex-end; gap: 20px; margin-bottom: -24px; padding-left: 24px; }
-.ai-hero-mole { flex: none; position: relative; z-index: 0; }
-.ai-bubble { position: relative; margin-bottom: 44px; padding: 16px 22px; background: #fff; border: 1.5px solid var(--lime-300); border-radius: var(--radius); box-shadow: 0 2px 0 var(--lime-100); }
-.ai-bubble h1 { font-size: 26px; color: var(--mole-700); }
-.ai-bubble p { margin: 6px 0 0; color: var(--text-2); }
-.ai-brief { position: relative; z-index: 1; background: var(--lime-50); border: 1px solid var(--lime-100); border-radius: var(--radius); padding: 22px 24px; }
-.ai-brief h2 { font-size: 14px; color: var(--mole-700); }
+/* AI 소싱 (DESIGN v0.7 §14.1, prototype-v2 mascot.css): mole behind the briefing card, paws in front, speech bubble.
+   margin-top puts the top of the helmet (resting) level with the top of the service name in the sidebar. */
+.brief-wrap { position: relative; margin-top: 131.5px; }
+.brief-zone { position: relative; z-index: 1; background: var(--lime-50); border: 1px solid var(--lime-100); border-radius: var(--radius); padding: 18px 20px 16px; }
+.brief-zone h2 { font-size: 14px; color: var(--mole-700); }
+.brief-mole { position: absolute; left: 24px; top: -142px; width: 180px; height: 214px; z-index: 0; pointer-events: none; }
+.brief-mole .fa-mole { width: 180px; height: 214px; transform-origin: 50% 100%; animation: fa-peek 5s ease-in-out infinite; }
+.brief-paws { position: absolute; left: 24px; top: -142px; width: 180px; height: 214px; z-index: 2; pointer-events: none; overflow: visible; }
+@keyframes fa-peek { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-5px) rotate(-2deg); } 90% { transform: translateY(0) rotate(1deg); } }
+.mole-say { position: absolute; left: 224px; top: -136px; z-index: 1; max-width: calc(100% - 240px); background: #fff; border: 1.5px solid var(--lime-300); border-radius: 22px; padding: 14px 22px 15px; box-shadow: 0 2px 0 var(--lime-100), 0 8px 24px rgba(72, 65, 63, .08); }
+.mole-say::before, .mole-say::after { content: ""; position: absolute; top: 34px; width: 0; height: 0; border-style: solid; }
+.mole-say::before { left: -14px; border-width: 9px 14px 9px 0; border-color: transparent var(--lime-300) transparent transparent; }
+.mole-say::after { left: -11px; border-width: 8px 12px 8px 0; border-color: transparent #fff transparent transparent; }
+.mole-say h1 { font-size: 26px; color: var(--mole-700); }
+.mole-say p { margin: 4px 0 0; color: var(--text-2); }
 
 @media (max-width: 900px) {
   .app { display: block; }
   .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
   .main { padding: 20px 16px 48px; }
   .page-head { flex-direction: column; align-items: flex-start; }
-  .ai-hero-mole { width: 110px; height: 110px; }
-  .ai-bubble h1 { font-size: 20px; }
+  .brief-mole, .brief-paws { display: none; }
+  .brief-wrap { margin-top: 0; }
+  .mole-say { position: static; max-width: none; background: none; border: 0; box-shadow: none; padding: 0; margin-bottom: 20px; }
+  .mole-say::before, .mole-say::after { display: none; }
+  .mole-say h1 { font-size: 20px; }
 }

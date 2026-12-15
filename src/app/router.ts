@@ -1,5 +1,5 @@
 // Hash routing (J08b, 2026-12-11 decision: no router library yet; TECHSTACK lists none).
-// Addresses look like `#/intel/garlic`. Hash URLs need no server rewrite rules, so they work on any static host.
+// Addresses look like `#/intel/F01`. Hash URLs need no server rewrite rules, so they work on any static host.
 import { useEffect, useState } from 'react';
 
 export type RouteName = 'ai' | 'intel' | 'compare' | 'review' | 'favorites' | 'history' | 'notFound';
@@ -12,8 +12,8 @@ export interface Route {
 
 const NAMES: ReadonlySet<string> = new Set(['ai', 'intel', 'compare', 'review', 'favorites', 'history']);
 const WITH_ITEM: ReadonlySet<string> = new Set(['intel', 'review']);
-// Item IDs come from the API (`item_id`, lowercase English with digits, `_` or `-`).
-const ITEM_ID = /^[a-z0-9_-]+$/;
+// Item IDs come from the API (`item_id`, e.g. `F01`, `V08`: letters, digits, `_` or `-`).
+const ITEM_ID = /^[A-Za-z0-9_-]+$/;
 
 /** Turn a location hash into a route. An empty hash is the home screen (AI 소싱). */
 export function parseHash(hash: string): Route {
@@ -32,7 +32,7 @@ export function parseHash(hash: string): Route {
   return ITEM_ID.test(id) ? { name: head as RouteName, itemId: id } : { name: 'notFound', itemId: null };
 }
 
-/** Build the hash for a route, for links: `href={toHash('intel', 'garlic')}`. */
+/** Build the hash for a route, for links: `href={toHash('intel', 'F01')}`. */
 export function toHash(name: Exclude<RouteName, 'notFound'>, itemId?: string | null): string {
   return itemId ? `#/${name}/${encodeURIComponent(itemId)}` : `#/${name}`;
 }

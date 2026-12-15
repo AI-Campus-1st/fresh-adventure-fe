@@ -15,14 +15,14 @@ describe('parseHash', () => {
   });
 
   it('reads an item on 상품 인텔리전스 and 도입 검토', () => {
-    expect(parseHash('#/intel/garlic')).toEqual({ name: 'intel', itemId: 'garlic' });
-    expect(parseHash('#/review/strawberry/')).toEqual({ name: 'review', itemId: 'strawberry' });
+    expect(parseHash('#/intel/F01')).toEqual({ name: 'intel', itemId: 'F01' });
+    expect(parseHash('#/review/V08/')).toEqual({ name: 'review', itemId: 'V08' });
   });
 
   it('rejects unknown screens, extra segments and odd item IDs', () => {
     expect(parseHash('#/nope').name).toBe('notFound');
-    expect(parseHash('#/compare/garlic').name).toBe('notFound');
-    expect(parseHash('#/intel/garlic/extra').name).toBe('notFound');
+    expect(parseHash('#/compare/F01').name).toBe('notFound');
+    expect(parseHash('#/intel/F01/extra').name).toBe('notFound');
     expect(parseHash('#/intel/<script>').name).toBe('notFound');
     expect(parseHash('#/intel/%E0%A4%A').name).toBe('notFound');
   });
@@ -30,8 +30,8 @@ describe('parseHash', () => {
 
 describe('toHash', () => {
   it('builds links that parseHash reads back', () => {
-    expect(toHash('intel', 'garlic')).toBe('#/intel/garlic');
+    expect(toHash('intel', 'F01')).toBe('#/intel/F01');
     expect(toHash('history')).toBe('#/history');
-    expect(parseHash(toHash('review', 'onion'))).toEqual({ name: 'review', itemId: 'onion' });
+    expect(parseHash(toHash('review', 'V05'))).toEqual({ name: 'review', itemId: 'V05' });
   });
 });
