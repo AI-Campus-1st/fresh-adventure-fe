@@ -5,7 +5,7 @@ import './charts.css';
 export { CompareBar } from './CompareBar';
 export { MonthlyPriceLine } from './MonthlyPriceLine';
 export { MonthlyVolumeLine } from './MonthlyVolumeLine';
-export { PriceIndexHeatmap } from './PriceIndexHeatmap';
+export { HEATMAP_NOTE, PriceIndexHeatmap } from './PriceIndexHeatmap';
 export { SeasonalityCalendar } from './SeasonalityCalendar';
 export * from './adapters';
 export type * from './types';
