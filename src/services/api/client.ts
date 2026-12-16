@@ -37,9 +37,10 @@ async function readBody<T>(res: Response): Promise<T> {
     let code: string | null = null;
     let message = `HTTP ${res.status}`;
     try {
-      const body = (await res.json()) as { error?: { code?: string; message?: string } };
-      code = body.error?.code ?? null;
-      message = body.error?.message ?? message;
+      // API_SPEC §4 (be app/core/errors.py): { code, message, request_id } at the top level.
+      const body = (await res.json()) as { code?: string; message?: string };
+      code = body.code ?? null;
+      message = body.message ?? message;
     } catch {
       // Body is not JSON; keep the status message.
     }
