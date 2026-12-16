@@ -1,5 +1,5 @@
 // Briefing signal labels, card order and the example questions under the question box (DESIGN v0.7.1 §14.1).
-// Card titles follow the DESIGN §15.1 wireframe and prototype-v2; main #136 may rename them (one place to change).
+// Card titles follow DESIGN v0.7 §6 (short names, main #136); one place to change.
 import type { BriefingData } from '../../services/api/briefingTypes';
 import { josa } from './format';
 
@@ -25,8 +25,14 @@ export const SIGNAL_ICON: Partial<Record<SignalKey, string>> = {
 
 /** PRD §3 empty-signal copy, one wording for every signal. */
 export const EMPTY_SIGNAL = '이번 주에는 이 조건에 맞는 품목이 없어요. [근거 보기]에서 품목별 값을 확인할 수 있어요.';
-/** PRD §3 surge-not-computed copy. */
+/** PRD §3 surge-not-computed copy: fallback when the API sends no `na_reason`. */
 export const SURGE_NOT_COMPUTED = '비교할 품목이 부족해 이번 주는 계산하지 않았어요';
+const NOT_COMPUTED = '이번 주는 계산하지 않았어요';
+
+/** Sentence for a signal with status `na`: the API `na_reason` as is, else the fixed fallback. */
+export function naText(key: SignalKey, b: BriefingData): string {
+  return b[key].na_reason ?? (key === 'interest_surge' ? SURGE_NOT_COMPUTED : NOT_COMPUTED);
+}
 
 const dot = (names: string[]) => names.join('·');
 

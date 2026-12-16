@@ -5,7 +5,7 @@ import type { BriefingData } from '../../services/api/briefingTypes';
 import { signedPct } from '../intel/format';
 import { multipleText, SEASON_BADGE_HELP, SEASON_BADGE_TEXT, weekLabel, weeksAheadText } from './format';
 import { SignalDetail } from './SignalDetail';
-import { CARD_ORDER, EMPTY_SIGNAL, SIGNAL_ICON, SIGNAL_TITLE, SURGE_NOT_COMPUTED, type SignalKey } from './signals';
+import { CARD_ORDER, EMPTY_SIGNAL, SIGNAL_ICON, SIGNAL_TITLE, naText, type SignalKey } from './signals';
 
 /** PRD §3: tab header (accepted 2026-12-02) and ⓘ detail, folded together behind the ⓘ (DESIGN v0.7 §14.1). */
 const BRIEF_INFO =
@@ -45,7 +45,7 @@ function cardRows(key: SignalKey, b: BriefingData): Row[] {
 
 function SignalCard({ k, b, onOpen }: { k: SignalKey; b: BriefingData; onOpen: () => void }) {
   const rows = cardRows(k, b);
-  const notComputed = k === 'interest_surge' && b.interest_surge.status === 'not_computed';
+  const na = b[k].status === 'na';
   const icon = SIGNAL_ICON[k];
   return (
     <button type="button" className={`sig-card sig-${k}`} onClick={onOpen} aria-label={`${SIGNAL_TITLE[k]} 브리핑 상세 보기`}>
@@ -70,7 +70,7 @@ function SignalCard({ k, b, onOpen }: { k: SignalKey; b: BriefingData; onOpen: (
           ))}
         </ul>
       ) : (
-        <span className="sig-empty">{notComputed ? SURGE_NOT_COMPUTED : EMPTY_SIGNAL}</span>
+        <span className="sig-empty">{na ? naText(k, b) : EMPTY_SIGNAL}</span>
       )}
     </button>
   );

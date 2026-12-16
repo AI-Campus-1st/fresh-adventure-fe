@@ -1,6 +1,7 @@
 // GET /v1/briefing response (MK04 briefing signals). PROVISIONAL: the backend has not implemented this endpoint yet
 // (2026-12-15). Field names follow the prose in API_SPEC §2 (`GET /v1/briefing` row) and MARKETING_ANALYTICS §5;
-// align them with the backend schema when it lands. Screens only display these values; selection, ranks, boundary
+// align them with the backend schema when it lands. Agreed with 김한승 on fe #46 (2026-12-16): signals as object keys,
+// status `available`/`empty`/`na` with `na_reason`, `not_judged` as is, `caution` on surge items. Screens only display these values; selection, ranks, boundary
 // flags and multiples are computed by the backend (CLAUDE.md, MARKETING_ANALYTICS §5).
 import type { ApiEnvelope } from '../../components/charts/apiTypes';
 
@@ -21,12 +22,17 @@ export interface MonthRange {
   to: string;
 }
 
-/** `empty`: no item qualifies (PRD §3 empty signal). `not_computed`: interest surge failed the minimum-item rule. */
-export type SignalStatus = 'available' | 'empty' | 'not_computed';
+/**
+ * `empty`: no item qualifies (PRD §3 empty signal). `na`: the signal was not computed this week (for example, interest
+ * surge failed the minimum-item rule); the reason comes in `na_reason`, like other APIs and marts (김한승, fe #46).
+ */
+export type SignalStatus = 'available' | 'empty' | 'na';
 
 interface SignalBase {
   rule_version: string;
   status: SignalStatus;
+  /** Sentence shown when `status` is `na`; null otherwise. */
+  na_reason: string | null;
 }
 
 /** 관심 급상승 (MARKETING_ANALYTICS §5.2.1). */
@@ -41,6 +47,9 @@ export interface SurgeSignal extends SignalBase {
       /** Step-3 value from 1.6 to below 1.7: shown in the detail only. */
       boundary: boolean;
       season_badge: 'in_season' | 'season_end' | null;
+      /** Low-volume `caution` on the base period (`mk_weekly_surge`): detail only. §5.2.1 excludes caution items from
+       * selection, so a card item normally has false. */
+      caution: boolean;
     }
   >;
 }

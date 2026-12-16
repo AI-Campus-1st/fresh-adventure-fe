@@ -21,6 +21,7 @@ export const BRIEFING_EXAMPLE: BriefingBody = {
       signal_id: 'interest_surge',
       rule_version: 'MARKETING_ANALYTICS v0.11 §5.2.1',
       status: 'empty',
+      na_reason: null,
       reference_weeks: { from: '2026-11-30', to: '2026-12-07' },
       items: [],
     },
@@ -28,6 +29,7 @@ export const BRIEFING_EXAMPLE: BriefingBody = {
       signal_id: 'upcoming_season',
       rule_version: 'MARKETING_ANALYTICS v0.11 §5.2.2',
       status: 'available',
+      na_reason: null,
       reference_week: '2026-12-07',
       items: [
         {
@@ -54,6 +56,7 @@ export const BRIEFING_EXAMPLE: BriefingBody = {
       signal_id: 'growth_with_interest',
       rule_version: 'MARKETING_ANALYTICS v0.11 §5.1',
       status: 'available',
+      na_reason: null,
       market_period: { from: '2025-11', to: '2026-10' },
       interest_period: { from: '2026-08', to: '2026-10' },
       items: [
@@ -75,6 +78,7 @@ export const BRIEFING_EXAMPLE: BriefingBody = {
       signal_id: 'evidence_gap',
       rule_version: 'MARKETING_ANALYTICS v0.11 §5.2.3',
       status: 'available',
+      na_reason: null,
       items: [
         { item_id: 'V08', item_name_ko: '고추', rule: 2, missing: '거래·관심 동시 성장: 시장 성장률 값이 없어 판단할 수 없어요' },
         { item_id: 'V02', item_name_ko: '미나리', rule: 1, missing: '거래·관심 동시 성장: 관심도 근거가 일부예요(저검색량)' },

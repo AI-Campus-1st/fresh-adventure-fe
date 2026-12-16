@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { BRIEFING_EXAMPLE } from '../../../src/features/briefing/briefingExample';
 import { BriefingZone } from '../../../src/features/briefing/BriefingZone';
 import { monthSpan, shippingMonthsText, weekLabel, weeksAheadText, weekSpan } from '../../../src/features/briefing/format';
-import { chipQuestions, EMPTY_SIGNAL, questionsFor } from '../../../src/features/briefing/signals';
+import { chipQuestions, EMPTY_SIGNAL, questionsFor, SURGE_NOT_COMPUTED } from '../../../src/features/briefing/signals';
 import { SignalDetail } from '../../../src/features/briefing/SignalDetail';
 import type { BriefingData } from '../../../src/services/api/briefingTypes';
 
@@ -71,7 +71,7 @@ describe('BriefingZone', () => {
       interest_surge: {
         ...b.interest_surge,
         status: 'available',
-        items: [{ item_id: 'F06', item_name_ko: '감귤', rank: 1, multiple: 2.21, boundary: false, season_badge: 'in_season' }],
+        items: [{ item_id: 'F06', item_name_ko: '감귤', rank: 1, multiple: 2.21, boundary: false, season_badge: 'in_season', caution: false }],
       },
     };
     const h = renderToStaticMarkup(<BriefingZone briefing={withSurge} isExample={false} open={null} onOpen={noop} />);
@@ -81,7 +81,39 @@ describe('BriefingZone', () => {
   });
 });
 
+describe('BriefingZone na', () => {
+  it('shows the API na_reason on the card when a signal was not computed, and the PRD copy when none is sent', () => {
+    const na = (reason: string | null): BriefingData => ({ ...b, interest_surge: { ...b.interest_surge, status: 'na', na_reason: reason, items: [] } });
+    const h1 = renderToStaticMarkup(<BriefingZone briefing={na('비교할 품목이 9개뿐이라 계산하지 않았어요')} isExample={false} open={null} onOpen={noop} />);
+    expect(h1).toContain('비교할 품목이 9개뿐이라 계산하지 않았어요');
+    const h2 = renderToStaticMarkup(<BriefingZone briefing={na(null)} isExample={false} open={null} onOpen={noop} />);
+    expect(h2).toContain(SURGE_NOT_COMPUTED);
+  });
+});
+
 describe('SignalDetail', () => {
+  it('shows the low-volume note for a surge item with caution, in the detail only', () => {
+    const withCaution: BriefingData = {
+      ...b,
+      interest_surge: {
+        ...b.interest_surge,
+        status: 'available',
+        items: [{ item_id: 'V02', item_name_ko: '미나리', rank: 1, multiple: 1.8, boundary: false, season_badge: null, caution: true }],
+      },
+    };
+    const d = renderToStaticMarkup(<SignalDetail briefing={withCaution} open="interest_surge" onTab={noop} onClose={noop} />);
+    expect(d).toContain('관심도가 평소보다 낮은 시기와 비교해서 값이 크게 흔들릴 수 있어요');
+    const card = renderToStaticMarkup(<BriefingZone briefing={withCaution} isExample={false} open={null} onOpen={noop} />);
+    expect(card).not.toContain('흔들릴 수 있어요');
+  });
+
+  it('shows the na_reason in a detail tab when that signal was not computed', () => {
+    const na: BriefingData = { ...b, upcoming_season: { ...b.upcoming_season, status: 'na', na_reason: 'MK02 자료가 없어 계산하지 않았어요', items: [] } };
+    const h = renderToStaticMarkup(<SignalDetail briefing={na} open="upcoming_season" onTab={noop} onClose={noop} />);
+    expect(h).toContain('MK02 자료가 없어 계산하지 않았어요');
+    expect(h).not.toContain('이번 주에는 이 조건에 맞는 품목이 없어요.');
+  });
+
   it('puts the boundary item, low-volume note and the item that cannot be judged in the growth tab', () => {
     const h = renderToStaticMarkup(<SignalDetail briefing={b} open="growth_with_interest" onTab={noop} onClose={noop} />);
     expect(h).toContain('경계 품목 · 값이 0에 가까워 다음 계산에서 바뀔 수 있어요');

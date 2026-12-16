@@ -15,7 +15,7 @@ import {
   weekSpan,
   weeksAheadText,
 } from './format';
-import { SIGNAL_TITLE, SURGE_NOT_COMPUTED, TAB_ORDER, type SignalKey } from './signals';
+import { SIGNAL_TITLE, TAB_ORDER, naText, type SignalKey } from './signals';
 
 const BOUNDARY_GROWTH = '경계 품목 · 값이 0에 가까워 다음 계산에서 바뀔 수 있어요';
 const BOUNDARY_SURGE = '경계 품목 · 기준(1.6배)에 가까워 다음 주 계산에서 빠질 수 있어요';
@@ -31,8 +31,8 @@ function SurgeBody({ b }: { b: BriefingData }) {
       <p className="sig-basis">
         기준: 다른 품목 대비 관심의 최근 2주 평균 ÷ 직전 12주 평균 1.6배 이상 · {weekSpan(s.reference_weeks)}
       </p>
-      {s.status === 'not_computed' ? (
-        <p className="sig-none">{SURGE_NOT_COMPUTED}</p>
+      {s.status === 'na' ? (
+        <p className="sig-none">{naText('interest_surge', b)}</p>
       ) : s.items.length === 0 ? (
         <p className="sig-none">{NO_ITEMS}</p>
       ) : (
@@ -54,7 +54,10 @@ function SurgeBody({ b }: { b: BriefingData }) {
                   </td>
                   <td className="num">{multipleText(i.multiple)}</td>
                   <td>{i.season_badge ? `${SEASON_BADGE_TEXT[i.season_badge]} · ${SEASON_BADGE_HELP[i.season_badge]}` : '-'}</td>
-                  <td>{i.boundary ? <span className="boundary">{BOUNDARY_SURGE}</span> : null}</td>
+                  <td>
+                    {i.boundary ? <span className="boundary">{BOUNDARY_SURGE}</span> : null}
+                    {i.caution ? <span className="sig-caution">{LOW_VOLUME}</span> : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -77,7 +80,9 @@ function SeasonBody({ b }: { b: BriefingData }) {
       <p className="sig-basis">
         기준: 예년에 관심이 오르기 시작한 주(과거 연도 중앙값)가 앞으로 1~12주 안 · {weekLabel(s.reference_week)} 기준
       </p>
-      {s.items.length === 0 ? (
+      {s.status === 'na' ? (
+        <p className="sig-none">{naText('upcoming_season', b)}</p>
+      ) : s.items.length === 0 ? (
         <p className="sig-none">{NO_ITEMS}</p>
       ) : (
         <div className="table-wrap">
@@ -126,7 +131,9 @@ function GrowthBody({ b }: { b: BriefingData }) {
         기준: 도매 거래량 성장률 &gt; 0 이고 관심(다른 품목 대비) &gt; 0, 관심 높은 순 최대 3개 · 시장 {monthSpan(s.market_period)}
         (12개월) · 관심 {monthSpan(s.interest_period)}(3개월)
       </p>
-      {s.items.length === 0 && s.not_judged.length === 0 ? (
+      {s.status === 'na' ? (
+        <p className="sig-none">{naText('growth_with_interest', b)}</p>
+      ) : s.items.length === 0 && s.not_judged.length === 0 ? (
         <p className="sig-none">{NO_ITEMS}</p>
       ) : (
         <div className="table-wrap">
@@ -185,7 +192,9 @@ function GapBody({ b }: { b: BriefingData }) {
   return (
     <>
       <p className="sig-basis">기준: 이번 주 다른 신호에 오른 품목 중 근거가 일부이거나 부족한 품목, 판단할 수 없는 품목</p>
-      {s.items.length === 0 ? (
+      {s.status === 'na' ? (
+        <p className="sig-none">{naText('evidence_gap', b)}</p>
+      ) : s.items.length === 0 ? (
         <p className="sig-none">{NO_ITEMS}</p>
       ) : (
         <ul className="sig-gaps">
