@@ -16,7 +16,7 @@ import type { BriefingBody } from '../../services/api/briefingTypes';
 export const BRIEFING_EXAMPLE: BriefingBody = {
   data: {
     reference_week: '2026-12-07',
-    summary: '이번 주는 다른 품목보다 관심이 갑자기 늘어난 품목이 없어요. 양파·미나리·무는 거래와 관심이 함께 늘고 있어요.',
+    summary: '양파·미나리·무는 거래가 늘고, 관심도 다른 품목보다 높아요.',
     interest_surge: {
       signal_id: 'interest_surge',
       rule_version: 'MARKETING_ANALYTICS v0.11 §5.2.1',
@@ -80,8 +80,8 @@ export const BRIEFING_EXAMPLE: BriefingBody = {
       status: 'available',
       na_reason: null,
       items: [
-        { item_id: 'V08', item_name_ko: '고추', rule: 2, missing: '거래·관심 동시 성장: 시장 성장률 값이 없어 판단할 수 없어요' },
-        { item_id: 'V02', item_name_ko: '미나리', rule: 1, missing: '거래·관심 동시 성장: 관심도 근거가 일부예요(저검색량)' },
+        { item_id: 'V08', item_name_ko: '고추', rule: 2, missing: '거래 성장·관심 우위: 시장 성장률 값이 없어 판단할 수 없어요' },
+        { item_id: 'V02', item_name_ko: '미나리', rule: 1, missing: '거래 성장·관심 우위: 관심도 근거가 일부예요(저검색량)' },
       ],
     },
   },

@@ -118,7 +118,7 @@
 
   /* ================================================================
    * 3. Briefing signals (display rules over the synthetic data)
-   *    성장·관심 동반 상승 (§5.1), 관심 급상승 (§5.2.1), 다가오는 시즌 (§5.2.2) follow MARKETING_ANALYTICS v0.8.
+   *    거래 성장·관심 우위 (§5.1, main #152), 관심 급상승 (§5.2.1), 다가오는 시즌 (§5.2.2) follow MARKETING_ANALYTICS v0.8.
    *    근거 보강 필요 still uses a demo definition (DQ01 pending).
    * ================================================================ */
   function buildSignals() {
@@ -147,12 +147,12 @@
         items: season, judge: [],
         row: i => `예년 ${i.onset.week}주부터 관심 상승 · ${onsetText(i)}`, val: i => onsetText(i),
         questions: [`다가오는 시즌 품목(${names(season)})의 준비 시기를 비교해 줘`, `${season[0] ? season[0].name : ''} 성수기 전에 확인할 점을 정리해 줘`] },
-      { id: 'growth', title: '거래·관심 동시 성장', metric: '시장 성장률 / 관심(다른 품목 대비)',
+      { id: 'growth', title: '거래 성장·관심 우위', metric: '시장 성장률 / 관심(다른 품목 대비)',
         desc: '시장도 커지고, 관심도 다른 품목보다 높은 품목',
         basis: '시장 최근 12개월 · 관심 최근 3개월(8~10월)',
         items: growth, judge: growthJudge,
         row: i => `시장 ${pctText(i.marketGrowth)} · 관심 다른 품목 대비 ${pctText(i.relInterest)}`, val: i => `거래 ${pctText(i.marketGrowth)} · 관심 ${pctText(i.relInterest)}`,
-        questions: [`이번 주 '성장·관심 동반 상승' 품목(${names(growth)})의 근거를 비교해 줘`]
+        questions: [`이번 주 '거래 성장·관심 우위' 품목(${names(growth)})의 근거를 비교해 줘`]
           .concat(boundary ? [`${boundary.name}${josa(boundary.name, '이', '가')} 경계 품목인 이유를 알려 줘`] : [])
           .concat([`${names(growth)}의 성수기는 언제야?`]) },
       { id: 'gaps', title: '확인 사항', demo: true,
@@ -324,7 +324,7 @@
     const firsts = list.filter(it => reviewOf(it).key === 'first');
     const weak = list.filter(it => reviewOf(it).key === 'care');
     let h = firsts.length
-      ? `${names(firsts)}${josa(firsts[firsts.length - 1].name, '을', '를')} 우선 검토할 만해요. 거래와 관심이 함께 늘었어요.`
+      ? `${names(firsts)}${josa(firsts[firsts.length - 1].name, '을', '를')} 우선 검토할 만해요. 거래가 늘고, 관심도 다른 품목보다 높아요.`
       : list.length ? `이번 조건에서는 바로 우선 검토할 품목이 없어요. ${names(list.slice(0, 2))}부터 추가 확인이 필요해요.` : '조건에 맞는 품목이 없어요.';
     if (weak.length) h += ` ${names(weak)}${josa(weak[weak.length - 1].name, '은', '는')} 거래와 관심이 모두 약해 신중하게 봐야 해요.`;
     if (naList.length) h += ` ${names(naList)}${josa(naList[naList.length - 1].name, '은', '는')} 값이 비어 판단을 보류해요.`;
@@ -1091,7 +1091,7 @@
         <li>단감·마늘은 검색이 쇼핑보다 먼저 올라서 검색 기준이에요. 해마다 시작 주가 일정하지 않은 품목(무·양파)은 빼요.</li></ul>`;
     } else if (sg.id === 'gaps') {
       table = `<div class="table-wrap"><table><thead><tr><th>품목</th><th>비어 있는 값</th><th>사유</th><th>영향</th></tr></thead><tbody>
-        ${sg.items.map(it => `<tr><td>${itemBadge(it)}</td><td>${it.naReason ? '시장 성장률' : '시장 가격'}</td><td class="small">${esc(it.naReason || it.priceGap)}</td><td class="small">${it.naReason ? '등급 N/A · 동반 상승 판단 불가' : '변동성은 나머지 21개월로 계산'}</td></tr>`).join('')}
+        ${sg.items.map(it => `<tr><td>${itemBadge(it)}</td><td>${it.naReason ? '시장 성장률' : '시장 가격'}</td><td class="small">${esc(it.naReason || it.priceGap)}</td><td class="small">${it.naReason ? '등급 N/A · 거래 성장·관심 우위 판단 불가' : '변동성은 나머지 21개월로 계산'}</td></tr>`).join('')}
         </tbody></table></div>`;
       notes = '<ul class="ev-notes"><li>빈 값은 0으로 채우지 않아요. 근거가 확보되기 전에는 판단을 보류해요.</li></ul>';
     }
@@ -1788,7 +1788,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
     }));
     return m;
   }
-  /* 12/9 (main #82): 이번 주 신호 카드 품목(관심 급상승·다가오는 시즌·동반 상승)도 바로 열린다.
+  /* 12/9 (main #82): 이번 주 신호 카드 품목(관심 급상승·곧 찾는 시기·거래 성장·관심 우위)도 바로 열린다.
    * 근거 보강 필요 목록과 '판단할 수 없는 품목'은 열지 않는다. 카드는 주 1회 계산이라 한 주 동안 같은 품목이 열린다. */
   const SIGNAL_OPEN = new Set(['surge', 'season', 'growth'].flatMap(id => sigById[id].items.map(i => i.id)));
   function openPool(all) {
@@ -2357,7 +2357,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           <li>12/10 (fe #30, 이선진 화면 구성): 도입 검토 = 도입 시뮬레이션 한 화면 — 왼쪽 '내 가정'(입력 4칸·출처와 확인 날짜·KAMIS 도매가·확인할 점), 오른쪽 결론 한 문장 · 매출 막대(발주 금액 → 고정비 → 이익, 손익분기 표시) · 지표 4개 · 매입가가 달라지면(낮을 때·입력값·높을 때). 계산은 sim-calc.js가 서버 대신 해요. 시연용 주소: <code>?sim=error</code> 서버 오류, <code>?sim=na</code> 변동성 값 없음</li>
           <li>12/10 (DESIGN v0.6): 서비스 이름 '프레시 어드벤처', AI 소싱 메뉴에 두더지 마스코트(다른 메뉴 선택과 구분되는 버튼 모양), 키 색 연두+갈색, 등급 배지 이모지 모양, 제목 앞 점 장식 → 탐험 이모지 아이콘(Fluent 3D, MIT), 리포트 '탐험 중' 땅굴 로딩(단계 = 보석), 빈 화면·잠금 화면 빈 땅굴 장면</li>
           <li>12/10 (fe #19·#21): 관심 추이 선·월별 계절 지수 대신 계절성 달력(관심 시작 주 · 출하 월) · 히트맵 색은 반올림 전 값으로, 범례 '빗금 = 가격 조사 없음' · 리포트 가격은 원/kg 대신 가격 변동성·최근 월 가격지수</li>
-          <li>이번 주 AI 요약 아래에 신호 카드 3개(관심 급상승 · 다가오는 시즌 · 성장·관심 동반 상승) · 품목 이름이 곧 키워드</li>
+          <li>이번 주 AI 요약 아래에 신호 카드 3개(관심 급상승 · 곧 찾는 시기 · 거래 성장·관심 우위) · 품목 이름이 곧 키워드</li>
           <li>신호 기준 (MARKETING_ANALYTICS v0.8): 관심 급상승 = 다른 품목 대비 관심의 최근 2주 ÷ 직전 12주 1.6배 이상(저검색량 제외, 1.6~1.7배 경계 품목) · '제철'·'제철 끝물' 배지는 출하 시즌(BS02) 기준 · 다가오는 시즌 = 예년 상승 시작 주가 1~12주 뒤(4주 안 '지금 준비', 그 뒤 'n주 뒤 시작'), 배지 없이 [근거 보기]에 출하 시기</li>
           <li>12/9 (main #82): 상품 인텔리전스·후보 비교는 최근 7일 리포트 품목 + 이번 주 신호 카드 품목만 열려요 · 상품 탐색 화면 없음 · 상품 인텔리전스에 출하 시기 표시, '지금 출하 중인 과일' 예상 질문 · 미리 만든 리포트는 '예시 리포트(프로토타입)' (12/18 시연 한정) · 월별 가격 지수 히트맵(예시 값)</li>
           <li>[근거 보기] = 신호 하나를 크게 펼친 화면 + 위쪽 가로 탭 + 탭에 맞춘 예상 질문</li>

@@ -5,14 +5,14 @@ import { josa } from './format';
 
 export type SignalKey = 'interest_surge' | 'upcoming_season' | 'growth_with_interest' | 'evidence_gap';
 
-/** Card order is fixed (DESIGN §14.1): 관심 급상승 → 다가오는 시즌 → 동반 상승. Evidence gap is a detail tab only. */
+/** Card order is fixed (DESIGN §14.1): 관심 급상승 → 곧 찾는 시기 → 거래 성장·관심 우위. Evidence gap is a detail tab only. */
 export const CARD_ORDER: readonly SignalKey[] = ['interest_surge', 'upcoming_season', 'growth_with_interest'];
 export const TAB_ORDER: readonly SignalKey[] = [...CARD_ORDER, 'evidence_gap'];
 
 export const SIGNAL_TITLE: Record<SignalKey, string> = {
   interest_surge: '관심 급상승',
   upcoming_season: '곧 찾는 시기',
-  growth_with_interest: '거래·관심 동시 성장',
+  growth_with_interest: '거래 성장·관심 우위',
   evidence_gap: '확인 사항',
 };
 
@@ -54,10 +54,10 @@ export function questionsFor(key: SignalKey, b: BriefingData): string[] {
     case 'growth_with_interest': {
       const items = b.growth_with_interest.items;
       const names = items.map((i) => i.item_name_ko);
-      if (!names.length) return ['거래·관심 동시 성장은 어떤 기준으로 골라?'];
+      if (!names.length) return ['거래 성장·관심 우위은 어떤 기준으로 골라?'];
       const boundary = items.find((i) => i.boundary);
       return [
-        `이번 주 '거래·관심 동시 성장' 품목(${dot(names)})의 근거를 비교해 줘`,
+        `이번 주 '거래 성장·관심 우위' 품목(${dot(names)})의 근거를 비교해 줘`,
         ...(boundary ? [`${boundary.item_name_ko}${josa(boundary.item_name_ko, '이', '가')} 경계 품목인 이유를 알려 줘`] : []),
         `${dot(names)}의 성수기는 언제야?`,
       ];
