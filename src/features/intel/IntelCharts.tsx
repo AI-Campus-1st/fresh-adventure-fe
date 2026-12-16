@@ -22,6 +22,7 @@ import {
   type ItemsResponse,
   type MarketMonthlyResponse,
   type MonthlyVolumeLineProps,
+  type OnsetResponse,
   type PriceIndexMonthlyResponse,
   type PricesMonthlyResponse,
 } from '../../components/charts';
@@ -169,17 +170,38 @@ export function BusinessCharts({
   );
 }
 
-/** 마케팅 분석: seasonality calendar (C5). The interest-start row waits for the MK02 API, so it is not drawn yet. */
-export function SeasonCalendar({ item, items, index }: Pick<Props, 'item' | 'items' | 'index'>) {
+/**
+ * 마케팅 분석: seasonality calendar (C5) with the MK02 interest-start row (`/onset`, be #22).
+ * The calendar waits for `/onset` so the row does not pop in later. If `/onset` fails, the calendar is drawn without
+ * the interest row (as before the API) and one line says so; shipping and price rows do not depend on it.
+ */
+export function SeasonCalendar({ item, items, index, onset }: Pick<Props, 'item' | 'items' | 'index'> & { onset: Loaded<OnsetResponse> }) {
   const it = body(items);
   const ix = body(index);
+  // useApi keeps the previous item's body for one render after the item changes: use it only for the same item.
+  const on = onset.state === 'ok' && item && onset.body.data.item_id === item.item_id ? onset.body : null;
+  const onsetDone = on !== null || onset.state === 'error';
   const cal = useMemo(
-    () => (it && ix && item ? build(() => toSeasonalityCalendar({ item, itemsMeta: it.meta, priceIndex: ix }, { testId: 'c5' })) : null),
-    [it, ix, item],
+    () =>
+      it && ix && item && onsetDone
+        ? build(() =>
+            toSeasonalityCalendar(
+              { item, itemsMeta: it.meta, priceIndex: ix, ...(on ? { onset: on.data, onsetMeta: on.meta } : {}) },
+              { testId: 'c5' },
+            ),
+          )
+        : null,
+    [it, ix, item, on, onsetDone],
   );
+  const loaded: Loaded<unknown> = index.state === 'ok' && !onsetDone ? { state: 'loading' } : index;
   return (
-    <Slot title="계절성 달력" loaded={index} built={cal}>
-      {(p) => <SeasonalityCalendar {...p} />}
+    <Slot title="계절성 달력" loaded={loaded} built={cal}>
+      {(p) => (
+        <>
+          <SeasonalityCalendar {...p} />
+          {onset.state === 'error' && <p className="muted small">관심 시작 줄을 불러오지 못했어요. ({onset.message})</p>}
+        </>
+      )}
     </Slot>
   );
 }

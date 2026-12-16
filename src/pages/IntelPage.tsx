@@ -11,7 +11,7 @@ import { KpiBoard } from '../features/intel/Kpi';
 import { Pending, Section } from '../features/intel/Section';
 import { useApi, type Loaded } from '../hooks/useApi';
 import '../features/intel/intel.css';
-import type { MarketMonthlyResponse, PriceIndexMonthlyResponse, PricesMonthlyResponse } from '../components/charts';
+import type { MarketMonthlyResponse, OnsetResponse, PriceIndexMonthlyResponse, PricesMonthlyResponse } from '../components/charts';
 import type { EvidenceBody, InterestBody, ItemsBody, MarketBody, VolatilityBody } from '../services/api/intelTypes';
 
 const TITLE = '상품 인텔리전스';
@@ -35,6 +35,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
   const monthly = useApi<MarketMonthlyResponse>(base && `${base}/market/monthly`);
   const prices = useApi<PricesMonthlyResponse>(base && `${base}/prices/monthly`);
   const index = useApi<PriceIndexMonthlyResponse>(base && `${base}/price-index/monthly`);
+  const onset = useApi<OnsetResponse>(base && `${base}/onset`);
 
   const list = items.state === 'ok' ? items.body.data : [];
   const item = list.find((i) => i.item_id === itemId) ?? null;
@@ -181,7 +182,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
             { label: '급상승 관심 (2주)', value: null, naReason: '브리핑(MK04) API 준비 중' },
           ]}
         />
-        <SeasonCalendar item={item} items={items} index={index} />
+        <SeasonCalendar item={item} items={items} index={index} onset={onset} />
       </Section>
 
       <Section id="sec-evidence" title="근거 문서" icon="page_facing_up.png">

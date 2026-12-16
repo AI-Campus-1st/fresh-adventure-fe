@@ -23,6 +23,7 @@ import {
   type EvidenceResponse,
   type ItemsResponse,
   type MarketMonthlyResponse,
+  type OnsetResponse,
   type PriceIndexMonthlyResponse,
   type PricesMonthlyResponse,
 } from '../../src/components/charts';
@@ -55,7 +56,8 @@ const EXPECT = {
   c2: { charts: 16, values: 951, filled: 6, page: { sparse: ['F01', 'F03', 'F05', 'F06', 'F07', 'F08'], filled: 2 } },
   c3: { cells: 384, na: 90 },
   c4: { bars: 48, na: 1 }, // 3 metrics × 16; 고추 growth is na
-  c5: { price: 192, priceNa: 46, shipping: 128 },
+  // onset: MK02 interest-start cells (one per item with an onset week); onsetNa: 무 V03, 양파 V05 (one text cell each).
+  c5: { price: 192, priceNa: 46, shipping: 128, onset: 14, onsetNa: 2 },
   evidence: { charts: 32 }, // C1 (bs01) + C2 (bs02) per item
 };
 const BREAKS = [85, 95, 105, 115] as const;
@@ -76,6 +78,7 @@ interface Item {
   prices: PricesMonthlyResponse;
   index: PriceIndexMonthlyResponse;
   evidence: EvidenceResponse;
+  onset: OnsetResponse;
   market: Parameters<typeof toCompareBar<'growth_pct'>>[0][number]['resp'];
   interest: Parameters<typeof toCompareBar<'interest_growth_yoy_rel_pct'>>[0][number]['resp'];
   volatility: Parameters<typeof toCompareBar<'cv_pct'>>[0][number]['resp'];
@@ -88,21 +91,22 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
   beforeAll(async () => {
     items = await get<ItemsResponse>('/items');
     data = [];
-    // One item at a time (7 requests each): the local backend is a single worker.
+    // One item at a time (8 requests each): the local backend is a single worker.
     for (const it of items.data) {
       data.push(
         await (async () => {
         const p = `/items/${it.item_id}`;
-        const [monthly, prices, index, evidence, market, interest, volatility] = await Promise.all([
+        const [monthly, prices, index, evidence, onset, market, interest, volatility] = await Promise.all([
           get<MarketMonthlyResponse>(`${p}/market/monthly`),
           get<PricesMonthlyResponse>(`${p}/prices/monthly`),
           get<PriceIndexMonthlyResponse>(`${p}/price-index/monthly`),
           get<EvidenceResponse>(`${p}/evidence`),
+          get<OnsetResponse>(`${p}/onset`),
           get<Item['market']>(`${p}/market`),
           get<Item['interest']>(`${p}/interest`),
           get<Item['volatility']>(`${p}/price-volatility`),
         ]);
-        return { id: it.item_id, name: it.item_name_ko, monthly, prices, index, evidence, market, interest, volatility };
+        return { id: it.item_id, name: it.item_name_ko, monthly, prices, index, evidence, onset, market, interest, volatility };
         })(),
       );
     }
@@ -235,14 +239,18 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
     expect({ bars: n, na }).toEqual(EXPECT.c4);
   });
 
-  it('C5 seasonality calendar: last 12 index months, shipping months, interest row hidden until MK02 API', () => {
+  it('C5 seasonality calendar: last 12 index months, shipping months, MK02 interest-start week', () => {
     let price = 0;
     let priceNa = 0;
     let shipping = 0;
+    let onset = 0;
+    let onsetNa = 0;
     const bad: string[] = [];
     for (const d of data) {
       const item = items.data.find((i) => i.item_id === d.id)!;
-      const all = cells(renderToStaticMarkup(<SeasonalityCalendar {...toSeasonalityCalendar({ item, itemsMeta: items.meta, priceIndex: d.index })} />));
+      const props = toSeasonalityCalendar({ item, itemsMeta: items.meta, priceIndex: d.index, onset: d.onset.data, onsetMeta: d.onset.meta });
+      const html = renderToStaticMarkup(<SeasonalityCalendar {...props} />);
+      const all = cells(html);
       const last12 = new Map(d.index.data.rows.slice(-12).map((r) => [r.ym, r]));
       for (const c of all.filter((x) => x['data-ym'])) {
         const r = last12.get(c['data-ym']!);
@@ -264,11 +272,26 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
       }
       const got = new Set(all.filter((x) => x['data-shipping'] === 'true').map((x) => Number(x['data-month'])));
       if (got.size !== want.size || [...want].some((k) => !got.has(k))) bad.push(`${d.id} shipping`);
-      if (all.some((x) => x['data-onset'] === 'true')) bad.push(`${d.id} interest row drawn`);
       shipping += got.size;
+
+      // Interest row: the API week as is (ISO week in the cell text), in the month of that week's Thursday.
+      const o = d.onset.data;
+      const starts = all.filter((x) => x['data-onset'] === 'true');
+      if (o.status === 'na') {
+        const na = /<tr data-row="interest">.*?<\/tr>/s.exec(html)?.[0] ?? '';
+        if (starts.length !== 0 || !na.includes('data-status="na"') || !na.includes(`title="${o.na_reason}"`)) bad.push(`${d.id} onset na`);
+        else onsetNa++;
+      } else {
+        const year = Number(props.meta.asOf!.slice(0, 4));
+        const jan4 = Date.UTC(year, 0, 4);
+        const thursday = new Date(jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86_400_000 + ((o.onset_week! - 1) * 7 + 3) * 86_400_000);
+        if (starts.length !== 1 || Number(starts[0]!['data-month']) !== thursday.getUTCMonth() + 1 || !(starts[0]!['title'] ?? '').includes(`ISO ${o.onset_week}주`)) {
+          bad.push(`${d.id} onset ${o.onset_week}`);
+        } else onset++;
+      }
     }
     expect(bad).toEqual([]);
-    expect({ price, priceNa, shipping }).toEqual(EXPECT.c5);
+    expect({ price, priceNa, shipping, onset, onsetNa }).toEqual(EXPECT.c5);
   });
 
   it('evidence badge on C1 (bs01) and C2 (bs02) follows /evidence', () => {
