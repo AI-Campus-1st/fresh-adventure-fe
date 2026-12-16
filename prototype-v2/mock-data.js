@@ -31,6 +31,9 @@ window.FA_DATA = (function () {
 
   // 12/18 시연(fe #46, 이선진 요청): 배추·양파·감자의 marketGrowth·relInterest·yoyInterest·volatility는 React 화면과 같은
   // 마트 값(zip v4: bs01_market_growth, mk01_interest, bs02_price_volatility)이에요. 등급과 나머지 품목은 가상 값이에요.
+  // 최근 12개월 도매 거래량 합계 (톤, bs01_market_growth.recent_12m_tonnes, 2025-11~2026-10): 시연 품목만
+  var realVolume12 = { cabbage: 293575, potato: 201279, onion: 515995 };
+
   var items = [
     // 과일 8
     { id: 'strawberry', name: '딸기', group: '과일', grade: 'B', marketGrowth: 4.2, relInterest: 5.1, yoyInterest: -32.7, volatility: 21.4, base: 14800, peak: [12, 1, 2, 3, 4, 5], prep: [11] },
@@ -161,6 +164,15 @@ window.FA_DATA = (function () {
     var avg = function (arr, a, b) { var t = 0, c = 0; for (var k = a; k <= b; k++) if (arr[k] !== null) { t += arr[k]; c++; } return c ? t / c : null; };
     it.interestLatest = Math.round(avg(it.interest, 21, 23) * 10) / 10;
     it.momentum = Math.round((avg(it.interest, 21, 23) / avg(it.interest, 18, 20) - 1) * 1000) / 10;
+    // 12/18 시연 (fe #47, 이선진 요청): 배추·양파·감자는 최근 12개월 합계를 마트 값(bs01_market_growth.recent_12m_tonnes)에
+    // 맞춰요. 24개월 전체에 같은 배율을 곱해 모양과 거래 성장률은 그대로 두고, 반올림 차이는 마지막 달에서 맞춰요.
+    if (g !== null && realVolume12[it.id]) {
+      var synth = it.market.slice(12).reduce(function (a, b) { return a + b; }, 0);
+      var k = realVolume12[it.id] / synth;
+      it.market = it.market.map(function (v) { return Math.round(v * k); });
+      var diff = realVolume12[it.id] - it.market.slice(12).reduce(function (a, b) { return a + b; }, 0);
+      it.market[23] += diff;
+    }
     it.volumeLast12 = g === null ? null : it.market.slice(12).reduce(function (a, b) { return a + b; }, 0);
     var p3 = avg(it.price, 21, 23), p3y = avg(it.price, 9, 11);
     it.price3 = p3 === null ? null : Math.round(p3 / 10) * 10;
