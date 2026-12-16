@@ -54,7 +54,7 @@ export function questionsFor(key: SignalKey, b: BriefingData): string[] {
     case 'growth_with_interest': {
       const items = b.growth_with_interest.items;
       const names = items.map((i) => i.item_name_ko);
-      if (!names.length) return ['거래 성장·관심 우위은 어떤 기준으로 골라?'];
+      if (!names.length) return ['거래 성장·관심 우위는 어떤 기준으로 골라?'];
       const boundary = items.find((i) => i.boundary);
       return [
         `이번 주 '거래 성장·관심 우위' 품목(${dot(names)})의 근거를 비교해 줘`,
