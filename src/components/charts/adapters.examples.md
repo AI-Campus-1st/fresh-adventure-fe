@@ -58,7 +58,8 @@ These are hand-checkable cases until a test runner is approved (main #103); they
 | 마늘 V07 | 18 | 2026-04-30 | 4 · `다섯째 주` | search |
 
 - 무 V03, 양파 V05: `{ status: 'na', naReason: '예년 시작 주가 일정하지 않음' }` (mart value); the row shows `INTEREST_NA_LABEL` (`해마다 시작하는 때가 달라요`), no hatching.
-- No MK02 input (API not connected yet): `{ status: 'pending' }`, the interest row is not drawn.
+- No MK02 input (`/onset` failed, so the page passes none): `{ status: 'pending' }`, the interest row is not drawn.
+- All 16 items from `/onset` (be #22, zip v4, base year 2026): 14 interest-start cells, 2 `na` rows (무, 양파) — the BI04 count (CHART_INTERFACE §6).
 
 ## Checked on 2026-12-10
 

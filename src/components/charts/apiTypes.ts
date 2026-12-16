@@ -101,14 +101,16 @@ export interface ItemApi extends ItemRef {
 }
 export type ItemsResponse = ApiEnvelope<ItemApi[]>;
 
-// MK02 onset week (mart mk02_onset, data PR #59). The API field and route are not fixed yet (김한승);
-// the adapter takes these four fields (named in fe #19) however they arrive.
+// MK02 onset week (mart mk02_onset, data PR #59): GET /v1/items/{id}/onset (be #22, API_SPEC v0.4 §2).
+// The adapter reads these four fields; the backend also sends shop_onset_week, search_onset_week, years_total,
+// years_in_window and note. On `na` rows `basis` is still set (the item's basis); the adapter ignores it there.
 export interface OnsetInput {
-  onset_week: number | null; // ISO week
+  onset_week: number | null; // ISO week (unit `iso_week`)
   basis: 'shopping' | 'search' | null;
   status: ApiStatus;
   na_reason: string | null;
 }
+export type OnsetResponse = ApiEnvelope<ItemRef & OnsetInput & { units: ApiUnits }>;
 
 // GET /v1/items/{id}/evidence: dq01_evidence_status rows (API_SPEC §2; be #15, app/schemas/evidence.py).
 // Only the fields the adapters read; the backend also sends coverage counts, freshness and periods.
