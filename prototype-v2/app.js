@@ -1544,7 +1544,10 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
           if (g.querySelector(':scope > .stat')) g.querySelectorAll(':scope > .stat').forEach(st2 => { const lb = st2.querySelector('.label'); add(st2, `${title} · ${lb ? lb.textContent.replace(/\s+/g, ' ').trim() : '숫자'}`, 'tile'); });
           else g.querySelectorAll(':scope > .card').forEach(cd => add(cd, h(cd) || `${title} 내용`, 'card'));
         });
-        sec.querySelectorAll(':scope > .card').forEach(cd => add(cd, cd.classList.contains('grid') ? `${title} 내용` : (h(cd) || `${title} 내용`), 'card'));
+        // 카드 이름은 맨 앞 소제목만 씀: 소싱 등급 카드는 중간의 '누락·제한된 근거' 소제목이 이름으로 붙었어요.
+        sec.querySelectorAll(':scope > .card').forEach(cd => add(cd, cd.classList.contains('grid') ? `${title} 내용` : (cd.firstElementChild && cd.firstElementChild.tagName === 'H3' ? h(cd) : '') || title, 'card'));
+        // AI 해석 (v0.7 `.ai-board`): 칸마다 메모 (핵심 발견·검토해 볼 이유·잠재 우려·추가로 필요한 정보·다음 조사 단계 제안).
+        sec.querySelectorAll(':scope > .ai-board > div').forEach(d => add(d, `${title} · ${h(d) || '내용'}`, 'tile'));
         sec.querySelectorAll(':scope > div > .card.hm-card, :scope > div > .card.season-cal').forEach(cd => add(cd, `${title} · ${h(cd)}`, 'card'));
       });
     } else {
