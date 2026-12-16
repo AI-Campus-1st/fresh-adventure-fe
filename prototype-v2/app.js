@@ -627,6 +627,12 @@
     x.conv.title = '딸기 도입 가정 계산';
     S.seedV = 3;
   }
+  /** 12/18 시연 첫 장면 (USER_SCENARIO SC2, fe #46): 배추·양파·감자 리포트. 시연 기준일(12/7) 최근 7일 안이라 후보 비교에서 바로 골라요. */
+  function seedDemo() {
+    const x = newConversation('배추·양파·감자 비교해 줘', '12/7 14:20', { done: true, generated: true, ts: 5 });
+    x.conv.title = '배추·양파·감자 비교';
+    S.seedV = 5;
+  }
   function seedFav() {
     const first = S.convs.flatMap(c => c.reports).find(r => !r.draft && r.status === 'done');
     if (first) { first.fav = true; first.favAt = 1; }
@@ -2469,6 +2475,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
   if (!load()) { seed(); save(); }
   else { if (!S.seedV || S.seedV < 2) seedExtra(); if (S.seedV < 3) seedSim(); save(); }
   if ((S.seedV || 1) < 4) { seedFav(); save(); }
+  if (S.seedV < 5) { seedDemo(); save(); }
   // A report left "running" by a closed tab finishes on load.
   S.convs.forEach(c => c.reports.forEach(r => { if (busy(r) && Date.now() - (startOf(r) || 0) > stepsOf(r).length * STEP_MS) r.status = 'done'; }));
   render();

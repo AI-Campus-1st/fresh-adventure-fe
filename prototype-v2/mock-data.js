@@ -26,9 +26,11 @@ window.FA_DATA = (function () {
     surgeRefWeeks: '11/23~12/6',         // 최근 다 끝난 2주 (12/7 주는 아직 진행 중)
     marketPeriod: '2025-11 ~ 2026-10 (12개월)',
     interestPeriod: '2026-08 ~ 2026-10 (3개월)',
-    interestMedianYoY: -36.0
+    interestMedianYoY: -36.9            // MK01 마트 중앙값 (2026-08~10)
   };
 
+  // 12/18 시연(fe #46, 이선진 요청): 배추·양파·감자의 marketGrowth·relInterest·yoyInterest·volatility는 React 화면과 같은
+  // 마트 값(zip v4: bs01_market_growth, mk01_interest, bs02_price_volatility)이에요. 등급과 나머지 품목은 가상 값이에요.
   var items = [
     // 과일 8
     { id: 'strawberry', name: '딸기', group: '과일', grade: 'B', marketGrowth: 4.2, relInterest: 5.1, yoyInterest: -32.7, volatility: 21.4, base: 14800, peak: [12, 1, 2, 3, 4, 5], prep: [11] },
@@ -40,11 +42,11 @@ window.FA_DATA = (function () {
     { id: 'peach', name: '복숭아', group: '과일', grade: 'D', marketGrowth: -0.6, relInterest: -6.5, yoyInterest: -40.2, volatility: 22.7, base: 8900, peak: [7, 8, 9], prep: [6] },
     { id: 'persimmon', name: '단감', group: '과일', grade: 'A', marketGrowth: 6.8, relInterest: 12.3, yoyInterest: -28.1, volatility: 15.6, base: 5100, peak: [10, 11, 12], prep: [9] },
     // 채소 8
-    { id: 'cabbage', name: '배추', group: '채소', grade: 'C', marketGrowth: 2.2, relInterest: 4.0, yoyInterest: -33.4, volatility: 31.2, base: 3100, peak: [11, 12, 1], prep: [10] },
+    { id: 'cabbage', name: '배추', group: '채소', grade: 'C', marketGrowth: -0.9, relInterest: 8.3, yoyInterest: -31.7, volatility: 28.5, base: 3100, peak: [11, 12, 1], prep: [10] },
     { id: 'minari', name: '미나리', group: '채소', grade: 'C', marketGrowth: 1.2, relInterest: 2.4, yoyInterest: -34.5, volatility: 18.3, base: 9800, peak: [2, 3, 4], prep: [1] },
     { id: 'radish', name: '무', group: '채소', grade: 'C', marketGrowth: 3.6, relInterest: -1.5, yoyInterest: -37.0, volatility: 24.4, base: 1700, peak: [11, 12, 1], prep: [10] },
-    { id: 'potato', name: '감자', group: '채소', grade: 'B', marketGrowth: 2.4, relInterest: 9.6, yoyInterest: -29.9, volatility: 16.2, base: 3900, peak: [6, 7, 8], prep: [5] },
-    { id: 'onion', name: '양파', group: '채소', grade: 'B', marketGrowth: 8.6, relInterest: 2.1, yoyInterest: -34.7, volatility: 20.5, base: 2200, peak: [4, 5, 6], prep: [3] },
+    { id: 'potato', name: '감자', group: '채소', grade: 'B', marketGrowth: -0.1, relInterest: 1.2, yoyInterest: -36.1, volatility: 17.2, base: 3900, peak: [6, 7, 8], prep: [5] },
+    { id: 'onion', name: '양파', group: '채소', grade: 'B', marketGrowth: 9.5, relInterest: 34.5, yoyInterest: -15.2, volatility: 18.2, base: 2200, peak: [4, 5, 6], prep: [3] },
     { id: 'greenonion', name: '대파', group: '채소', grade: 'D', marketGrowth: -2.4, relInterest: -9.8, yoyInterest: -42.3, volatility: 28.9, base: 3600, peak: [], prep: [], priceGap: '2026-03 ~ 2026-05 가격 결측 (3개월)' },
     { id: 'garlic', name: '마늘', group: '채소', grade: 'A', marketGrowth: 9.2, relInterest: 14.7, yoyInterest: -26.6, volatility: 13.4, base: 12500, peak: [6, 7, 8], prep: [5] },
     { id: 'pepper', name: '고추', group: '채소', grade: 'N/A', marketGrowth: null, relInterest: 11.0, yoyInterest: -29.0, volatility: 19.1, base: 21000, peak: [8, 9, 10], prep: [7], naReason: '시장 성장률 값 없음 — 이 기간 시장 데이터가 수집되지 않음' }
