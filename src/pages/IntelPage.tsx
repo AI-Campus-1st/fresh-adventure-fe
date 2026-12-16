@@ -134,15 +134,18 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
           cells={[
             {
               label: '12개월 거래량',
-              // status first: 건고추 keeps its volumes in the API as reference values but shows N/A (BUSINESS_ANALYTICS §3.6).
+              // status first: 건고추 keeps its volumes in the API as reference values, but BS01 is not computed for it
+              // (BUSINESS_ANALYTICS §3.6): '-' with the reason sentence, no badge (DESIGN §7 계산하지 않는 값, main #132).
               value: m ? (m.status === 'na' || m.recent_12m_tonnes === null ? null : tonnes(m.recent_12m_tonnes)) : '…',
               naReason: m?.na_reason,
+              notComputed: m?.status === 'na',
               foot: m && `${period(m.recent_from, m.recent_to)} · 도매시장 정산`,
             },
             {
               label: '거래 성장률',
               value: m ? (m.status === 'na' || m.growth_pct === null ? null : signedPct(m.growth_pct)) : '…',
               naReason: m?.na_reason,
+              notComputed: m?.status === 'na',
               foot: m && `직전 12개월(${period(m.previous_from, m.previous_to)})보다`,
             },
             {
