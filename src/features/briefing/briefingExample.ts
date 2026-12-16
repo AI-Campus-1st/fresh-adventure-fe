@@ -5,7 +5,10 @@
 //   interest_surge        mart mk_weekly_surge (zip v4, reference week 2026-12-07): no item selected → empty
 //   upcoming_season       MARKETING_ANALYTICS v0.11 §5.2.2 "Result as of 2026-12-08": 미나리 ~6 weeks, 참외 ~11 weeks;
 //                         onset weeks from §11.3 of the evidence; shipping months from GET /v1/items (BS02)
-//   growth_with_interest  MARKETING_ANALYTICS §5.1 "2026-08–10 result" and evidence §7.3–7.4 (market 2025-11~2026-10);
+//   growth_with_interest  selection, boundary and low-volume notes from MARKETING_ANALYTICS §5.1 "2026-08–10 result";
+//                         market growth from the BS01 mart and relative interest from the MK01 mart
+//                         (mk01_interest.interest_growth_yoy_rel_pct, zip v4), so the values match 상품 인텔리전스
+//                         (fe #46 review, 선진: the evidence document §7.3 rounds its inputs and is 0.1 pp lower);
 //                         고추 reason from GET /v1/items/V08/market
 //   evidence_gap          MARKETING_ANALYTICS §5.2.3 "Current result" (DQ01 --as-of 2026-12-09)
 import type { BriefingBody } from '../../services/api/briefingTypes';
@@ -54,16 +57,16 @@ export const BRIEFING_EXAMPLE: BriefingBody = {
       market_period: { from: '2025-11', to: '2026-10' },
       interest_period: { from: '2026-08', to: '2026-10' },
       items: [
-        { item_id: 'V05', item_name_ko: '양파', rank: 1, market_growth_pct: 9.5, rel_interest_growth_pct: 34.4, boundary: false, caution: false },
-        { item_id: 'V02', item_name_ko: '미나리', rank: 2, market_growth_pct: 3.5, rel_interest_growth_pct: 6.0, boundary: false, caution: true },
-        { item_id: 'V03', item_name_ko: '무', rank: 3, market_growth_pct: 2.5, rel_interest_growth_pct: 3.2, boundary: true, caution: false },
+        { item_id: 'V05', item_name_ko: '양파', rank: 1, market_growth_pct: 9.5, rel_interest_growth_pct: 34.5, boundary: false, caution: false },
+        { item_id: 'V02', item_name_ko: '미나리', rank: 2, market_growth_pct: 3.5, rel_interest_growth_pct: 6.1, boundary: false, caution: true },
+        { item_id: 'V03', item_name_ko: '무', rank: 3, market_growth_pct: 2.5, rel_interest_growth_pct: 3.3, boundary: true, caution: false },
       ],
       not_judged: [
         {
           item_id: 'V08',
           item_name_ko: '고추',
           market_growth_pct: null,
-          rel_interest_growth_pct: 23.1,
+          rel_interest_growth_pct: 23.2,
           na_reason: '건고추는 도매시장 경유 거래가 적어(연 약 540톤) 시장 규모를 나타내지 못함',
         },
       ],
@@ -80,7 +83,7 @@ export const BRIEFING_EXAMPLE: BriefingBody = {
   },
   meta: {
     as_of: null,
-    sources: ['MARKETING_ANALYTICS v0.11 §5 (기록된 계산 결과)', 'mk_weekly_surge 마트 (zip v4, 기준 주 2026-12-07)'],
+    sources: ['MARKETING_ANALYTICS v0.11 §5 (기록된 계산 결과)', 'BS01·MK01·mk_weekly_surge 마트 (zip v4)'],
     notes: ['예시 데이터: 브리핑 API 준비 전'],
   },
 };

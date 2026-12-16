@@ -59,7 +59,7 @@ describe('BriefingZone', () => {
   });
 
   it('shows card values as delivered and keeps boundary and low-volume notes off the card face', () => {
-    expect(html).toContain('거래 +9.5% · 관심 +34.4%');
+    expect(html).toContain('거래 +9.5% · 관심 +34.5%');
     expect(html).toContain('6주 뒤 시작');
     expect(html).not.toContain('경계 품목');
     expect(html).not.toContain('흔들릴 수 있어요');
