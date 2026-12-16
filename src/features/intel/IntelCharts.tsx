@@ -11,6 +11,7 @@ import {
   SeasonalityCalendar,
   evidenceRowOf,
   missingRanges,
+  sparseMonthlyPrice,
   toMonthlyPrice,
   toMonthlyVolume,
   toPriceIndexHeatmap,
@@ -120,14 +121,14 @@ export function BusinessCharts({
   const price = useMemo(() => {
     if (!pr || !span) return null;
     const shippingMonths = item ? toSeasonalityShipping(item).months : undefined;
-    return build(() =>
-      toMonthlyPrice(pr, {
-        testId: 'c2',
-        period: span,
-        ...(shippingMonths ? { shippingMonths } : {}),
-        ...(ev ? { evidence: evidenceRowOf(ev, 'bs02') } : {}),
-      }),
-    );
+    const opts = { period: span, ...(shippingMonths ? { shippingMonths } : {}) };
+    return build(() => {
+      // DESIGN §7 자료가 띄엄띄엄인 차트 (fe #38, #43): when even all varieties together leave months without a price,
+      // the adapter's sentence replaces the chart, in grey and without a badge.
+      const sparse = sparseMonthlyPrice(pr, opts);
+      if (sparse) return { sparse, charts: [] };
+      return { sparse: null, charts: toMonthlyPrice(pr, { testId: 'c2', ...opts, ...(ev ? { evidence: evidenceRowOf(ev, 'bs02') } : {}) }) };
+    });
   }, [pr, item, ev, span]);
   const heat = useMemo(
     () => (ix ? build(() => toPriceIndexHeatmap([ix], { testId: 'c3', ...(ev ? { evidence: evidenceRowOf(ev, 'bs02') } : {}) })) : null),
@@ -150,7 +151,17 @@ export function BusinessCharts({
         </Slot>
       )}
       <Slot title="월별 도매 가격" loaded={prices} built={price}>
-        {(list) => (list.length === 0 ? <p className="muted small">가격 조사 자료가 없어요.</p> : list.map((p) => <MonthlyPriceLine key={p.testId ?? p.unitLabel} {...p} />))}
+        {({ sparse, charts }) =>
+          sparse ? (
+            <p className="chart-block__note" data-testid="c2-sparse">
+              {sparse.text}
+            </p>
+          ) : charts.length === 0 ? (
+            <p className="muted small">가격 조사 자료가 없어요.</p>
+          ) : (
+            charts.map((p) => <MonthlyPriceLine key={p.testId ?? p.unitLabel} {...p} />)
+          )
+        }
       </Slot>
       {/* How to read the heatmap folds behind the title ⓘ (DESIGN §6; data #81 A안: the chart exports HEATMAP_NOTE, the page shows it). */}
       <Slot title="월별 가격 지수" info={{ label: '설명 보기', content: HEATMAP_NOTE }} loaded={index} built={heat}>
