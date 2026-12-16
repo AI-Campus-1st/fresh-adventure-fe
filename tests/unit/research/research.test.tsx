@@ -230,6 +230,9 @@ describe('ResearchView (question mode)', () => {
     expect(html({ phase: 'done', label: 'q', data: data({ state: 'failed', result: null, error: { code: 'llm_not_configured', message: 'x' } }) })).toContain(
       ERROR_TEXT.llm_not_configured,
     );
+    expect(html({ phase: 'done', label: 'q', data: data({ state: 'failed', result: null, error: { code: 'internal_error', message: '이전 결과를 찾을 수 없어요. 다시 질문해 주세요.' } }) })).toContain(
+      '이전 결과를 찾을 수 없어요. 다시 질문해 주세요.',
+    );
     const h = html({ phase: 'error', label: 'q', unavailable: true, message: RESEARCH_UNAVAILABLE });
     expect(h).toContain(RESEARCH_UNAVAILABLE);
     expect(h).not.toContain('role="alert"');

@@ -129,7 +129,11 @@ export function Limitations({ items }: { items: string[] }) {
 
 /** A finished run that has no result: the backend error, in plain words. */
 export function failedText(d: ResearchData): string {
-  return d.error ? ERROR_TEXT[d.error.code] ?? d.error.message : '탐험을 끝내지 못했어요.';
+  if (!d.error) return '탐험을 끝내지 못했어요.';
+  // internal_error carries a specific Korean sentence from the backend (for example a memo revision whose earlier
+  // answer was dropped just before it ran, be #30), so show that one as is.
+  if (d.error.code === 'internal_error' && d.error.message) return d.error.message;
+  return ERROR_TEXT[d.error.code] ?? d.error.message;
 }
 
 function Answer({ data }: { data: ResearchData }) {
