@@ -49,7 +49,7 @@ describe('BriefingZone', () => {
   });
 
   it('shows the three cards in the fixed order: surge, season, growth', () => {
-    const order = ['관심 급상승', '곧 찾는 시기', '거래·관심 동시 성장'].map((t) => html.indexOf(`${t}</h3>`));
+    const order = ['관심 급상승', '곧 찾는 시기', '거래 성장·관심 우위'].map((t) => html.indexOf(`${t}</h3>`));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
   });
@@ -131,7 +131,7 @@ describe('SignalDetail', () => {
 
   it('lists four tabs including 확인 사항', () => {
     const h = renderToStaticMarkup(<SignalDetail briefing={b} open="evidence_gap" onTab={noop} onClose={noop} />);
-    for (const t of ['관심 급상승', '곧 찾는 시기', '거래·관심 동시 성장', '확인 사항']) expect(h).toContain(`>${t}</button>`);
+    for (const t of ['관심 급상승', '곧 찾는 시기', '거래 성장·관심 우위', '확인 사항']) expect(h).toContain(`>${t}</button>`);
     expect(h).toContain('고추');
   });
 });

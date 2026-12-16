@@ -79,7 +79,7 @@ export interface SeasonSignal extends SignalBase {
   >;
 }
 
-/** 성장·관심 동반 상승 (MARKETING_ANALYTICS §5.1). */
+/** 거래 성장·관심 우위 (MARKETING_ANALYTICS §5.1). */
 export interface GrowthSignal extends SignalBase {
   signal_id: 'growth_with_interest';
   market_period: MonthRange;
