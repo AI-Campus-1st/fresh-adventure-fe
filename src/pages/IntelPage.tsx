@@ -1,6 +1,7 @@
 // 상품 인텔리전스 (DESIGN v0.7 §14.3) on the real API. Values are shown as the backend returns them (CLAUDE.md).
 // Charts: fe #34 chart components (features/intel/IntelCharts.tsx).
-// Not in this step: 소싱 등급 (SG01 API), AI 해석 (LLM; pending notice, main #157), 급상승 관심 (MK04), 리서치 이력 (reports API).
+// AI 해석: AI01 item_interpretation (be #27), asked with a button (features/research/AiInterpretation.tsx).
+// Not in this step: 소싱 등급 (SG01 v1, 12/23), 급상승 관심 (MK04 per item), 리서치 이력 (reports API).
 import { toHash } from '../app/router';
 import { PageHead } from '../components/common/PageHead';
 import { EvidenceTable } from '../features/intel/EvidenceTable';
@@ -11,6 +12,8 @@ import { KpiBoard } from '../features/intel/Kpi';
 import { Pending, Section } from '../features/intel/Section';
 import { useApi, type Loaded } from '../hooks/useApi';
 import '../features/intel/intel.css';
+import '../features/research/research.css';
+import { AiInterpretation } from '../features/research/AiInterpretation';
 import type { MarketMonthlyResponse, OnsetResponse, PriceIndexMonthlyResponse, PricesMonthlyResponse } from '../components/charts';
 import type { EvidenceBody, InterestBody, ItemsBody, MarketBody, VolatilityBody } from '../services/api/intelTypes';
 
@@ -128,9 +131,9 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
         <Pending>소싱 등급(SG01)은 등급 API가 준비되면 근거 표와 함께 나와요.</Pending>
       </Section>
 
-      {/* DESIGN §14.3 4-2: under the sourcing grade. Filled by the AI sourcing API (AI01) once it serves item interpretations. */}
+      {/* DESIGN §14.3 4-2: under the sourcing grade. */}
       <Section id="sec-ai" title="AI 해석" icon="light_bulb.png">
-        <Pending>AI 해석은 AI 소싱 API가 준비되면 위 지표를 근거로 한 설명과 함께 나와요.</Pending>
+        <AiInterpretation itemId={itemId} itemName={name} />
       </Section>
 
       <Section id="sec-biz" title="비즈니스 분석" icon="bar_chart.png">

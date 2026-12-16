@@ -2,7 +2,7 @@
 // speech bubble. Only its head and shoulders show above the card; its paws are drawn in front, resting on the edge.
 // The briefing comes from GET /v1/briefing (MK04). Until the backend serves it, the recorded example is shown with a
 // "예시 데이터" tag (features/briefing/briefingExample.ts). Questions go to the AI sourcing API (AI01, POST /v1/research)
-// and the answer appears under the question box (features/research).
+// and the answers appear under the question box, with memo revisions in the same thread (features/research).
 import { useState } from 'react';
 import { Mole } from '../components/common/Mole';
 import { AskZone } from '../features/briefing/AskZone';
@@ -10,7 +10,7 @@ import { BriefingZone } from '../features/briefing/BriefingZone';
 import { chipQuestions, SIGNAL_TITLE, type SignalKey } from '../features/briefing/signals';
 import { useBriefing } from '../features/briefing/useBriefing';
 import { ResearchView } from '../features/research/ResearchView';
-import { useResearch } from '../features/research/useResearch';
+import { useResearchThread } from '../features/research/useResearch';
 import '../features/intel/intel.css';
 import '../features/briefing/briefing.css';
 import '../features/research/research.css';
@@ -32,7 +32,7 @@ function Paws() {
 export function AiSourcingPage() {
   const load = useBriefing();
   const [open, setOpen] = useState<SignalKey | null>(null);
-  const research = useResearch();
+  const research = useResearchThread();
   const briefing = load.state === 'ok' ? load.body.data : null;
   return (
     <div className="ai-page">
@@ -62,7 +62,7 @@ export function AiSourcingPage() {
         onSend={research.ask}
         busy={research.busy}
       />
-      <ResearchView run={research.run} />
+      <ResearchView turns={research.turns} onRevise={research.revise} busy={research.busy} />
     </div>
   );
 }

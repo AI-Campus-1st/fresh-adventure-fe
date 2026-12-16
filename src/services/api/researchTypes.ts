@@ -1,52 +1,96 @@
-// AI sourcing research (AI01): POST /v1/research and GET /v1/research/{id} (API_SPEC §3–§4, be AI_CONTEXT §1).
-// [Provisional] The response shape is not fixed yet: 김한승 posts it in main #157 by 12/17 morning. These names follow
-// API_SPEC wording (state, candidates, citations, limitations) and are renamed to match his shape when it arrives.
-// The screen shows the text and values as returned; it does not compute or rewrite analytical results (CLAUDE.md).
+// AI sourcing research (AI01): POST /v1/research and GET /v1/research/{research_id}.
+// Shape: be #27 `app/schemas/research.py` (API_SPEC v0.5 §3.2, 김한승; main #157). Two modes: a question, or the
+// 상품 인텔리전스 AI 해석 of one item. The screen shows text and values as returned; it does not compute or rewrite
+// analytical results (CLAUDE.md). Numbers in AI text are checked by the backend (`validated`).
 import type { ApiEnvelope } from '../../components/charts/apiTypes';
 
-/** API_SPEC §4: research states. The screen shows '탐험 중' while queued or running. */
+export type ResearchMode = 'question' | 'item_interpretation';
+
+/** The screen shows '탐험 중' while queued or running. */
 export type ResearchState = 'queued' | 'running' | 'completed' | 'failed';
 
-/** API_SPEC §4: a completed research tells matches, no matches, and insufficient evidence apart; unsupported intents get copy. */
-export type ResearchOutcome = 'matches' | 'no_match' | 'insufficient_evidence' | 'unsupported';
+export type ResearchOutcome = 'answered' | 'no_match' | 'insufficient_evidence' | 'out_of_scope' | 'unsupported';
 
-export interface ResearchCitation {
-  citation_id: string;
-  /** What the evidence is (indicator, document title). */
-  label: string;
-  source: string;
-  /** Observation period as text, or null when it does not apply (for example a document). */
-  period: string | null;
-  url: string | null;
+export type ResearchErrorCode = 'llm_not_configured' | 'llm_timeout' | 'llm_provider_error' | 'internal_error';
+
+export type ResearchRequest =
+  | {
+      mode: 'question';
+      question: string;
+      item_ids?: string[];
+      /** Memo revision (main #157, 김한승 12/16): the earlier run whose result and evidence the AI rereads. */
+      parent_research_id?: string;
+      /** MD memos for the revision: 1–5 sentences, 1–300 characters each. Numbers in them count as given. */
+      notes?: string[];
+    }
+  | { mode: 'item_interpretation'; item_ids: [string] };
+
+export interface TraceStep {
+  step: number;
+  kind: 'understand' | 'tool' | 'compose' | 'validate';
+  tool: string | null;
+  item_ids: string[];
+  status: 'ok' | 'error';
+  duration_ms: number;
 }
 
 export interface ResearchCandidate {
   item_id: string;
   item_name_ko: string;
-  /** AI-written explanation of the backend values; numbers inside are checked by the backend (AI_CONTEXT §1 step 5). */
   summary: string;
-  citation_ids: string[];
+  evidence_ids: string[];
 }
 
-export interface ResearchStartData {
-  research_id: string;
-  state: ResearchState;
+/** One analytical API call the AI used, e.g. `source_api` = `/v1/items/F01/market`. */
+export interface EvidenceEntry {
+  evidence_id: string;
+  source_api: string;
+  item_id: string | null;
+  fields: Record<string, unknown>;
+  period: { from: string; to: string } | null;
+  source: string | null;
+  fetched_at: string | null;
+}
+
+export interface InterpretationEntry {
+  text: string;
+  evidence_ids: string[];
+}
+
+/** AI 해석 for one item, in the DESIGN §14.3 4-2 panel order. */
+export interface Interpretation {
+  key_findings: InterpretationEntry[];
+  reasons_to_review: InterpretationEntry[];
+  concerns: InterpretationEntry[];
+  info_needed: InterpretationEntry[];
+  next_steps: InterpretationEntry[];
+}
+
+export interface ResearchResult {
+  outcome: ResearchOutcome;
+  answer: string;
+  candidates: ResearchCandidate[];
+  evidence: EvidenceEntry[];
+  limitations: string[];
+  /** False when the AI text failed the number and evidence check and fixed text is shown instead. */
+  validated: boolean;
+  fallback_reason: string | null;
+  /** Set in item_interpretation mode only. */
+  interpretation: Interpretation | null;
 }
 
 export interface ResearchData {
   research_id: string;
-  question: string;
+  mode: ResearchMode;
+  question: string | null;
+  item_ids: string[];
   state: ResearchState;
-  /** Set when `state` is `completed`. */
-  outcome: ResearchOutcome | null;
-  /** Explanatory copy for no match, insufficient evidence, or unsupported questions. */
-  message: string | null;
-  candidates: ResearchCandidate[];
-  citations: ResearchCitation[];
-  limitations: string[];
-  /** Set when `state` is `failed`. */
-  error: string | null;
+  created_at: string;
+  updated_at: string;
+  trace: TraceStep[];
+  result: ResearchResult | null;
+  error: { code: ResearchErrorCode; message: string } | null;
 }
 
-export type ResearchStartResponse = ApiEnvelope<ResearchStartData>;
+export type ResearchStartResponse = ApiEnvelope<{ research_id: string; state: ResearchState }>;
 export type ResearchResponse = ApiEnvelope<ResearchData>;
