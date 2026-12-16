@@ -1,0 +1,21 @@
+/* AI sourcing answer (DESIGN §14.6 report rules, §6 `.steps`, `.sim-label`). */
+.research { margin-top: 28px; padding-top: 18px; border-top: 2px solid var(--mole-700); }
+.rs-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.rs-head h2 { margin: 0; font-size: 21px; }
+.sim-label { display: inline-block; padding: 1px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; }
+.rs-question { margin: 14px 0 18px; padding: 12px 16px; border-radius: 20px; background: var(--cream-50); }
+.rs-question p { margin: 2px 0 0; }
+.rs-explore { display: grid; gap: 6px; }
+.steps { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.steps li { padding: 6px 0 0; border-top: 3px solid var(--cream-300); color: var(--text-2); font-size: 13px; }
+.steps li.active { border-top-color: #f2c94c; color: var(--text); font-weight: 700; }
+.steps li.done { border-top-color: var(--lime-300); }
+.rs-msg { margin: 8px 0; }
+.rs-block { margin-top: 24px; }
+.rs-block h3 { margin: 0 0 8px; font-size: 15px; }
+.rs-cands { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.rs-cands li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.rs-cands p { margin: 4px 0 0; }
+.rs-item { font-weight: 700; color: var(--mole-700); }
+.rs-ref { margin-left: 3px; font-size: 12px; color: var(--mole-700); text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .steps li { transition: none; } }
