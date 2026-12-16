@@ -178,7 +178,13 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
                 it &&
                 `작년 이맘때보다 · 다른 품목 대비${it.yoy_status === 'available' && it.interest_growth_yoy_pct !== null ? ` (원래 값 ${signedPct(it.interest_growth_yoy_pct)})` : ''} · ${period(it.latest_from, it.latest_to)}`,
             },
-            { label: '급상승 관심 (2주)', value: null, naReason: '브리핑(MK04) API 준비 중' },
+            // No per-item surge API yet: /v1/briefing returns card items only (fe #48, 이선진). DESIGN §7 `-` + reason.
+            {
+              label: '급상승 관심 (2주)',
+              value: null,
+              notComputed: true,
+              naReason: '품목별 급상승 값은 준비 중이에요. 이번 주 급상승 품목은 AI 소싱 브리핑에서 볼 수 있어요.',
+            },
           ]}
         />
         <SeasonCalendar item={item} items={items} index={index} />
