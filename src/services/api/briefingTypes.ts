@@ -96,7 +96,7 @@ export interface GrowthSignal extends SignalBase {
   >;
 }
 
-/** 근거 보강 필요 (MARKETING_ANALYTICS §5.2.3): detail tab only. */
+/** Evidence gap, tab name 확인 사항 (MARKETING_ANALYTICS §5.2.3, DESIGN v0.7 §6): detail tab only. */
 export interface EvidenceGapSignal extends SignalBase {
   signal_id: 'evidence_gap';
   items: Array<

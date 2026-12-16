@@ -112,7 +112,7 @@ export function BriefingZone({ briefing, isExample, open, onOpen }: BriefingZone
       {!open ? (
         <p className="brief-foot">
           <button type="button" className="as-link" onClick={() => onOpen('evidence_gap')}>
-            근거 보강이 필요한 품목 보기
+            확인 사항 보기
           </button>
         </p>
       ) : null}

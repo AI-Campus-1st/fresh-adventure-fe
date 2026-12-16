@@ -1,4 +1,4 @@
-// Opened briefing card (DESIGN v0.7.1 §14.1 row 4, §14.2): four tabs including 근거 보강 필요, × / Esc to close.
+// Opened briefing card (DESIGN v0.7.1 §14.1 row 4, §14.2): four tabs including 확인 사항 (evidence gap), × / Esc to close.
 // Basis, evidence table, boundary and low-volume notes, items that cannot be judged and shipping months live here,
 // never on the card face (DESIGN §7).
 import { useEffect, useRef, type ReactElement } from 'react';

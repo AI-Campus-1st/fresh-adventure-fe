@@ -13,7 +13,7 @@ export const SIGNAL_TITLE: Record<SignalKey, string> = {
   interest_surge: '관심 급상승',
   upcoming_season: '곧 찾는 시기',
   growth_with_interest: '거래·관심 동시 성장',
-  evidence_gap: '근거 보강 필요',
+  evidence_gap: '확인 사항',
 };
 
 /** Fluent Emoji 3D icons in public/icons (DESIGN §6.1). */

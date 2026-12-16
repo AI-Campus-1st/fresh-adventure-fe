@@ -97,9 +97,9 @@ describe('SignalDetail', () => {
     expect(h).toContain('출하 시기: 3~8월');
   });
 
-  it('lists four tabs including 근거 보강 필요', () => {
+  it('lists four tabs including 확인 사항', () => {
     const h = renderToStaticMarkup(<SignalDetail briefing={b} open="evidence_gap" onTab={noop} onClose={noop} />);
-    for (const t of ['관심 급상승', '곧 찾는 시기', '거래·관심 동시 성장', '근거 보강 필요']) expect(h).toContain(`>${t}</button>`);
+    for (const t of ['관심 급상승', '곧 찾는 시기', '거래·관심 동시 성장', '확인 사항']) expect(h).toContain(`>${t}</button>`);
     expect(h).toContain('고추');
   });
 });
