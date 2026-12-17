@@ -10,15 +10,15 @@ import type { EvidenceBadge } from '../../../src/components/charts/types';
 describe('heatStep (lower bound inclusive, no rounding)', () => {
   it.each([
     [57.6, 0],
-    [84.9, 0],
-    [85, 1],
-    [94.9, 1],
-    [95, 2],
+    [69.9, 0],
+    [70, 1],
+    [84.9, 1],
+    [85, 2],
     [100, 2],
-    [104.9, 2],
-    [105, 3],
-    [114.9, 3],
-    [115, 4],
+    [114.9, 2],
+    [115, 3],
+    [129.9, 3],
+    [130, 4],
     [189.2, 4],
   ])('%s -> step %s', (value, step) => {
     expect(heatStep(value, DEFAULT_HEATMAP_BREAKS)).toBe(step);
@@ -26,11 +26,11 @@ describe('heatStep (lower bound inclusive, no rounding)', () => {
 
   it('legend labels follow the breaks', () => {
     expect(heatStepLabels(DEFAULT_HEATMAP_BREAKS)).toEqual([
-      '평년보다 15% 넘게 쌈',
-      '5–15% 쌈',
-      '평년과 비슷 (±5% 이내)',
-      '5–15% 비쌈',
-      '평년보다 15% 이상 비쌈',
+      '평년보다 30% 넘게 쌈',
+      '15–30% 쌈',
+      '평년과 비슷 (±15% 이내)',
+      '15–30% 비쌈',
+      '평년보다 30% 이상 비쌈',
     ]);
   });
 

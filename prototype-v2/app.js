@@ -1822,7 +1822,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
    * 프로토타입은 합성 가격을 24개월 평균 = 100으로 바꾼 예시 값이에요. 실제 지수는 같은 달 평년(2021–2025) = 100.
    * 빗금 = 가격 조사 없음: KAMIS 출하 월이 아닌 달(KAMIS 기준 시즌 품목)과 조사 가격이 없는 달. 수박처럼 KAMIS 연중 품목은 빗금이 없어요.
    * 색 단계는 반올림하기 전 값으로 정해요. 아래쪽 경계 포함(95 이상 105 미만 = 가운데). 경계값 확정: fe #21, DESIGN §8.4. */
-  const HM_BINS = [85, 95, 105, 115];
+  const HM_BINS = [70, 85, 115, 130]; // fe #55 A안
   /** 월별 가격 지수 (예시 값, 소수 첫째 자리) 또는 { na: 사유 }. 히트맵과 리포트 '최근 월 가격지수'가 같은 값을 써요. */
   function priceIndexAt(it, k) {
     const mon = +D.months[k].slice(5);
@@ -1851,7 +1851,7 @@ h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:26px 0 10px;padding-top:
       <p class="small">100 = 평소 가격 · ${D.months[0]} ~ ${D.months[23]} (24개월) · <span class="sim-label">예시 값</span> 실제 지수는 같은 달 평년(2021–2025 평균) = 100 (KAMIS 도매가)</p>
       <div class="hm-wrap"><table class="hm-table" aria-label="월별 가격 지수 히트맵"><thead><tr><th scope="col" class="hm-name"><span class="sr-only">품목</span></th>${head}</tr></thead>
         <tbody>${items.map(it => `<tr><th scope="row" class="hm-name">${esc(it.name)}</th>${D.months.map((_, k) => heatCell(it, k)).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="small hm-legend"><i class="hm hm-1"></i>85 미만 <i class="hm hm-2"></i>85–95 <i class="hm hm-3"></i>95–105 <i class="hm hm-4"></i>105–115 <i class="hm hm-5"></i>115 이상 · <i class="hm hm-na"></i>빗금 = 가격 조사 없음 (KAMIS)</p>
+      <p class="small hm-legend">같은 달 평년 가격과 비교: <i class="hm hm-1"></i>평년보다 30% 넘게 쌈 <i class="hm hm-2"></i>15–30% 쌈 <i class="hm hm-3"></i>평년과 비슷 (±15% 이내) <i class="hm hm-4"></i>15–30% 비쌈 <i class="hm hm-5"></i>평년보다 30% 이상 비쌈 · <i class="hm hm-na"></i>빗금 = 가격 조사 없음 (KAMIS)</p>
 </div>`;
   }
 

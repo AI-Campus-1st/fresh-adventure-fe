@@ -171,12 +171,12 @@ export interface HeatmapCell {
 
 export interface PriceIndexHeatmapProps extends BaseChartProps {
   rows: Array<{ itemId: ItemId; name: string; slot: SlotIndex; cells: HeatmapCell[] }>; // 1–4행, 각 24칸
-  breaks?: [number, number, number, number]; // [85, 95, 105, 115] 확정 (이선진 확인, fe #21). 아래쪽 경계 포함, indexPct 그대로 비교(반올림 안 함)
+  breaks?: [number, number, number, number]; // [70, 85, 115, 130] (fe #55 A안, 2026-12-17; 이전 [85, 95, 105, 115] fe #21). 아래쪽 경계 포함, indexPct 그대로 비교(반올림 안 함)
 }
 ```
 
 - 행 순서 = 선택 칩 순서. 행마다 24칸, 같은 `ym` 열에 맞춥니다.
-- `status = 'na'` 칸은 회색 빗금(DESIGN §8.4). 툴팁: `YYYY-MM · 지수 n` 또는 `YYYY-MM · 출하 기간 아님`.
+- `status = 'na'` 칸은 회색 빗금(DESIGN §8.4). 툴팁: `YYYY-MM · 지수 n (100 = 평년)` 또는 `YYYY-MM · 출하 기간 아님`.
 - 범례: 색 단계와 `빗금 = 가격 조사 없음 (KAMIS)`(출처 표시라 차트에 둠). 빗금 읽는 법 `HEATMAP_NOTE`는 차트가 그리지 않고 내보내기만 하며, 페이지가 차트 제목 옆 ⓘ에 둡니다(DESIGN §6, data #81 A안, fe #39).
 - BI04 기준: 16품목 384칸, `na` 90칸(출하 기간 아님 86 + 조사 가격 없음 4)이 마트와 같아야 함(TEST_PLAN BI04).
 
@@ -234,7 +234,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
     naReason: string | null;              // 고추: '-' 표시
   };
   price: HeatmapCell[] | null;            // calendar만: C3 히트맵의 최근 12개월 12칸 (같은 달 칸, 평균 내지 않음). band는 null
-  breaks?: [number, number, number, number]; // calendar 가격 칸 색 단계, C3와 같음 ([85, 95, 105, 115])
+  breaks?: [number, number, number, number]; // calendar 가격 칸 색 단계, C3와 같음 ([70, 85, 115, 130])
 }
 ```
 
@@ -302,6 +302,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | fe #19 | 관심 추이 선·브리핑 스파크라인 1차 포함 여부 (API가 주간 값을 주지 않음, API_SPEC §1 Restricted data) — **1차에서 뺌** (지혜인·김한승, 2026-12-10). 계절성 달력(DESIGN §8.5)은 **C5로 따로** (김민지, 2026-12-10), 관심 줄용 MK02 마트 표는 data #59 | 김한승, 지혜인 |
 | fe #20 | 차트·페이지 경계: 어댑터를 김민지가 맡는 안 (§1) — **확인** (지혜인, 2026-12-10). `comparable`도 어댑터가 판단 | 지혜인 |
 | fe #21 | 히트맵 색 단계 경계값 85·95·105·115 확정 (DESIGN Q8) — **확정** (이선진, 2026-12-10): 아래쪽 경계 포함, `index_pct` 반올림 없이, 범례 '빗금 = 가격 조사 없음' | 이선진 확인 |
+| fe #55 | 히트맵 경계값을 70·85·115·130으로 바꿈 (A안, 평년 ±15% = 비슷), 범례를 평년 대비 % 문구로 — 이선진·김민지·지혜인 동의 (2026-12-17) | 팀이 정한 표시 기준 |
 | fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 — fe #25로 올라옴 (12/10) | 지혜인 |
 | — | 백엔드와 맞출 것 (어댑터 초안에서 확인, be main `85252f3`): ① ~~`/evidence` 미구현이라 어댑터는 DQ01 행 배열을 직접 받음~~ → be #15로 구현됨, `evidenceRowOf(resp, indicatorId)`로 한 행을 고름 (2026-12-11) ② `meta.as_of`가 null일 수 있음 → Caption 기준일을 빼고 그림 ③ `meta.sources`가 가나다순이라 Caption 출처 순서도 그 순서 ④ `volume_kg`는 null이 오지 않음(타입은 null 허용 유지) | 김한승 |
 
