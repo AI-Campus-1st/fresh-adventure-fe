@@ -18,13 +18,29 @@ export class ApiError extends Error {
 /** GET `/v1{path}` and return the parsed JSON body. */
 export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}/v1${path}`, { ...init, headers: { Accept: 'application/json', ...init?.headers } });
+  return readBody<T>(res);
+}
+
+/** POST a JSON body to `/v1{path}` and return the parsed JSON body (for example `POST /v1/research` → `202`). */
+export async function apiPost<T>(path: string, body: unknown, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}/v1${path}`, {
+    ...init,
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...init?.headers },
+    body: JSON.stringify(body),
+  });
+  return readBody<T>(res);
+}
+
+async function readBody<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let code: string | null = null;
     let message = `HTTP ${res.status}`;
     try {
-      const body = (await res.json()) as { error?: { code?: string; message?: string } };
-      code = body.error?.code ?? null;
-      message = body.error?.message ?? message;
+      // API_SPEC §4 (be app/core/errors.py): { code, message, request_id } at the top level.
+      const body = (await res.json()) as { code?: string; message?: string };
+      code = body.code ?? null;
+      message = body.message ?? message;
     } catch {
       // Body is not JSON; keep the status message.
     }

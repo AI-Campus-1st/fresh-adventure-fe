@@ -1,0 +1,47 @@
+/* AI sourcing answer (DESIGN §14.6 report rules, §6 `.steps`, `.sim-label`). */
+.research { margin-top: 28px; padding-top: 18px; border-top: 2px solid var(--mole-700); }
+.rs-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.rs-head h2 { margin: 0; font-size: 21px; }
+.sim-label { display: inline-block; padding: 1px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; }
+.rs-question { margin: 14px 0 18px; padding: 12px 16px; border-radius: 20px; background: var(--cream-50); }
+.rs-question p { margin: 2px 0 0; }
+.rs-explore { display: grid; gap: 4px; margin: 8px 0; padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
+.rs-msg { margin: 8px 0; }
+.rs-block { margin-top: 24px; }
+.rs-block h3 { margin: 0 0 8px; font-size: 15px; }
+.rs-cands { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.rs-cands li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.rs-cands p { margin: 4px 0 0; }
+.rs-item { font-weight: 700; color: var(--mole-700); }
+.rs-ref { margin-left: 3px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--mole-700); cursor: pointer; }
+.rs-ref:hover { text-decoration: underline; }
+@keyframes rs-hit { from { background: #fff3c4; } to { background: transparent; } }
+.rs-ev-hit td { animation: rs-hit 1.6s ease-out; }
+.rs-answer { margin: 6px 0 0; line-height: 1.6; }
+.rs-note { margin: 6px 0; padding: 8px 12px; border-left: 3px solid #f2c94c; background: #fffbeb; font-size: 13px; }
+/* 상품 인텔리전스 AI 해석 (DESIGN §14.3 4-2, prototype-v2 .ai-board): 2-column board split by 1px lines. */
+.ai-interp__bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ai-interp__label { margin: 16px 0 8px; }
+.ai-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 8px 0 12px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.ai-board > div { padding: 14px 18px; border-left: 1px solid var(--border); border-top: 1px solid var(--border); min-width: 0; }
+.ai-board > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+.ai-board > div:nth-child(-n+2) { border-top: 0; }
+.ai-board > .ai-wide { grid-column: 1 / -1; border-left: 0; padding-left: 0; }
+.ai-board h3 { font-size: 13px; color: var(--text-2); margin: 0 0 6px; font-weight: 700; }
+.ai-board ul { margin: 0; padding-left: 18px; }
+@media (max-width: 760px) { .ai-board { grid-template-columns: minmax(0, 1fr); } .ai-board > div { border-left: 0; padding-left: 0; } .ai-board > div:nth-child(2) { border-top: 1px solid var(--border); } }
+/* Thread: one article per answer; memos asked for, then the answer. */
+.rs-turn { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); }
+.rs-turn__head { display: flex; align-items: baseline; gap: 10px; }
+.rs-turn__head h3 { margin: 0; font-size: 17px; }
+.rs-notes { margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: var(--lime-50); }
+.rs-notes ul { margin: 4px 0 0; padding-left: 18px; }
+.rs-memo { margin-top: 24px; padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--cream-50); }
+.rs-memo h3 { margin: 0 0 4px; font-size: 15px; }
+.rs-memo__row { display: grid; gap: 4px; margin-top: 10px; }
+.rs-memo__row textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; font: inherit; resize: vertical; background: #fff; }
+.rs-memo__bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.rs-memo__send { background: var(--mole-700); border-color: var(--mole-700); color: #fff; }
+.rs-memo__send:hover:not(:disabled) { background: #2f2a28; border-color: #2f2a28; color: #fff; }
+.rs-memo__send:disabled:hover { background: var(--mole-700); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
