@@ -42,4 +42,6 @@
 .rs-memo__row textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; font: inherit; resize: vertical; background: #fff; }
 .rs-memo__bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .rs-memo__send { background: var(--mole-700); border-color: var(--mole-700); color: #fff; }
+.rs-memo__send:hover:not(:disabled) { background: #2f2a28; border-color: #2f2a28; color: #fff; }
+.rs-memo__send:disabled:hover { background: var(--mole-700); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
