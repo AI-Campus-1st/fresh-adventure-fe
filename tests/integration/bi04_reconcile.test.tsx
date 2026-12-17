@@ -60,7 +60,7 @@ const EXPECT = {
   c5: { price: 192, priceNa: 46, shipping: 128, onset: 14, onsetNa: 2 },
   evidence: { charts: 32 }, // C1 (bs01) + C2 (bs02) per item
 };
-const BREAKS = [85, 95, 105, 115] as const;
+const BREAKS = [70, 85, 115, 130] as const; // fe #55 A안
 const EVIDENCE_KIND: Record<string, string> = { sufficient: 'chart', partial: 'partial', insufficient: 'insufficient', not_applicable: 'not_applicable' };
 
 type Cell = Record<string, string>;

@@ -34,7 +34,7 @@ These are hand-checkable cases until a test runner is approved (main #103); they
 
 - All 16 items one by one: 384 cells, 90 `na` (`출하 기간 아님` 86, `조사 가격 없음` 4) — the BI04 count.
 - 단감 F08 cells: 2025-12 `{ shippingMonth: true, status: 'available', indexPct: 87.1, naReason: null }`, 2026-01 `{ shippingMonth: true, status: 'na', indexPct: null, naReason: '조사 가격 없음' }`, 2025-03 `{ shippingMonth: false, status: 'na', naReason: '출하 기간 아님' }`.
-- `[F08, F01]`: rows 단감 (slot 0), 딸기 (slot 1), 24 cells each, period 2024-12–2026-11, `breaks: [85, 95, 105, 115]`.
+- `[F08, F01]`: rows 단감 (slot 0), 딸기 (slot 1), 24 cells each, period 2024-12–2026-11, `breaks: [70, 85, 115, 130]`.
 
 ## C4 `toCompareBar`
 

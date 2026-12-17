@@ -48,7 +48,7 @@ export const PARTIAL_EVIDENCE_LABEL = '근거 일부';
 /** C5 interest row when MK02 has no onset week (무·양파). The mart na_reason stays in `naReason` for the tooltip. */
 export const INTEREST_NA_LABEL = '해마다 시작하는 때가 달라요';
 
-export const DEFAULT_HEATMAP_BREAKS: [number, number, number, number] = [85, 95, 105, 115];
+export const DEFAULT_HEATMAP_BREAKS: [number, number, number, number] = [70, 85, 115, 130];
 
 export const COMPARE_METRIC_LABEL: Record<CompareMetric, string> = {
   growth_pct: '거래 성장률',

@@ -22,7 +22,7 @@ export const CHART = {
   hoverRadius: 4,
 } as const;
 
-/** §8.4 heatmap steps, low to high: 85 미만 · 85–95 · 95–105 · 105–115 · 115 이상 (blue = cheaper, pink = dearer). */
+/** §8.4 heatmap steps, low to high: 70 미만 · 70–85 · 85–115 · 115–130 · 130 이상 (fe #55; blue = cheaper, pink = dearer). */
 export const HEATMAP_COLORS = ['#2f6fd0', '#98c2f0', '#ebe8e5', '#f4a9c0', '#c93a6e'] as const;
 
 /** §8.5 seasonality: interest start = mole brown (white text 10:1), shipping = helmet lime. */
@@ -76,7 +76,7 @@ export const ECHARTS_THEME = {
 
 /**
  * Heatmap step 0–4 for an index value (§8.4, DESIGN §16.3): lower bound inclusive, value used as is (no rounding).
- * e.g. breaks [85, 95, 105, 115]: 84.9 -> 0, 85 -> 1, 95 -> 2, 105 -> 3, 115 -> 4.
+ * e.g. breaks [70, 85, 115, 130]: 69.9 -> 0, 70 -> 1, 85 -> 2, 115 -> 3, 130 -> 4.
  */
 export function heatStep(indexPct: number, breaks: readonly [number, number, number, number]): 0 | 1 | 2 | 3 | 4 {
   return breaks.filter((b) => indexPct >= b).length as 0 | 1 | 2 | 3 | 4;
@@ -84,8 +84,8 @@ export function heatStep(indexPct: number, breaks: readonly [number, number, num
 
 /**
  * Legend labels for the five steps, read as distance from 평년 (index 100 = 같은 달 평년, BUSINESS_ANALYTICS §4.1).
- * Default breaks 85·95·105·115 (10-point steps around 100) give
- * '평년보다 15% 넘게 쌈', '5–15% 쌈', '평년과 비슷 (±5% 이내)', '5–15% 비쌈', '평년보다 15% 이상 비쌈'.
+ * Default breaks 70·85·115·130 (fe #55 A안: a team display choice, ±15% counts as 평년과 비슷) give
+ * '평년보다 30% 넘게 쌈', '15–30% 쌈', '평년과 비슷 (±15% 이내)', '15–30% 비쌈', '평년보다 30% 이상 비쌈'.
  * Only the fixed breaks are turned into words here; no data value is computed (fe #55).
  */
 export function heatStepLabels(breaks: readonly [number, number, number, number]): [string, string, string, string, string] {

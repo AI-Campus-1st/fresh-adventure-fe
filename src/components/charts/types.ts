@@ -109,7 +109,7 @@ export interface PriceIndexHeatmapRow {
 /** C3 PriceIndexHeatmap: monthly price index. */
 export interface PriceIndexHeatmapProps extends BaseChartProps {
   rows: PriceIndexHeatmapRow[]; // 1–4 rows, 24 cells each, aligned by ym
-  breaks?: [number, number, number, number]; // [85, 95, 105, 115]; lower bound inclusive, no rounding
+  breaks?: [number, number, number, number]; // [70, 85, 115, 130] (fe #55); lower bound inclusive, no rounding
 }
 
 export type CompareMetric = 'growth_pct' | 'interest_growth_yoy_rel_pct' | 'cv_pct';

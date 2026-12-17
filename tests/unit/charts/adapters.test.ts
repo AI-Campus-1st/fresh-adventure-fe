@@ -342,7 +342,7 @@ describe('C3 toPriceIndexHeatmap', () => {
     expect(cells.find((c) => c.ym === '2025-12')).toMatchObject({ shippingMonth: true, status: 'available', indexPct: 87.1, naReason: null });
     expect(cells.find((c) => c.ym === '2026-01')).toMatchObject({ shippingMonth: true, status: 'na', indexPct: null, naReason: '조사 가격 없음' });
     expect(cells.find((c) => c.ym === '2025-03')).toMatchObject({ shippingMonth: false, status: 'na', naReason: '출하 기간 아님' });
-    expect(props.breaks).toEqual([85, 95, 105, 115]);
+    expect(props.breaks).toEqual([70, 85, 115, 130]);
     expect(props.meta.period).toEqual({ from: '2024-12', to: '2026-11' });
   });
 
