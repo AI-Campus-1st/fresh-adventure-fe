@@ -136,13 +136,15 @@
   font-size: 11px;
 }
 
-/* Fill the card like the prototype's .hm-table; the name column stays as narrow as the names. */
-.fa-heatmap {
+/* Fill the card like the prototype's .hm-table and season rows; the name column stays as narrow as the names. */
+.fa-heatmap,
+.fa-season {
   width: 100%;
   min-width: 560px;
 }
 
-.fa-heatmap .fa-heatmap__name {
+.fa-heatmap .fa-heatmap__name,
+.fa-season .fa-season__name {
   width: 1%;
 }
 

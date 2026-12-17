@@ -225,9 +225,9 @@ describe('C3 PriceIndexHeatmap', () => {
   });
 
   it('colour steps from the raw value, lower bound inclusive; na hatched', () => {
-    expect(html).toContain('fa-heatmap__cell fa-hm-0" title="2024-12 · 지수 84.9"');
-    expect(html).toContain('fa-heatmap__cell fa-hm-2" title="2025-01 · 지수 95"');
-    expect(html).toContain('fa-heatmap__cell fa-hm-4" title="2025-02 · 지수 115"');
+    expect(html).toContain('fa-heatmap__cell fa-hm-0" title="2024-12 · 지수 84.9 (100 = 평년)"');
+    expect(html).toContain('fa-heatmap__cell fa-hm-2" title="2025-01 · 지수 95 (100 = 평년)"');
+    expect(html).toContain('fa-heatmap__cell fa-hm-4" title="2025-02 · 지수 115 (100 = 평년)"');
     expect(html).toContain('fa-heatmap__cell fa-hm-na" title="2025-03 · 조사 가격 없음"');
     expect(html).toContain('fa-heatmap__cell fa-hm-na" title="2025-02 · 출하 기간 아님"');
   });
@@ -360,7 +360,7 @@ describe('C5 SeasonalityCalendar', () => {
     expect(count(html, /data-row="price"/g)).toBe(1);
     expect(count(html, /data-ym="/g)).toBe(12);
     expect(count(html, /fa-hm-na/g)).toBeGreaterThanOrEqual(4); // 4 cells + legend swatch
-    expect(html).toContain('title="2025-12 · 지수 112"'); // tooltip carries the year
+    expect(html).toContain('title="2025-12 · 지수 112 (100 = 평년)"'); // tooltip carries the year
     expect(html).not.toContain('예년에 관심이 오르기 시작하는 주'); // legend item only with the interest row
   });
 
