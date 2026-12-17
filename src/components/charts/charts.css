@@ -136,6 +136,16 @@
   font-size: 11px;
 }
 
+/* Fill the card like the prototype's .hm-table; the name column stays as narrow as the names. */
+.fa-heatmap {
+  width: 100%;
+  min-width: 560px;
+}
+
+.fa-heatmap .fa-heatmap__name {
+  width: 1%;
+}
+
 .fa-heatmap__month,
 .fa-season thead th {
   min-width: 22px;

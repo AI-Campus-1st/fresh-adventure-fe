@@ -20,10 +20,9 @@ import { GradeBadge } from '../features/intel/GradeSection';
 import { EVIDENCE_LABEL, INDICATOR_LABEL, pct, shippingText, signedPct, tonnes } from '../features/intel/format';
 import { Pending, Section } from '../features/intel/Section';
 import { useApi } from '../hooks/useApi';
-import type { Grades } from '../services/api/gradeTypes';
 import type { EvidenceStatus, ItemsBody, ItemSummary } from '../services/api/intelTypes';
-import type { ApiEnvelope } from '../components/charts/apiTypes';
 import '../features/intel/intel.css';
+import '../features/research/research.css';
 import '../features/compare/compare.css';
 
 export const MAX_CANDIDATES = 4;
@@ -32,6 +31,15 @@ type Cell = { text: ReactNode; note?: string | null };
 
 /** Period of a row's value for one candidate, for BI02 R2 (a row compares only when every period is the same). */
 type PeriodOf = (c: CandidateData) => string | null;
+/** Shown beside every grade until the spec is approved (#157, main #161). The backend sends the same text in meta.notes. */
+export const GRADE_PENDING = '명세 승인 전 · 경계 미확정';
+
+/** The grade API's meta.notes, as on 상품 인텔리전스; GRADE_PENDING until a candidate's grade has loaded. */
+export function gradeNotes(cands: (CandidateData | undefined)[]): string[] {
+  for (const c of cands) if (c?.grade.state === 'ok' && c.grade.body.meta.notes.length > 0) return c.grade.body.meta.notes;
+  return [GRADE_PENDING];
+}
+
 const dash = (note?: string | null): Cell => ({ text: '-', note: note ?? null });
 const wait: Cell = { text: '…' };
 
@@ -58,6 +66,8 @@ function evidenceCell(c: CandidateData | undefined): Cell {
 
 interface Row {
   label: string;
+  /** Labels beside the row name (the grade row's "명세 승인 전 · 경계 미확정", ANALYTICS 0.5 §2.8 exception). */
+  tag?: (cands: (CandidateData | undefined)[]) => string[];
   cell: (c: CandidateData | undefined, item: ItemSummary | undefined) => Cell;
   /** DQ01 indicator for the per-cell evidence mark (BI02: every cell carries its evidence status). */
   evidenceId?: string;
@@ -68,7 +78,7 @@ const marketPeriod: PeriodOf = (c) =>
   c.market.state === 'ok' ? `${c.market.body.data.recent_from}~${c.market.body.data.recent_to}` : null;
 
 export const ROWS: Row[] = [
-  { label: '소싱 등급', cell: (c) => gradeCell(c) },
+  { label: '소싱 등급', tag: gradeNotes, cell: (c) => gradeCell(c) },
   {
     label: '거래 성장률 (12개월)',
     evidenceId: 'bs01',
@@ -108,7 +118,7 @@ export const ROWS: Row[] = [
     cell: (c) => {
       if (!c || c.vol.state !== 'ok') return c?.vol.state === 'error' ? dash('불러오지 못했어요') : wait;
       const d = c.vol.body.data;
-      return d.status === 'na' || d.cv_pct === null ? dash(d.na_reason) : { text: pct(d.cv_pct) };
+      return d.status === 'na' || d.cv_pct === null ? dash(d.na_reason) : { text: pct(d.cv_pct), note: d.caution ? d.caution_reason : null };
     },
   },
   { label: '출하 시기', cell: (_c, item) => ({ text: item ? shippingText(item.shipping_season) : '…' }) },
@@ -173,13 +183,11 @@ const BARS: { metric: CompareMetric; title: string; key: 'market' | 'interest' |
 
 export function ComparePage() {
   const items = useApi<ItemsBody>('/items');
-  const grades = useApi<ApiEnvelope<Grades>>('/grades');
   const [ids, setIds] = useState<string[]>([]);
   const data = useCandidates(ids);
 
   const list = items.state === 'ok' ? items.body.data : [];
   const byId = new Map(list.map((i) => [i.item_id, i]));
-  const gradeOf = new Map(grades.state === 'ok' ? grades.body.data.items.map((g) => [g.item_id, g]) : []);
   const name = (id: string) => byId.get(id)?.item_name_ko ?? id;
 
   const add = (id: string) => setIds((cur) => (cur.includes(id) || cur.length >= MAX_CANDIDATES ? cur : [...cur, id]));
@@ -187,6 +195,16 @@ export function ComparePage() {
 
   const cands = ids.map((id) => data[id]);
   const allOk = (key: keyof CandidateData) => cands.every((c) => c?.[key].state === 'ok');
+  /** First load error among the candidates for these parts, so a failed request shows an error, not "불러오는 중…". */
+  const failed = (...keys: (keyof CandidateData)[]): string | null => {
+    for (const [k, c] of cands.entries()) {
+      for (const key of keys) {
+        const part = c?.[key];
+        if (part?.state === 'error') return `${name(ids[k]!)}: ${part.message}`;
+      }
+    }
+    return null;
+  };
 
   const heat = useMemo(
     () =>
@@ -252,16 +270,12 @@ export function ComparePage() {
                 <optgroup key={grp} label={grp === 'Fruit' ? '과일' : '채소'}>
                   {free
                     .filter((i) => i.item_group === grp)
-                    .map((i) => {
-                      const g = gradeOf.get(i.item_id);
-                      const tag = g ? ` (${g.grade ?? 'N/A'})` : '';
-                      return (
-                        <option key={i.item_id} value={i.item_id}>
-                          {i.item_name_ko}
-                          {tag}
-                        </option>
-                      );
-                    })}
+                    .map((i) => (
+                      // No grade tag here: every grade must carry GRADE_PENDING (main #161), which does not fit an option.
+                      <option key={i.item_id} value={i.item_id}>
+                        {i.item_name_ko}
+                      </option>
+                    ))}
                 </optgroup>
               ))}
             </select>
@@ -314,6 +328,13 @@ export function ComparePage() {
                       <tr key={r.label} className={ok ? undefined : 'cmp-row--na'}>
                         <th scope="row">
                           {r.label}
+                          {r.tag
+                            ? r.tag(cands).map((t) => (
+                                <div key={t}>
+                                  <span className="sim-label">{t}</span>
+                                </div>
+                              ))
+                            : null}
                           {ok ? null : <div className="cmp-row-tag">비교 불가</div>}
                         </th>
                         {ids.map((id, i) => {
@@ -342,7 +363,9 @@ export function ComparePage() {
 
           <Section id="cmp-heat" title="월별 가격 지수" icon="bar_chart.png">
             <p className="small muted">{HEATMAP_NOTE}</p>
-            {!heat ? <p className="muted small">불러오는 중…</p> : heat.ok ? <PriceIndexHeatmap {...heat.props} /> : <p className="load-error">히트맵을 그리지 못했어요. ({heat.message})</p>}
+            {failed('index') ? (
+              <p className="load-error">월별 가격 지수를 불러오지 못했어요. ({failed('index')})</p>
+            ) : !heat ? <p className="muted small">불러오는 중…</p> : heat.ok ? <PriceIndexHeatmap {...heat.props} /> : <p className="load-error">히트맵을 그리지 못했어요. ({heat.message})</p>}
           </Section>
 
           <Section id="cmp-history" title="리서치 이력 비교" icon="flashlight.png">
@@ -353,7 +376,9 @@ export function ComparePage() {
             {bars.map((b) => (
               <div key={b.metric} className="chart-block">
                 <h3 className="chart-block__title">{b.title}</h3>
-                {!b.built ? (
+                {failed(b.key, 'evidence') ? (
+                  <p className="load-error">불러오지 못했어요. ({failed(b.key, 'evidence')})</p>
+                ) : !b.built ? (
                   <p className="muted small">불러오는 중…</p>
                 ) : b.built.ok ? (
                   <CompareBar {...b.built.props} />

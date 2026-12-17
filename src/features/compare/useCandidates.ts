@@ -35,6 +35,19 @@ export function useCandidates(ids: string[]): Record<string, CandidateData> {
   const started = useRef(new Set<string>());
 
   useEffect(() => {
+    // A candidate removed after a failed request is fetched again when it is added back (fe #54 review, 김민지).
+    for (const id of [...started.current]) {
+      if (ids.includes(id)) continue;
+      const d = data[id];
+      if (d && Object.values(d).some((p) => p.state === 'error')) {
+        started.current.delete(id);
+        setData((cur) => {
+          const next = { ...cur };
+          delete next[id];
+          return next;
+        });
+      }
+    }
     for (const id of ids) {
       if (started.current.has(id)) continue;
       started.current.add(id);
@@ -47,6 +60,7 @@ export function useCandidates(ids: string[]): Record<string, CandidateData> {
           );
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids]);
 
   return data;

@@ -1,7 +1,7 @@
 // 후보 비교 (DESIGN §14.4): before two candidates are chosen the page asks for them and draws no table.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ComparePage, MAX_CANDIDATES, missingPriceMonths, ROWS, rowComparable } from '../../../src/pages/ComparePage';
+import { ComparePage, GRADE_PENDING, MAX_CANDIDATES, missingPriceMonths, ROWS, rowComparable } from '../../../src/pages/ComparePage';
 
 describe('후보 비교', () => {
   it('asks for at least two candidates and offers + 후보 추가 before any is chosen', () => {
@@ -38,5 +38,22 @@ describe('BI02 rules on the comparison table', () => {
       { status: 'available', na_reason: null },
     ]);
     expect(missingPriceMonths(c)).toBe(1);
+  });
+
+  it('R6: the price volatility cell carries the BS02 caution reason', () => {
+    const vol = ROWS.find((r) => r.label.startsWith('가격 변동성'))!;
+    const c = {
+      ...(cand('2025-11') as object),
+      vol: ok({ data: { status: 'available', cv_pct: 12.3, na_reason: null, caution: true, caution_reason: '표본 부족' } }),
+    } as never;
+    expect(vol.cell(c, undefined).note).toBe('표본 부족');
+  });
+
+  it('the grade row is labelled 명세 승인 전 · 경계 미확정 (main #161)', () => {
+    const tag = ROWS.find((r) => r.label === '소싱 등급')!.tag!;
+    expect(tag([undefined])).toEqual([GRADE_PENDING]);
+    expect(GRADE_PENDING).toBe('명세 승인 전 · 경계 미확정');
+    const graded = { ...(cand('2025-11') as object), grade: ok({ meta: { notes: ['API 문구'] } }) } as never;
+    expect(tag([graded])).toEqual(['API 문구']);
   });
 });

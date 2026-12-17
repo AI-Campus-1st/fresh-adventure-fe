@@ -22,3 +22,4 @@
 .cmp-ev--insufficient { background: #fee2e2; color: #991b1b; }
 .cmp-ev--not_applicable { background: #f1f5f9; color: #475569; }
 .cmp-row-tag { margin-top: 2px; font-size: 11px; font-weight: 700; color: #b91c1c; }
+.cmp-table .sim-label { margin-top: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
