@@ -6,7 +6,8 @@ import type { EvidenceStatus } from './intelTypes';
 
 export type GradeInputId = 'bs01' | 'bs02' | 'mk01_rel';
 export type GradeDirection = 'higher_is_preferred' | 'lower_is_preferred';
-export type GradeLevel = 'high' | 'medium' | 'low';
+/** PTS §8.2 presentation scheme (be #32). No grade → `status: 'na'`. */
+export type GradeLevel = 'S' | 'A' | 'B' | 'C' | 'D';
 
 export interface GradeComponent {
   input_id: GradeInputId;

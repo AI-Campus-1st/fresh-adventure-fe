@@ -1,7 +1,7 @@
 // 소싱 등급 구역 (DESIGN §14.3 4-1, SG01 v0.1 be #28). Fake values only: item-level grades are not published in tests.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GRADE_TEXT, GradeSection } from '../../../src/features/intel/GradeSection';
+import { GRADE_MEANING, GradeSection } from '../../../src/features/intel/GradeSection';
 import type { GradeBody, ItemGrade } from '../../../src/services/api/gradeTypes';
 
 const cohort: ItemGrade['cohort'] = {
@@ -10,7 +10,7 @@ const cohort: ItemGrade['cohort'] = {
   cohort_size: 15,
   min_cohort: 5,
   cut_method: 'quantile',
-  levels: ['high', 'medium', 'low'],
+  levels: ['S', 'A', 'B', 'C', 'D'],
   constant_inputs: [],
   inputs: [],
 };
@@ -38,7 +38,7 @@ const body = (over: Partial<ItemGrade> = {}): GradeBody => ({
     status: 'available',
     na_codes: [],
     na_reason: null,
-    grade: 'medium',
+    grade: 'B',
     score: 50,
     components: [comp('bs01'), comp('bs02', { value: 12.5 }), comp('mk01_rel', { evidence_status: 'partial' })],
     flags: [{ input_id: 'mk01_rel', kind: 'partial_evidence', reason: '지표 주의 표시: 저검색량' }],
@@ -54,8 +54,8 @@ const html = (b: GradeBody) => renderToStaticMarkup(<GradeSection grade={{ state
 describe('소싱 등급 구역', () => {
   it('shows the badge, its meaning, the score, and keeps the backend note visible', () => {
     const h = html(body());
-    expect(h).toContain('grade-badge--medium');
-    expect(h).toContain(GRADE_TEXT.medium.meaning);
+    expect(h).toMatch(/class="grade grade-B lg"[^>]*>B<\/span>/);
+    expect(h).toContain(GRADE_MEANING.B);
     expect(h).toContain('종합 점수 50.0 / 100');
     expect(h).toContain('명세 승인 전 · 경계 미확정');
   });
@@ -77,9 +77,9 @@ describe('소싱 등급 구역', () => {
 
   it('shows N/A with the backend reason, not as a low grade', () => {
     const h = html(body({ status: 'na', grade: null, score: null, na_reason: '도매시장 거래 성장률 값이 없어요' }));
-    expect(h).toContain('N/A');
+    expect(h).toContain('grade grade-NA');
     expect(h).toContain('도매시장 거래 성장률 값이 없어요');
-    expect(h).not.toContain('grade-badge--');
+    expect(h).not.toMatch(/grade grade-[SABCD]/);
   });
 
   it('says the inputs are missing on 404', () => {

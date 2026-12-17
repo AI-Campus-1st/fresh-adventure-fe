@@ -8,11 +8,24 @@ import type { GradeBody, GradeComponent, GradeDirection, GradeLevel } from '../.
 import { EVIDENCE_LABEL, pct, period, signedPct } from './format';
 import { Pending } from './Section';
 
-export const GRADE_TEXT: Record<GradeLevel, { badge: string; meaning: string }> = {
-  high: { badge: '높음', meaning: '높은 검토 우선순위' },
-  medium: { badge: '보통', meaning: '보통 검토 우선순위' },
-  low: { badge: '낮음', meaning: '낮은 검토 우선순위' },
+/** PTS §8.2 meanings in the screen wording of prototype-v2 (GRADE_MEANING). */
+export const GRADE_MEANING: Record<GradeLevel, string> = {
+  S: '최우선 검토',
+  A: '높은 검토 우선순위',
+  B: '일반 검토 우선순위',
+  C: '신중한 검토 필요',
+  D: '낮은 검토 우선순위',
 };
+
+/** Glossy grade chip (DESIGN §5 v0.6): the letter always shows; N/A is a flat dashed chip. */
+export function GradeBadge({ grade, large }: { grade: GradeLevel | null; large?: boolean }) {
+  const g = grade ?? 'NA';
+  return (
+    <span className={`grade grade-${g}${large ? ' lg' : ''}`} title={grade ? `소싱 등급 ${grade}: ${GRADE_MEANING[grade]}` : '소싱 등급 N/A'}>
+      {grade ?? 'N/A'}
+    </span>
+  );
+}
 
 export const INPUT_NAME: Record<string, string> = {
   bs01: '거래 성장률',
@@ -41,18 +54,14 @@ export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
   const g = grade.body.data;
   const notes = grade.body.meta.notes;
   const n = g.cohort.cohort_size;
-  const level = g.status === 'available' && g.grade ? GRADE_TEXT[g.grade] : null;
+  const level = g.status === 'available' && g.grade ? g.grade : null;
 
   return (
     <div className="grade">
       <div className="grade__head">
-        {level ? (
-          <span className={`grade-badge grade-badge--${g.grade}`}>{level.badge}</span>
-        ) : (
-          <span className="na-badge grade-na">N/A</span>
-        )}
+        <GradeBadge grade={level} large />
         <div className="grade__meaning">
-          <b>{level ? level.meaning : '등급을 매기지 않았어요'}</b>
+          <b>{level ? GRADE_MEANING[level] : '근거 부족 — 등급 미발급'}</b>
           {level && g.score !== null ? (
             <span className="small muted">
               종합 점수 {NF1.format(g.score)} / 100 · 세 지표 백분위의 평균

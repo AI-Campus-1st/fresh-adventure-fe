@@ -15,7 +15,7 @@ import {
 } from '../components/charts';
 import { PALETTE, PALETTE_SOFT } from '../components/charts/theme';
 import { useCandidates, type CandidateData } from '../features/compare/useCandidates';
-import { GRADE_TEXT } from '../features/intel/GradeSection';
+import { GradeBadge } from '../features/intel/GradeSection';
 import { EVIDENCE_LABEL, INDICATOR_LABEL, pct, shippingText, signedPct, tonnes } from '../features/intel/format';
 import { Pending, Section } from '../features/intel/Section';
 import { useApi } from '../hooks/useApi';
@@ -35,8 +35,8 @@ function gradeCell(c: CandidateData | undefined): Cell {
   if (!c || c.grade.state === 'loading') return wait;
   if (c.grade.state === 'error') return dash('등급을 불러오지 못했어요');
   const g = c.grade.body.data;
-  if (g.status === 'na' || !g.grade) return { text: <span className="na-badge">N/A</span>, note: g.na_reason };
-  return { text: <span className={`grade-badge grade-badge--sm grade-badge--${g.grade}`}>{GRADE_TEXT[g.grade].badge}</span> };
+  if (g.status === 'na' || !g.grade) return { text: <GradeBadge grade={null} />, note: g.na_reason };
+  return { text: <GradeBadge grade={g.grade} /> };
 }
 
 function evidenceCell(c: CandidateData | undefined): Cell {
@@ -194,7 +194,7 @@ export function ComparePage() {
                     .filter((i) => i.item_group === grp)
                     .map((i) => {
                       const g = gradeOf.get(i.item_id);
-                      const tag = g ? (g.grade ? ` (${GRADE_TEXT[g.grade].badge})` : ' (N/A)') : '';
+                      const tag = g ? ` (${g.grade ?? 'N/A'})` : '';
                       return (
                         <option key={i.item_id} value={i.item_id}>
                           {i.item_name_ko}
