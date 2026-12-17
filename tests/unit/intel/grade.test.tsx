@@ -56,6 +56,8 @@ describe('소싱 등급 구역', () => {
     const h = html(body());
     expect(h).toMatch(/class="grade grade-B lg"[^>]*>B<\/span>/);
     expect(h).toContain(GRADE_MEANING.B);
+    // The section wrapper must not reuse the badge class `.grade` (24px chip): that clipped the whole section.
+    expect(h.startsWith('<div class="grade-sec">')).toBe(true);
     expect(h).toContain('종합 점수 50.0 / 100');
     expect(h).toContain('명세 승인 전 · 경계 미확정');
   });

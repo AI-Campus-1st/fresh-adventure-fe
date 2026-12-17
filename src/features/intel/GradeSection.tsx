@@ -57,7 +57,7 @@ export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
   const level = g.status === 'available' && g.grade ? g.grade : null;
 
   return (
-    <div className="grade">
+    <div className="grade-sec">
       <div className="grade__head">
         <GradeBadge grade={level} large />
         <div className="grade__meaning">
