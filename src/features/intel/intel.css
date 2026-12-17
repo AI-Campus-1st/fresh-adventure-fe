@@ -66,3 +66,16 @@
 /* Chart blocks inside a section (24px apart, small title). */
 .chart-block { display: flex; flex-direction: column; gap: 8px; }
 .chart-block__title { font-size: 15px; font-weight: 700; color: var(--text); }
+/* 소싱 등급 (DESIGN §14.3 4-1; badge §5 v0.6 glossy chips: high = A, medium = B, low = C colours; N/A dashed). */
+.grade__head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.grade__meaning { display: flex; flex-direction: column; gap: 2px; }
+.grade__meaning b { font-size: 17px; }
+.grade-badge { display: inline-grid; place-items: center; min-width: 64px; height: 44px; padding: 0 14px; border-radius: 14px; font-size: 18px; font-weight: 800; position: relative; box-shadow: 0 1px 0 rgba(0, 0, 0, .12); }
+.grade-badge::before { content: ""; position: absolute; left: 6px; top: 4px; right: 40%; height: 40%; border-radius: 10px; background: linear-gradient(#fff, rgba(255, 255, 255, 0)); opacity: .7; }
+.grade-badge--high { background: linear-gradient(135deg, #f1fcec, #c6efb6 55%, #93d77c); color: #14532d; }
+.grade-badge--medium { background: linear-gradient(135deg, #eef4ff, #c3d6fc 55%, #93b4f2); color: #1e3a8a; }
+.grade-badge--low { background: linear-gradient(135deg, #fffaea, #fde9a8 55%, #f5cd6b); color: #78350f; }
+.grade-na { font-size: 14px; padding: 8px 14px; }
+.grade__cohort { margin: 8px 0 6px; }
+.grade-table th[scope="row"] { text-align: left; font-weight: 600; }
+.grade-table td, .grade-table th { font-variant-numeric: tabular-nums; }

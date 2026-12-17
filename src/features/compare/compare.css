@@ -1,0 +1,20 @@
+/* 후보 비교 (DESIGN §14.4, §6 .cmp-table; prototype-v2 styles.css). One column = one candidate, pastel column. */
+.cmp-pickbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.cmp-chip, .cmp-add select { box-sizing: border-box; height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: #fff; font-size: 13px; font-weight: 500; color: var(--text); }
+.cmp-chip__dot { width: 10px; height: 10px; border-radius: 3px; }
+.cmp-chip__x { border: 0; background: none; padding: 0 0 0 2px; font-size: 16px; line-height: 1; color: var(--text-3); cursor: pointer; }
+.cmp-add select { cursor: pointer; }
+.sr-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.caution-list { margin: 0 0 8px; }
+.cmp-table { table-layout: fixed; }
+.cmp-table th.cmp-label { width: 180px; }
+.cmp-table .cmp-col { background: color-mix(in srgb, var(--c-soft) 22%, #fff); border-left: 6px solid #fff; text-align: center; font-variant-numeric: tabular-nums; }
+.cmp-table thead .cmp-col { background: var(--c-soft); box-shadow: inset 0 4px 0 var(--c); color: var(--text); font-size: 13px; font-weight: 700; padding-top: 14px; white-space: normal; }
+.cmp-table thead .cmp-col a { color: var(--text); }
+.cmp-table tbody tr:hover .cmp-col { background: color-mix(in srgb, var(--c-soft) 55%, #fff); }
+.cmp-table tbody th { background: #f2f3ef; color: var(--text-2); font-size: 12px; white-space: normal; }
+.cmp-table tbody td.cmp-col { border-bottom-color: color-mix(in srgb, var(--c-soft) 40%, var(--border)); }
+@media (max-width: 720px) { .cmp-table { table-layout: auto; min-width: 560px; } .cmp-table th.cmp-label { width: 120px; } }
+.cmp-note { margin-top: 4px; font-size: 12px; color: var(--text-2); line-height: 1.45; text-align: left; display: inline-block; }
+.grade-badge--sm { min-width: 44px; height: 28px; font-size: 13px; border-radius: 10px; padding: 0 10px; }
+@media print { .cmp-table .cmp-col { background: none; } }

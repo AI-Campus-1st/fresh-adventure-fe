@@ -1,11 +1,301 @@
-// 후보 비교 (DESIGN §14.4). Uses POST /v1/comparisons when the backend provides it.
+// 후보 비교 (DESIGN §14.4): chips + `+ 후보 추가` → guide/warn → 8-row table (.cmp-table, one column per candidate)
+// → price-index heatmap → research history (pending) → 3 bar charts. No comparison API yet, so each candidate's
+// existing GET endpoints are read (features/compare/useCandidates.ts). Values are shown as the backend returns them;
+// an empty value stays empty (never 0). Chip order = colour order = column, heatmap row and bar order (DESIGN §8.1).
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { toHash } from '../app/router';
 import { PageHead } from '../components/common/PageHead';
+import {
+  CompareBar,
+  HEATMAP_NOTE,
+  PriceIndexHeatmap,
+  toCompareBar,
+  toPriceIndexHeatmap,
+  type CompareMetric,
+} from '../components/charts';
+import { PALETTE, PALETTE_SOFT } from '../components/charts/theme';
+import { useCandidates, type CandidateData } from '../features/compare/useCandidates';
+import { GRADE_TEXT } from '../features/intel/GradeSection';
+import { EVIDENCE_LABEL, INDICATOR_LABEL, pct, shippingText, signedPct, tonnes } from '../features/intel/format';
+import { Pending, Section } from '../features/intel/Section';
+import { useApi } from '../hooks/useApi';
+import type { Grades } from '../services/api/gradeTypes';
+import type { EvidenceStatus, ItemsBody, ItemSummary } from '../services/api/intelTypes';
+import type { ApiEnvelope } from '../components/charts/apiTypes';
+import '../features/intel/intel.css';
+import '../features/compare/compare.css';
+
+export const MAX_CANDIDATES = 4;
+
+type Cell = { text: ReactNode; note?: string | null };
+const dash = (note?: string | null): Cell => ({ text: '-', note: note ?? null });
+const wait: Cell = { text: '…' };
+
+function gradeCell(c: CandidateData | undefined): Cell {
+  if (!c || c.grade.state === 'loading') return wait;
+  if (c.grade.state === 'error') return dash('등급을 불러오지 못했어요');
+  const g = c.grade.body.data;
+  if (g.status === 'na' || !g.grade) return { text: <span className="na-badge">N/A</span>, note: g.na_reason };
+  return { text: <span className={`grade-badge grade-badge--sm grade-badge--${g.grade}`}>{GRADE_TEXT[g.grade].badge}</span> };
+}
+
+function evidenceCell(c: CandidateData | undefined): Cell {
+  if (!c || c.evidence.state === 'loading') return wait;
+  if (c.evidence.state === 'error') return dash('근거 상태를 불러오지 못했어요');
+  const rows = c.evidence.body.data.rows;
+  const order: EvidenceStatus[] = ['sufficient', 'partial', 'insufficient', 'not_applicable'];
+  const counts = order.map((s) => [s, rows.filter((r) => r.evidence_status === s).length] as const).filter(([, n]) => n > 0);
+  const gaps = rows.filter((r) => r.evidence_status === 'insufficient').map((r) => INDICATOR_LABEL[r.indicator_id] ?? r.indicator_id);
+  return {
+    text: `${counts.map(([s, n]) => `${EVIDENCE_LABEL[s]} ${n}`).join(' · ')} · 출처 ${c.evidence.body.meta.sources.length}`,
+    note: gaps.length ? `보강 필요: ${gaps.join(' · ')}` : null,
+  };
+}
+
+const ROWS: { label: string; cell: (c: CandidateData | undefined, item: ItemSummary | undefined) => Cell }[] = [
+  { label: '소싱 등급', cell: (c) => gradeCell(c) },
+  {
+    label: '거래 성장률',
+    cell: (c) => {
+      if (!c || c.market.state !== 'ok') return c?.market.state === 'error' ? dash('불러오지 못했어요') : wait;
+      const d = c.market.body.data;
+      return d.status === 'na' || d.growth_pct === null ? dash(d.na_reason) : { text: signedPct(d.growth_pct) };
+    },
+  },
+  {
+    label: '최근 12개월 거래량',
+    cell: (c) => {
+      if (!c || c.market.state !== 'ok') return c?.market.state === 'error' ? dash('불러오지 못했어요') : wait;
+      const d = c.market.body.data;
+      return d.status === 'na' || d.recent_12m_tonnes === null ? dash(d.na_reason) : { text: tonnes(d.recent_12m_tonnes) };
+    },
+  },
+  {
+    label: '지속 관심 (3개월)',
+    cell: (c) => {
+      if (!c || c.interest.state !== 'ok') return c?.interest.state === 'error' ? dash('불러오지 못했어요') : wait;
+      const d = c.interest.body.data;
+      return d.rel_status === 'na' || d.interest_growth_yoy_rel_pct === null ? dash(d.rel_na_reason) : { text: signedPct(d.interest_growth_yoy_rel_pct) };
+    },
+  },
+  // No per-item surge API yet (same as 상품 인텔리전스): '-' with the reason under the table.
+  { label: '급상승 관심 (2주)', cell: () => dash() },
+  {
+    label: '가격 변동성 (CV)',
+    cell: (c) => {
+      if (!c || c.vol.state !== 'ok') return c?.vol.state === 'error' ? dash('불러오지 못했어요') : wait;
+      const d = c.vol.body.data;
+      return d.status === 'na' || d.cv_pct === null ? dash(d.na_reason) : { text: pct(d.cv_pct) };
+    },
+  },
+  { label: '출하 시기', cell: (_c, item) => ({ text: item ? shippingText(item.shipping_season) : '…' }) },
+  { label: '근거 상태', cell: (c) => evidenceCell(c) },
+];
+
+const colStyle = (i: number) => ({ ['--c' as string]: PALETTE[i], ['--c-soft' as string]: PALETTE_SOFT[i] }) as CSSProperties;
+
+/** Values the warn box names: N/A among the table's indicators (DESIGN §14.4 2: empty values are not 0). */
+function naNotes(name: string, c: CandidateData | undefined): string[] {
+  if (!c) return [];
+  const out: string[] = [];
+  if (c.grade.state === 'ok' && c.grade.body.data.status === 'na') out.push(`${name} 소싱 등급 N/A: ${c.grade.body.data.na_reason ?? ''}`);
+  else if (c.market.state === 'ok' && c.market.body.data.status === 'na') out.push(`${name} 거래 지표 N/A: ${c.market.body.data.na_reason ?? ''}`);
+  if (c.interest.state === 'ok' && c.interest.body.data.rel_status === 'na') out.push(`${name} 지속 관심 N/A: ${c.interest.body.data.rel_na_reason ?? ''}`);
+  if (c.vol.state === 'ok' && c.vol.body.data.status === 'na') out.push(`${name} 가격 변동성 N/A: ${c.vol.body.data.na_reason ?? ''}`);
+  return out;
+}
+
+function build<P>(make: () => P): { ok: true; props: P } | { ok: false; message: string } {
+  try {
+    return { ok: true, props: make() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+const BARS: { metric: CompareMetric; title: string; key: 'market' | 'interest' | 'vol' }[] = [
+  { metric: 'growth_pct', title: '거래 성장률', key: 'market' },
+  { metric: 'interest_growth_yoy_rel_pct', title: '지속 관심 (3개월)', key: 'interest' },
+  { metric: 'cv_pct', title: '가격 변동성', key: 'vol' },
+];
 
 export function ComparePage() {
+  const items = useApi<ItemsBody>('/items');
+  const grades = useApi<ApiEnvelope<Grades>>('/grades');
+  const [ids, setIds] = useState<string[]>([]);
+  const data = useCandidates(ids);
+
+  const list = items.state === 'ok' ? items.body.data : [];
+  const byId = new Map(list.map((i) => [i.item_id, i]));
+  const gradeOf = new Map(grades.state === 'ok' ? grades.body.data.items.map((g) => [g.item_id, g]) : []);
+  const name = (id: string) => byId.get(id)?.item_name_ko ?? id;
+
+  const add = (id: string) => setIds((cur) => (cur.includes(id) || cur.length >= MAX_CANDIDATES ? cur : [...cur, id]));
+  const remove = (id: string) => setIds((cur) => cur.filter((x) => x !== id));
+
+  const cands = ids.map((id) => data[id]);
+  const allOk = (key: keyof CandidateData) => cands.every((c) => c?.[key].state === 'ok');
+
+  const heat = useMemo(
+    () =>
+      ids.length >= 2 && allOk('index')
+        ? build(() => toPriceIndexHeatmap(cands.map((c) => (c!.index as { state: 'ok'; body: Parameters<typeof toPriceIndexHeatmap>[0][number] }).body), { testId: 'cmp-c3' }))
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ids, data],
+  );
+  const bars = useMemo(
+    () =>
+      BARS.map((b) => ({
+        ...b,
+        built:
+          ids.length >= 2 && allOk(b.key) && allOk('evidence')
+            ? build(() =>
+                toCompareBar(
+                  cands.map((c) => ({
+                    resp: (c![b.key] as { state: 'ok'; body: never }).body,
+                    evidenceRows: c!.evidence.state === 'ok' ? c!.evidence.body.data.rows : [],
+                  })),
+                  b.metric,
+                  { testId: `cmp-${b.metric}` },
+                ),
+              )
+            : null,
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ids, data],
+  );
+
+  const warns = ids.flatMap((id) => naNotes(name(id), data[id]));
+  const free = list.filter((i) => !ids.includes(i.item_id));
+
   return (
     <>
       <PageHead icon="balance_scale.png" title="후보 비교" description="2–4개 품목을 같은 관찰 기간과 단위로 비교해요." />
-      <p className="muted">비교 화면을 준비 중이에요.</p>
+
+      <div className="cmp-pickbar">
+        {ids.map((id, i) => (
+          <span key={id} className="cmp-chip">
+            <i className="cmp-chip__dot" style={{ background: PALETTE[i] }} aria-hidden="true" />
+            {name(id)}
+            <button type="button" className="cmp-chip__x" onClick={() => remove(id)} aria-label={`${name(id)} 빼기`}>
+              ×
+            </button>
+          </span>
+        ))}
+        {ids.length < MAX_CANDIDATES ? (
+          <label className="cmp-add">
+            <span className="sr-hide">후보 추가</span>
+            <select value="" onChange={(e) => e.target.value && add(e.target.value)} aria-label="후보 추가">
+              <option value="">+ 후보 추가</option>
+              {(['Fruit', 'Vegetable'] as const).map((grp) => (
+                <optgroup key={grp} label={grp === 'Fruit' ? '과일' : '채소'}>
+                  {free
+                    .filter((i) => i.item_group === grp)
+                    .map((i) => {
+                      const g = gradeOf.get(i.item_id);
+                      const tag = g ? (g.grade ? ` (${GRADE_TEXT[g.grade].badge})` : ' (N/A)') : '';
+                      return (
+                        <option key={i.item_id} value={i.item_id}>
+                          {i.item_name_ko}
+                          {tag}
+                        </option>
+                      );
+                    })}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {ids.length ? (
+          <button type="button" className="btn" onClick={() => setIds([])}>
+            모두 빼기
+          </button>
+        ) : null}
+      </div>
+
+      {items.state === 'error' ? <p className="load-error">품목 목록을 불러오지 못했어요. ({items.message})</p> : null}
+
+      {ids.length < 2 ? (
+        <Pending>비교할 품목을 2개 이상 골라 주세요. 최대 {MAX_CANDIDATES}개까지 나란히 볼 수 있어요.</Pending>
+      ) : (
+        <>
+          {warns.length ? (
+            <div className="caution-list">
+              {warns.map((w) => (
+                <p key={w} className="caution">
+                  <span className="caution__badge">주의</span>
+                  <span>{w}</span>
+                </p>
+              ))}
+              <p className="small muted">빈 값은 0으로 채우지 않아요.</p>
+            </div>
+          ) : null}
+
+          <Section id="cmp-table" title="비교표" icon="balance_scale.png">
+            <div className="table-wrap">
+              <table className="data-table cmp-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="cmp-label">
+                      지표
+                    </th>
+                    {ids.map((id, i) => (
+                      <th key={id} scope="col" className="cmp-col" style={colStyle(i)}>
+                        <a href={toHash('intel', id)}>{name(id)}</a>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ROWS.map((r) => (
+                    <tr key={r.label}>
+                      <th scope="row">{r.label}</th>
+                      {ids.map((id, i) => {
+                        const cell = r.cell(data[id], byId.get(id));
+                        return (
+                          <td key={id} className="cmp-col" style={colStyle(i)}>
+                            {cell.text}
+                            {cell.note ? <div className="cmp-note">{cell.note}</div> : null}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="small muted">
+              급상승 관심 (2주)은 품목별 값이 준비 중이에요. 이번 주 급상승 품목은 AI 소싱 브리핑에서 볼 수 있어요. 소싱 등급은 등급을 받은 품목 안의
+              상대 위치이고, 명세 승인 전·경계 미확정 값이에요.
+            </p>
+          </Section>
+
+          <Section id="cmp-heat" title="월별 가격 지수" icon="bar_chart.png">
+            <p className="small muted">{HEATMAP_NOTE}</p>
+            {!heat ? <p className="muted small">불러오는 중…</p> : heat.ok ? <PriceIndexHeatmap {...heat.props} /> : <p className="load-error">히트맵을 그리지 못했어요. ({heat.message})</p>}
+          </Section>
+
+          <Section id="cmp-history" title="리서치 이력 비교" icon="flashlight.png">
+            <Pending>고른 품목이 나온 리포트는 리포트 API가 준비되면 보여요.</Pending>
+          </Section>
+
+          <Section id="cmp-charts" title="지표 비교" icon="bar_chart.png">
+            {bars.map((b) => (
+              <div key={b.metric} className="chart-block">
+                <h3 className="chart-block__title">{b.title}</h3>
+                {!b.built ? (
+                  <p className="muted small">불러오는 중…</p>
+                ) : b.built.ok ? (
+                  <CompareBar {...b.built.props} />
+                ) : (
+                  <p className="load-error">그리지 못했어요. ({b.built.message})</p>
+                )}
+              </div>
+            ))}
+          </Section>
+        </>
+      )}
     </>
   );
 }
