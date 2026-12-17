@@ -239,6 +239,22 @@ describe('ResearchView (question mode)', () => {
     expect(h).not.toContain('메모 반영');
   });
 
+  it('marks evidence with buttons, not #links the hash router would read as a screen (fe #53, 이선진)', () => {
+    const h = html({ phase: 'done', label: '봄 과일', data: data() });
+    expect(h).toContain('<button type="button" class="rs-ref"');
+    expect(h).not.toMatch(/href="#rs-ev/);
+  });
+
+  it('gives each answer its own evidence row ids, so answer 2 does not point at answer 1', () => {
+    const h = view([
+      turn({ phase: 'done', label: '봄 과일', data: data() }),
+      turn({ phase: 'done', label: '봄 과일', data: data({ research_id: 'r2' }) }, ['메모'], 2),
+    ]);
+    const ids = [...h.matchAll(/<tr id="([^"]+-ev-E1)"/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
+
   it('keeps earlier answers in the thread, shows the memos each revision reflects, and offers the memo box', () => {
     const h = view([
       turn({ phase: 'done', label: '봄 과일', data: data() }),
@@ -289,7 +305,7 @@ describe('AI 해석 (item_interpretation)', () => {
     const at = PANELS.map((p) => h.indexOf(`<h3>${p.title}</h3>`));
     expect(at.every((x) => x >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(h).toContain('거래가 5.0% 늘었어요.<a class="rs-ref" href="#rs-ev-E1" aria-label="근거 1">[1]</a>');
+    expect(h).toContain('거래가 5.0% 늘었어요.<button type="button" class="rs-ref" aria-label="근거 1 보기">[1]</button>');
     expect(h).toMatch(/잠재 우려<\/h3><p class="small muted">—<\/p>/);
     expect(h).toContain('구매 권고가 아니에요');
   });

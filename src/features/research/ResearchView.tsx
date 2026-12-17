@@ -3,7 +3,7 @@
 // (답변·후보·근거·한계) → memo revision, a new answer in the same thread. The draft/outline step comes with AI02 (12/23).
 // Each answer carries "AI 응답 · 검증 전"; candidates link to Product Intelligence; the analytical APIs the AI read are
 // gathered in one table (근거 자료·출처); limits are `주의` rows. Text and values are shown as the backend returns them.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { toHash } from '../../app/router';
 import { DigLoader } from '../../components/common/DigLoader';
 import type { EvidenceEntry, ResearchData, ResearchErrorCode, TraceStep } from '../../services/api/researchTypes';
@@ -62,16 +62,30 @@ export function Exploring({ trace, title = '탐험 중…', note }: { trace: Tra
   );
 }
 
-/** Reference marks [n] for evidence IDs, numbered by their row in the evidence table. */
-export function Refs({ ids, no }: { ids: string[]; no: Map<string, number> }) {
+/** Row id of an evidence entry, unique per answer (`scope` from useId), so answer 2's [1] goes to answer 2's table. */
+export const evidenceRowId = (scope: string, evidenceId: string) => `${scope}-ev-${evidenceId}`;
+
+/**
+ * Reference marks [n] for evidence IDs, numbered by their row in the evidence table. Buttons, not `#…` links: the hash
+ * router reads every hash as a screen address, so a link would open "없는 화면" and drop the answer (fe #53, 이선진).
+ */
+export function Refs({ ids, no, scope }: { ids: string[]; no: Map<string, number>; scope: string }) {
+  const go = (id: string) => {
+    const row = document.getElementById(evidenceRowId(scope, id));
+    if (!row) return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.remove('rs-ev-hit');
+    void row.offsetWidth;
+    row.classList.add('rs-ev-hit');
+  };
   return (
     <>
       {ids
         .filter((id) => no.has(id))
         .map((id) => (
-          <a key={id} className="rs-ref" href={`#rs-ev-${id}`} aria-label={`근거 ${no.get(id)}`}>
+          <button key={id} type="button" className="rs-ref" onClick={() => go(id)} aria-label={`근거 ${no.get(id)} 보기`}>
             [{no.get(id)}]
-          </a>
+          </button>
         ))}
     </>
   );
@@ -79,13 +93,13 @@ export function Refs({ ids, no }: { ids: string[]; no: Map<string, number> }) {
 
 export const evidenceNumbers = (evidence: EvidenceEntry[]) => new Map(evidence.map((e, i) => [e.evidence_id, i + 1]));
 
-export function EvidenceTable({ evidence }: { evidence: EvidenceEntry[] }) {
+export function EvidenceTable({ evidence, scope }: { evidence: EvidenceEntry[]; scope: string }) {
   if (!evidence.length) return null;
   return (
     <section className="rs-block">
       <h3>근거 자료·출처</h3>
       <div className="table-wrap">
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th scope="col">번호</th>
@@ -97,7 +111,7 @@ export function EvidenceTable({ evidence }: { evidence: EvidenceEntry[] }) {
           </thead>
           <tbody>
             {evidence.map((e, i) => (
-              <tr key={e.evidence_id} id={`rs-ev-${e.evidence_id}`}>
+              <tr key={e.evidence_id} id={evidenceRowId(scope, e.evidence_id)}>
                 <td>{i + 1}</td>
                 <td>{evidenceName(e)}</td>
                 <td>{typeof e.fields.item_name_ko === 'string' ? e.fields.item_name_ko : (e.item_id ?? '—')}</td>
@@ -137,6 +151,7 @@ export function failedText(d: ResearchData): string {
 }
 
 function Answer({ data }: { data: ResearchData }) {
+  const scope = useId();
   const r = data.result;
   if (data.state === 'failed' || !r) {
     return (
@@ -167,7 +182,7 @@ function Answer({ data }: { data: ResearchData }) {
                 </a>
                 <p>
                   {c.summary}
-                  <Refs ids={c.evidence_ids} no={no} />
+                  <Refs ids={c.evidence_ids} no={no} scope={scope} />
                 </p>
               </li>
             ))}
@@ -175,7 +190,7 @@ function Answer({ data }: { data: ResearchData }) {
           <p className="small muted">{NOT_ADVICE}</p>
         </section>
       ) : null}
-      <EvidenceTable evidence={r.evidence} />
+      <EvidenceTable evidence={r.evidence} scope={scope} />
       <Limitations items={r.limitations} />
     </>
   );

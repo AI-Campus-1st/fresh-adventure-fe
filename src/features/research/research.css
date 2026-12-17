@@ -13,7 +13,10 @@
 .rs-cands li { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .rs-cands p { margin: 4px 0 0; }
 .rs-item { font-weight: 700; color: var(--mole-700); }
-.rs-ref { margin-left: 3px; font-size: 12px; color: var(--mole-700); text-decoration: none; }
+.rs-ref { margin-left: 3px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--mole-700); cursor: pointer; }
+.rs-ref:hover { text-decoration: underline; }
+@keyframes rs-hit { from { background: #fff3c4; } to { background: transparent; } }
+.rs-ev-hit td { animation: rs-hit 1.6s ease-out; }
 .rs-answer { margin: 6px 0 0; line-height: 1.6; }
 .rs-note { margin: 6px 0; padding: 8px 12px; border-left: 3px solid #f2c94c; background: #fffbeb; font-size: 13px; }
 /* 상품 인텔리전스 AI 해석 (DESIGN §14.3 4-2, prototype-v2 .ai-board): 2-column board split by 1px lines. */

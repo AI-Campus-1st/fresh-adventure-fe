@@ -2,7 +2,7 @@
 // Asked only when the MD presses `AI 해석 보기` (2026-12-16 혜인 결정): one run takes about 15 s and ~10k tokens and the
 // backend runs two at a time, so opening or switching items does not start one. Changing the item clears the result.
 // Five panels in the DESIGN order, KPI-board style (`.ai-board`), labelled "AI 응답 · 검증 전".
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import type { Interpretation } from '../../services/api/researchTypes';
 import { AI_LABEL, EvidenceTable, evidenceNumbers, failedText, Limitations, NOT_VALIDATED, Exploring, Refs } from './ResearchView';
 import { useResearch } from './useResearch';
@@ -38,6 +38,7 @@ export function AiInterpretation({ itemId, itemName }: { itemId: string; itemNam
 }
 
 export function InterpretationBody({ run }: { run: ReturnType<typeof useResearch>['run'] }) {
+  const scope = useId();
   if (run.phase === 'idle') return null;
   if (run.phase === 'exploring') return <Exploring trace={run.trace} title="해석 중…" note="위 지표를 읽고 해석하고 있어요. 15초쯤 걸려요." />;
   if (run.phase === 'error') {
@@ -72,7 +73,7 @@ export function InterpretationBody({ run }: { run: ReturnType<typeof useResearch
                   {r.interpretation![p.key].map((e) => (
                     <li key={e.text}>
                       {e.text}
-                      <Refs ids={e.evidence_ids} no={no} />
+                      <Refs ids={e.evidence_ids} no={no} scope={scope} />
                     </li>
                   ))}
                 </ul>
@@ -86,7 +87,7 @@ export function InterpretationBody({ run }: { run: ReturnType<typeof useResearch
         <p className="rs-answer">{r.answer}</p>
       )}
       <p className="small muted">공급 조건·매입 원가 확인과 최종 도입 결정은 MD가 직접 해요. 이 해석은 구매 권고가 아니에요.</p>
-      <EvidenceTable evidence={r.evidence} />
+      <EvidenceTable evidence={r.evidence} scope={scope} />
       <Limitations items={r.limitations} />
     </div>
   );
