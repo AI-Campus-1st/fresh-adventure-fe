@@ -11,6 +11,7 @@ import {
   PriceIndexHeatmap,
   toCompareBar,
   toPriceIndexHeatmap,
+  chartEvidence,
   type CompareMetric,
 } from '../components/charts';
 import { PALETTE, PALETTE_SOFT } from '../components/charts/theme';
@@ -28,6 +29,9 @@ import '../features/compare/compare.css';
 export const MAX_CANDIDATES = 4;
 
 type Cell = { text: ReactNode; note?: string | null };
+
+/** Period of a row's value for one candidate, for BI02 R2 (a row compares only when every period is the same). */
+type PeriodOf = (c: CandidateData) => string | null;
 const dash = (note?: string | null): Cell => ({ text: '-', note: note ?? null });
 const wait: Cell = { text: '…' };
 
@@ -52,10 +56,23 @@ function evidenceCell(c: CandidateData | undefined): Cell {
   };
 }
 
-const ROWS: { label: string; cell: (c: CandidateData | undefined, item: ItemSummary | undefined) => Cell }[] = [
+interface Row {
+  label: string;
+  cell: (c: CandidateData | undefined, item: ItemSummary | undefined) => Cell;
+  /** DQ01 indicator for the per-cell evidence mark (BI02: every cell carries its evidence status). */
+  evidenceId?: string;
+  period?: PeriodOf;
+}
+
+const marketPeriod: PeriodOf = (c) =>
+  c.market.state === 'ok' ? `${c.market.body.data.recent_from}~${c.market.body.data.recent_to}` : null;
+
+export const ROWS: Row[] = [
   { label: '소싱 등급', cell: (c) => gradeCell(c) },
   {
-    label: '거래 성장률',
+    label: '거래 성장률 (12개월)',
+    evidenceId: 'bs01',
+    period: marketPeriod,
     cell: (c) => {
       if (!c || c.market.state !== 'ok') return c?.market.state === 'error' ? dash('불러오지 못했어요') : wait;
       const d = c.market.body.data;
@@ -64,6 +81,8 @@ const ROWS: { label: string; cell: (c: CandidateData | undefined, item: ItemSumm
   },
   {
     label: '최근 12개월 거래량',
+    evidenceId: 'bs01',
+    period: marketPeriod,
     cell: (c) => {
       if (!c || c.market.state !== 'ok') return c?.market.state === 'error' ? dash('불러오지 못했어요') : wait;
       const d = c.market.body.data;
@@ -72,6 +91,8 @@ const ROWS: { label: string; cell: (c: CandidateData | undefined, item: ItemSumm
   },
   {
     label: '지속 관심 (3개월)',
+    evidenceId: 'mk01_rel',
+    period: (c) => (c.interest.state === 'ok' ? `${c.interest.body.data.latest_from}~${c.interest.body.data.latest_to}` : null),
     cell: (c) => {
       if (!c || c.interest.state !== 'ok') return c?.interest.state === 'error' ? dash('불러오지 못했어요') : wait;
       const d = c.interest.body.data;
@@ -82,6 +103,8 @@ const ROWS: { label: string; cell: (c: CandidateData | undefined, item: ItemSumm
   { label: '급상승 관심 (2주)', cell: () => dash() },
   {
     label: '가격 변동성 (CV)',
+    evidenceId: 'bs02',
+    period: (c) => (c.vol.state === 'ok' ? `${c.vol.body.data.window_from}~${c.vol.body.data.window_to}` : null),
     cell: (c) => {
       if (!c || c.vol.state !== 'ok') return c?.vol.state === 'error' ? dash('불러오지 못했어요') : wait;
       const d = c.vol.body.data;
@@ -91,6 +114,35 @@ const ROWS: { label: string; cell: (c: CandidateData | undefined, item: ItemSumm
   { label: '출하 시기', cell: (_c, item) => ({ text: item ? shippingText(item.shipping_season) : '…' }) },
   { label: '근거 상태', cell: (c) => evidenceCell(c) },
 ];
+
+/**
+ * Evidence mark for one cell: nothing when sufficient; `근거 일부` / `근거 부족` / `해당 없음` otherwise, with the note in
+ * the tooltip. MK01 partial that comes only from the low-volume caution is not shown here (main #119 D2, §5).
+ */
+function EvidenceMark({ c, indicatorId }: { c: CandidateData | undefined; indicatorId: string }) {
+  if (!c || c.evidence.state !== 'ok') return null;
+  const badge = chartEvidence(c.evidence.body.data.rows.find((r) => r.indicator_id === indicatorId));
+  if (!badge || badge.status === 'sufficient') return null;
+  const tip = badge.status === 'partial' ? badge.note : (badge.naReason ?? badge.note);
+  return (
+    <div className={`cmp-ev cmp-ev--${badge.status}`} title={tip ?? undefined}>
+      {EVIDENCE_LABEL[badge.status]}
+    </div>
+  );
+}
+
+/** BI02 R2: the row compares only when every loaded candidate has the same period. */
+export function rowComparable(row: Row, cands: (CandidateData | undefined)[]): boolean {
+  if (!row.period) return true;
+  const periods = cands.map((c) => (c ? row.period!(c) : null)).filter((p): p is string => p !== null);
+  return new Set(periods).size <= 1;
+}
+
+/** BI02 R7: months with no KAMIS survey in a candidate's heatmap row ('출하 기간 아님' is a normal gap, no warning). */
+export function missingPriceMonths(c: CandidateData | undefined): number {
+  if (!c || c.index.state !== 'ok') return 0;
+  return c.index.body.data.rows.filter((r) => r.status === 'na' && r.na_reason === '조사 가격 없음').length;
+}
 
 const colStyle = (i: number) => ({ ['--c' as string]: PALETTE[i], ['--c-soft' as string]: PALETTE_SOFT[i] }) as CSSProperties;
 
@@ -166,7 +218,15 @@ export function ComparePage() {
     [ids, data],
   );
 
-  const warns = ids.flatMap((id) => naNotes(name(id), data[id]));
+  const notComparable = ROWS.filter((r) => !rowComparable(r, cands));
+  const warns = [
+    ...ids.flatMap((id) => naNotes(name(id), data[id])),
+    ...notComparable.map((r) => `${r.label}: 후보끼리 기간이 달라 이 행은 비교할 수 없어요`),
+    ...ids.flatMap((id) => {
+      const n = missingPriceMonths(data[id]);
+      return n ? [`${name(id)} 월별 가격 지수: 조사 가격이 없는 달이 ${n}개 있어요`] : [];
+    }),
+  ];
   const free = list.filter((i) => !ids.includes(i.item_id));
 
   return (
@@ -248,20 +308,29 @@ export function ComparePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ROWS.map((r) => (
-                    <tr key={r.label}>
-                      <th scope="row">{r.label}</th>
-                      {ids.map((id, i) => {
-                        const cell = r.cell(data[id], byId.get(id));
-                        return (
-                          <td key={id} className="cmp-col" style={colStyle(i)}>
-                            {cell.text}
-                            {cell.note ? <div className="cmp-note">{cell.note}</div> : null}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+                  {ROWS.map((r) => {
+                    const ok = rowComparable(r, cands);
+                    return (
+                      <tr key={r.label} className={ok ? undefined : 'cmp-row--na'}>
+                        <th scope="row">
+                          {r.label}
+                          {ok ? null : <div className="cmp-row-tag">비교 불가</div>}
+                        </th>
+                        {ids.map((id, i) => {
+                          const c = data[id];
+                          const cell = r.cell(c, byId.get(id));
+                          return (
+                            <td key={id} className="cmp-col" style={colStyle(i)}>
+                              {cell.text}
+                              {cell.note ? <div className="cmp-note">{cell.note}</div> : null}
+                              {r.evidenceId ? <EvidenceMark c={c} indicatorId={r.evidenceId} /> : null}
+                              {!ok && c && r.period ? <div className="cmp-note">{r.period(c)}</div> : null}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

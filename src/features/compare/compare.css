@@ -17,3 +17,8 @@
 @media (max-width: 720px) { .cmp-table { table-layout: auto; min-width: 560px; } .cmp-table th.cmp-label { width: 120px; } }
 .cmp-note { margin-top: 4px; font-size: 12px; color: var(--text-2); line-height: 1.45; text-align: left; display: inline-block; }
 @media print { .cmp-table .cmp-col { background: none; } }
+.cmp-ev { margin-top: 4px; display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+.cmp-ev--partial { background: #fef3c7; color: #92400e; }
+.cmp-ev--insufficient { background: #fee2e2; color: #991b1b; }
+.cmp-ev--not_applicable { background: #f1f5f9; color: #475569; }
+.cmp-row-tag { margin-top: 2px; font-size: 11px; font-weight: 700; color: #b91c1c; }
