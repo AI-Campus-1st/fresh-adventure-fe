@@ -66,3 +66,25 @@
 /* Chart blocks inside a section (24px apart, small title). */
 .chart-block { display: flex; flex-direction: column; gap: 8px; }
 .chart-block__title { font-size: 15px; font-weight: 700; color: var(--text); }
+/* 소싱 등급 (DESIGN §14.3 4-1). Badge = prototype-v2 .grade (styles.css) + v0.6 glossy chip (mascot.css), S–D + N/A. */
+.grade__head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.grade__meaning { display: flex; flex-direction: column; gap: 2px; }
+.grade__meaning b { font-size: 17px; }
+.grade { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 24px; padding: 0 6px; border-radius: var(--radius-pill); font-weight: 700; font-size: 13px; border: 1px solid transparent; }
+.grade.lg { min-width: 56px; height: 44px; font-size: 22px; border-radius: 10px; }
+.grade-NA { background: #f1f5f9; color: #475569; border-color: #cbd5e1; border-style: dashed; }
+.grade:not(.grade-NA) { position: relative; overflow: hidden; border: 0; color: var(--g-ink);
+  background: radial-gradient(130% 130% at 28% 22%, var(--g-1) 0%, var(--g-2) 52%, var(--g-3) 100%);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .07), 0 1px 2px rgba(40, 30, 25, .16); }
+.grade:not(.grade-NA)::before { content: ""; position: absolute; left: 14%; top: 10%; width: 46%; height: 38%; border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, .45) 45%, rgba(255, 255, 255, 0) 100%); pointer-events: none; }
+.grade-S { --g-1: #ecfdf5; --g-2: #b4ecd2; --g-3: #7fd7b0; --g-ink: #064e3b; }
+.grade-A { --g-1: #f1fcec; --g-2: #c6efb6; --g-3: #93d77c; --g-ink: #14532d; }
+.grade-B { --g-1: #eef4ff; --g-2: #c3d6fc; --g-3: #93b4f2; --g-ink: #1e3a8a; }
+.grade-C { --g-1: #fffaea; --g-2: #fde9a8; --g-3: #f5cd6b; --g-ink: #78350f; }
+.grade-D { --g-1: #fff1f1; --g-2: #fcc8c8; --g-3: #f29a9a; --g-ink: #7f1d1d; }
+.grade.lg::before { left: 16%; top: 9%; width: 44%; height: 36%; }
+@media print { .grade:not(.grade-NA) { background: var(--g-2); box-shadow: none; } .grade::before { display: none; } }
+.grade__cohort { margin: 8px 0 6px; }
+.grade-table th[scope="row"] { text-align: left; font-weight: 600; }
+.grade-table td, .grade-table th { font-variant-numeric: tabular-nums; }

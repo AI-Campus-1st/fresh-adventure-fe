@@ -1,0 +1,119 @@
+// 상품 인텔리전스 4-1 소싱 등급 (DESIGN §14.3; SG01 v0.1, be #28). Big grade badge + meaning + score, then one row per
+// input: 지표 · 값 · 방향 안내 · 백분위 · 근거 · 출처 · 기간 (main #119 D8). "백분위 = 등급을 받은 품목 n개 안의 위치"
+// sits above the table. MK01 `rel_caution` is not shown here, only in 근거 보기 (main #119 D2), so flag reasons are
+// left out. Grade meaning belongs to PTS §8; the backend's notes ("명세 승인 전 · 경계 미확정") stay visible.
+// Shown before spec approval with the team's verbal OK (지혜인, 2026-12-16).
+import type { Loaded } from '../../hooks/useApi';
+import type { GradeBody, GradeComponent, GradeDirection, GradeLevel } from '../../services/api/gradeTypes';
+import { EVIDENCE_LABEL, pct, period, signedPct } from './format';
+import { Pending } from './Section';
+
+/** PTS §8.2 meanings in the screen wording of prototype-v2 (GRADE_MEANING). */
+export const GRADE_MEANING: Record<GradeLevel, string> = {
+  S: '최우선 검토',
+  A: '높은 검토 우선순위',
+  B: '일반 검토 우선순위',
+  C: '신중한 검토 필요',
+  D: '낮은 검토 우선순위',
+};
+
+/** Glossy grade chip (DESIGN §5 v0.6): the letter always shows; N/A is a flat dashed chip. */
+export function GradeBadge({ grade, large }: { grade: GradeLevel | null; large?: boolean }) {
+  const g = grade ?? 'NA';
+  return (
+    <span className={`grade grade-${g}${large ? ' lg' : ''}`} title={grade ? `소싱 등급 ${grade}: ${GRADE_MEANING[grade]}` : '소싱 등급 N/A'}>
+      {grade ?? 'N/A'}
+    </span>
+  );
+}
+
+export const INPUT_NAME: Record<string, string> = {
+  bs01: '거래 성장률',
+  bs02: '가격 변동성',
+  mk01_rel: '지속 관심 (3개월)',
+};
+
+export const DIRECTION_TEXT: Record<GradeDirection, string> = {
+  higher_is_preferred: '높을수록 우선',
+  lower_is_preferred: '낮을수록 우선',
+};
+
+/** Value as delivered: growth and relative interest with a sign, CV as a level. */
+function valueText(c: GradeComponent): string {
+  if (c.value === null) return '-';
+  return c.input_id === 'bs02' ? pct(c.value) : signedPct(c.value);
+}
+
+const NF1 = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
+  if (grade.state === 'loading' || grade.state === 'idle') return <p className="muted">소싱 등급을 불러오는 중이에요.</p>;
+  if (grade.state === 'error') {
+    return <Pending>{grade.status === 404 ? '이 품목의 소싱 등급 입력이 아직 없어요.' : `소싱 등급을 불러오지 못했어요 (${grade.message}).`}</Pending>;
+  }
+  const g = grade.body.data;
+  const notes = grade.body.meta.notes;
+  const n = g.cohort.cohort_size;
+  const level = g.status === 'available' && g.grade ? g.grade : null;
+
+  return (
+    <div className="grade-sec">
+      <div className="grade__head">
+        <GradeBadge grade={level} large />
+        <div className="grade__meaning">
+          <b>{level ? GRADE_MEANING[level] : '근거 부족 — 등급 미발급'}</b>
+          {level && g.score !== null ? (
+            <span className="small muted">
+              종합 점수 {NF1.format(g.score)} / 100 · 세 지표 백분위의 평균
+            </span>
+          ) : (
+            <span className="small">{g.na_reason ?? '등급을 매길 근거가 부족해요.'}</span>
+          )}
+        </div>
+        {notes.map((t) => (
+          <span key={t} className="sim-label">
+            {t}
+          </span>
+        ))}
+      </div>
+
+      <p className="grade__cohort small muted">
+        백분위 = 등급을 받은 품목 {n}개 안의 위치 · 세 지표를 같은 비중으로 더해요 ({g.cohort.method_version})
+      </p>
+      <div className="table-wrap">
+        <table className="data-table grade-table">
+          <thead>
+            <tr>
+              <th scope="col">지표</th>
+              <th scope="col">값</th>
+              <th scope="col">방향</th>
+              <th scope="col">백분위</th>
+              <th scope="col">근거</th>
+              <th scope="col">출처</th>
+              <th scope="col">기간</th>
+            </tr>
+          </thead>
+          <tbody>
+            {g.components.map((c) => (
+              <tr key={c.input_id}>
+                <th scope="row">{INPUT_NAME[c.input_id] ?? c.input_id}</th>
+                <td>
+                  {valueText(c)}
+                  {c.status === 'na' && c.na_reason ? <div className="small muted">{c.na_reason}</div> : null}
+                </td>
+                <td>{DIRECTION_TEXT[c.direction]}</td>
+                <td>{c.percentile === null ? '-' : NF1.format(c.percentile)}</td>
+                <td>{c.evidence_status ? EVIDENCE_LABEL[c.evidence_status] : '-'}</td>
+                <td>{c.source ?? '-'}</td>
+                <td>{c.period ? period(c.period.from, c.period.to) : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">
+        가격 변동성은 낮을수록 백분위가 높아요. 등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.
+      </p>
+    </div>
+  );
+}

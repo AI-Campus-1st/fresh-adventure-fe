@@ -20,6 +20,7 @@ export function HeatLegend({ breaks, short = false }: { breaks: readonly [number
   const labels = heatStepLabels(breaks);
   return (
     <p className="fa-legend">
+      <span className="fa-legend__item">같은 달 평년 가격과 비교:</span>
       {labels.map((label, i) => (
         <span key={label} className="fa-legend__item">
           <i className={`fa-hm fa-hm-${i}`} aria-hidden="true" />

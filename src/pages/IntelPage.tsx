@@ -1,12 +1,14 @@
 // 상품 인텔리전스 (DESIGN v0.7 §14.3) on the real API. Values are shown as the backend returns them (CLAUDE.md).
 // Charts: fe #34 chart components (features/intel/IntelCharts.tsx).
 // AI 해석: AI01 item_interpretation (be #27), asked with a button (features/research/AiInterpretation.tsx).
-// Not in this step: 소싱 등급 (SG01 v1, 12/23), 급상승 관심 (MK04 per item), 리서치 이력 (reports API).
+// 소싱 등급: SG01 v0.1 (be #28), shown before spec approval with the team's OK (features/intel/GradeSection.tsx).
+// Not in this step: 급상승 관심 (MK04 per item), 리서치 이력 (reports API).
 import { toHash } from '../app/router';
 import { PageHead } from '../components/common/PageHead';
 import { EvidenceTable } from '../features/intel/EvidenceTable';
 import { BusinessCharts, SeasonCalendar } from '../features/intel/IntelCharts';
 import { pct, period, shippingText, signedPct, tonnes } from '../features/intel/format';
+import { GradeSection } from '../features/intel/GradeSection';
 import { ItemPicker } from '../features/intel/ItemPicker';
 import { KpiBoard } from '../features/intel/Kpi';
 import { Pending, Section } from '../features/intel/Section';
@@ -15,6 +17,7 @@ import '../features/intel/intel.css';
 import '../features/research/research.css';
 import { AiInterpretation } from '../features/research/AiInterpretation';
 import type { MarketMonthlyResponse, OnsetResponse, PriceIndexMonthlyResponse, PricesMonthlyResponse } from '../components/charts';
+import type { GradeBody } from '../services/api/gradeTypes';
 import type { EvidenceBody, InterestBody, ItemsBody, MarketBody, VolatilityBody } from '../services/api/intelTypes';
 
 const TITLE = '상품 인텔리전스';
@@ -39,6 +42,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
   const prices = useApi<PricesMonthlyResponse>(base && `${base}/prices/monthly`);
   const index = useApi<PriceIndexMonthlyResponse>(base && `${base}/price-index/monthly`);
   const onset = useApi<OnsetResponse>(base && `${base}/onset`);
+  const grade = useApi<GradeBody>(base && `${base}/grade`);
 
   const list = items.state === 'ok' ? items.body.data : [];
   const item = list.find((i) => i.item_id === itemId) ?? null;
@@ -128,7 +132,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
       </div>
 
       <Section id="sec-grade" title="소싱 등급" icon="gem_stone.png">
-        <Pending>소싱 등급(SG01)은 등급 API가 준비되면 근거 표와 함께 나와요.</Pending>
+        <GradeSection grade={grade} />
       </Section>
 
       {/* DESIGN §14.3 4-2: under the sourcing grade. */}

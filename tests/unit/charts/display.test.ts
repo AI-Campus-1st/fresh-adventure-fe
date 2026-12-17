@@ -25,7 +25,13 @@ describe('heatStep (lower bound inclusive, no rounding)', () => {
   });
 
   it('legend labels follow the breaks', () => {
-    expect(heatStepLabels(DEFAULT_HEATMAP_BREAKS)).toEqual(['85 미만', '85–95', '95–105', '105–115', '115 이상']);
+    expect(heatStepLabels(DEFAULT_HEATMAP_BREAKS)).toEqual([
+      '평년보다 15% 넘게 쌈',
+      '5–15% 쌈',
+      '평년과 비슷 (±5% 이내)',
+      '5–15% 비쌈',
+      '평년보다 15% 이상 비쌈',
+    ]);
   });
 
   it('DESIGN v0.6 colours: 4 series, 5 heat steps', () => {

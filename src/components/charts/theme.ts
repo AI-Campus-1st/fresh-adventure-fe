@@ -82,8 +82,22 @@ export function heatStep(indexPct: number, breaks: readonly [number, number, num
   return breaks.filter((b) => indexPct >= b).length as 0 | 1 | 2 | 3 | 4;
 }
 
-/** Legend labels for the five steps: '85 미만', '85–95', '95–105', '105–115', '115 이상'. */
+/**
+ * Legend labels for the five steps, read as distance from 평년 (index 100 = 같은 달 평년, BUSINESS_ANALYTICS §4.1).
+ * Default breaks 85·95·105·115 (10-point steps around 100) give
+ * '평년보다 15% 넘게 쌈', '5–15% 쌈', '평년과 비슷 (±5% 이내)', '5–15% 비쌈', '평년보다 15% 이상 비쌈'.
+ * Only the fixed breaks are turned into words here; no data value is computed (fe #55).
+ */
 export function heatStepLabels(breaks: readonly [number, number, number, number]): [string, string, string, string, string] {
   const [a, b, c, d] = breaks;
-  return [`${a} 미만`, `${a}–${b}`, `${b}–${c}`, `${c}–${d}`, `${d} 이상`];
+  const off = (v: number) => Math.abs(v - 100);
+  const middle =
+    b < 100 && c > 100 && off(b) === off(c) ? `평년과 비슷 (±${off(b)}% 이내)` : `평년 대비 ${b - 100}~${c - 100}%`;
+  return [
+    `평년보다 ${off(a)}% 넘게 쌈`,
+    `${off(b)}–${off(a)}% 쌈`,
+    middle,
+    `${off(c)}–${off(d)}% 비쌈`,
+    `평년보다 ${off(d)}% 이상 비쌈`,
+  ];
 }

@@ -9,11 +9,11 @@ import { HeatLegend } from './HeatLegend';
 import { PALETTE, heatStep } from './theme';
 import type { HeatmapCell, PriceIndexHeatmapProps } from './types';
 
-/** Cell text for the tooltip and screen readers: `YYYY-MM · 지수 n` or `YYYY-MM · {na_reason}`. */
+/** Cell text for the tooltip and screen readers: `YYYY-MM · 지수 n (100 = 평년)` or `YYYY-MM · {na_reason}`. */
 export function heatCellText(cell: HeatmapCell): string {
   return cell.status === 'na' || cell.indexPct === null
     ? `${cell.ym} · ${cell.naReason ?? '가격 조사 없음'}`
-    : `${cell.ym} · 지수 ${formatIndex(cell.indexPct)}`;
+    : `${cell.ym} · 지수 ${formatIndex(cell.indexPct)} (100 = 평년)`;
 }
 
 /** CSS class of a cell: step 0–4, or hatched when there is no value (never white, never 0). */
