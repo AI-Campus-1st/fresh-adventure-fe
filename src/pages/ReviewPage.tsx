@@ -9,6 +9,7 @@ import { Pending } from '../features/intel/Section';
 import '../features/intel/intel.css';
 import { INPUT_LABEL, pointText } from '../features/review/labels';
 import { SimHead, SimResult } from '../features/review/SimResult';
+import { ReviewMole } from '../features/review/ReviewMole';
 import { SimInputs } from '../features/review/SimInputs';
 import { useSimulation } from '../features/review/useSimulation';
 import '../features/review/review.css';
@@ -66,6 +67,8 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
       ? `${sim.missing_inputs.map((k) => INPUT_LABEL[k]).join(', ')} 값을 넣으면 계산해요`
       : (sim.na_reason ?? '계산하지 못했어요');
   else if (!sim && result.state === 'idle') waitLine = '계산하는 중…';
+  // Required inputs still empty: the mole with glasses, receipt and pencil waits beside the line (DESIGN §14.5).
+  const waitingForInputs = result.state === 'ok' && !ready && (sim?.missing_inputs.length ?? 0) > 0;
 
   return (
     <>
@@ -91,7 +94,12 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
                 </button>
               </p>
             ) : ready && sim ? (
-              <SimHead sim={sim} />
+              <SimHead sim={sim} itemName={list.find((i) => i.item_id === itemId)?.item_name_ko ?? null} />
+            ) : waitingForInputs ? (
+              <div className="sim-wait sim-wait--mole">
+                <ReviewMole size={200} />
+                <p className="say">{waitLine}</p>
+              </div>
             ) : (
               <p className="say sim-wait">{waitLine}</p>
             )}

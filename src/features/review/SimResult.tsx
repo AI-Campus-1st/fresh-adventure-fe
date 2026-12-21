@@ -3,6 +3,7 @@
 import { InfoTitle } from '../../components/common/InfoTitle';
 import type { NoteKey, Scenario, Simulation } from '../../services/api/simulationTypes';
 import { num, pct, unitWord, won } from './labels';
+import { ResultMole } from './ReviewMole';
 
 /**
  * Costs drawn on the bar after the order amount. Today only 고정비 (F). A cost the team adds later (for example
@@ -22,42 +23,45 @@ function costParts(s: Simulation): CostPart[] {
 
 const note = (s: Simulation, key: NoteKey) => s.notes.find((n) => n.key === key)?.text ?? null;
 
-export function SimHead({ sim }: { sim: Simulation }) {
+/**
+ * 결과 카드 (fe #61 이선진 시안, 12/21 혜인 확정): "양파 500kg을 모두 팔면 / 400,000원 남아요" with the mole on the right,
+ * green when it pays, pink when it does not. The amount is the server's `profit`; the line under it is the server's
+ * break-even quantity. Nothing is divided here (no per-kg amount), so every number stays the server's.
+ */
+export function SimHead({ sim, itemName = null }: { sim: Simulation; itemName?: string | null }) {
   const u = unitWord(sim.base_unit);
   const obj = u === '개' ? '개를' : 'kg을';
   const q = sim.assumptions.quantity.value;
   const qty = typeof q === 'number' ? q : null;
-  const loss = (sim.profit ?? 0) < 0;
-  const line =
-    sim.profit === null || sim.break_even_qty === null || qty === null
-      ? null
-      : loss
-        ? `${num(qty)}${obj} 모두 팔아도 ${won(-sim.profit)} 모자라요`
-        : `${num(qty)}${u} 중 ${num(sim.break_even_qty)}${obj} 팔면 비용을 회수해요`;
   const whole = note(sim, 'whole');
-  if (!line) return whole ? <p className="sim-whole">{whole}</p> : null;
+  if (sim.profit === null || sim.break_even_qty === null || qty === null)
+    return whole ? <p className="sim-whole">{whole}</p> : null;
+  const loss = sim.profit < 0;
+  const word = loss ? '손해예요' : '남아요';
+  const sub = loss
+    ? `비용을 회수하려면 ${num(sim.break_even_qty)}${obj} 팔아야 해요`
+    : `${num(qty)}${u} 중 ${num(sim.break_even_qty)}${obj} 팔면 비용을 회수해요`;
+  const amount = (
+    <>
+      <span className="sim-hero__num">{won(Math.abs(sim.profit))}</span> {word}
+    </>
+  );
   // DESIGN §14.5 ①: the §5.7 whole-result sentence is the one note folded behind ⓘ; `MD 가정 계산` always shows.
   return (
-    <div className="sim-head">
+    <div className={`sim-head sim-hero ${loss ? 'loss' : 'gain'}`}>
+      <p className="sim-hero__lead">
+        {itemName ? `${itemName} ` : ''}
+        {num(qty)}
+        {obj} 모두 팔면
+        <span className="sim-label">MD 가정 계산</span>
+      </p>
       {whole ? (
-        <InfoTitle
-          as="h2"
-          className="say"
-          label="계산 설명"
-          title={
-            <>
-              {line}
-              <span className="sim-label">MD 가정 계산</span>
-            </>
-          }
-          info={whole}
-        />
+        <InfoTitle as="h2" className="say" label="계산 설명" title={amount} info={whole} />
       ) : (
-        <h2 className="say">
-          {line}
-          <span className="sim-label">MD 가정 계산</span>
-        </h2>
+        <h2 className="say">{amount}</h2>
       )}
+      <p className="sim-hero__sub">{sub}</p>
+      <ResultMole loss={loss} />
     </div>
   );
 }
