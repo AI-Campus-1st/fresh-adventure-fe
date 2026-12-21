@@ -5,6 +5,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { ReviewMole } from '../../../src/features/review/ReviewMole';
 import { pointText } from '../../../src/features/review/labels';
 import { SimInputs } from '../../../src/features/review/SimInputs';
 import { SimHead, SimResult } from '../../../src/features/review/SimResult';
@@ -81,16 +82,29 @@ const inputs = (sim: Simulation | null, d: Draft = draft) =>
   );
 
 describe('SimHead', () => {
-  it('says how much of Q pays back the costs; MD 가정 계산 always shows, the whole note sits behind ⓘ', () => {
-    const html = renderToStaticMarkup(<SimHead sim={base} />);
+  it('leads with the profit the server returned, the break-even line under it; MD 가정 계산 always shows, the whole note sits behind ⓘ', () => {
+    const html = renderToStaticMarkup(<SimHead sim={base} itemName="양파" />);
+    expect(html).toContain('양파 500kg을 모두 팔면');
+    expect(html).toContain('400,000원</span> 남아요');
     expect(html).toContain('500kg 중 367kg을 팔면 비용을 회수해요');
+    expect(html).toContain('sim-hero gain');
+    expect(html).toContain('href="#fa-brightEyes"'); // 만세 두더지
     expect(html).toContain('MD 가정 계산');
     expect(html).toContain('예측이나 추천이 아니에요');
   });
 
-  it('says the shortfall when the profit is negative', () => {
+  it('says 손해예요 with the loss amount and the drooping mole when the profit is negative', () => {
     const html = renderToStaticMarkup(<SimHead sim={{ ...base, profit: -250000, break_even_qty: 600 }} />);
-    expect(html).toContain('500kg을 모두 팔아도 250,000원 모자라요');
+    expect(html).toContain('250,000원</span> 손해예요');
+    expect(html).toContain('비용을 회수하려면 600kg을 팔아야 해요');
+    expect(html).toContain('sim-hero loss');
+    expect(html).toContain('href="#fa-lossDroop"');
+    expect(html).not.toContain('−250,000');
+  });
+
+  it('counts 0 profit as 남아요, not 손해', () => {
+    const html = renderToStaticMarkup(<SimHead sim={{ ...base, profit: 0 }} />);
+    expect(html).toContain('0원</span> 남아요');
   });
 
   it('uses 개 for 수박 (count base unit)', () => {
@@ -237,5 +251,15 @@ describe('SimInputs base unit while an input is rejected (fe #59)', () => {
     const html = render(null);
     expect(html).not.toContain('kg');
     expect(html).not.toContain('원/');
+  });
+});
+
+describe('ReviewMole', () => {
+  it('draws the shared mole parts with the glasses, receipt and pencil, hidden from screen readers', () => {
+    const html = renderToStaticMarkup(<ReviewMole />);
+    expect(html).toContain('href="#fa-moleBody"');
+    expect(html).toContain('href="#fa-helmet"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('stroke-dasharray'); // receipt blanks
   });
 });
