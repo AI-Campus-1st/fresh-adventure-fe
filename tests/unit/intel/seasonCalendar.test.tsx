@@ -82,5 +82,6 @@ describe('SeasonCalendar C5 slot with /onset', () => {
     expect(html).toContain('data-testid="c5"');
     expect(html).not.toContain('data-row="interest"');
     expect(html).toContain('관심 시작 줄을 불러오지 못했어요.');
+    expect(html).not.toContain('HTTP 404'); // no technical status text on the screen (fe #50 review)
   });
 });

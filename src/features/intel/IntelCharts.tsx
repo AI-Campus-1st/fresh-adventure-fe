@@ -199,7 +199,7 @@ export function SeasonCalendar({ item, items, index, onset }: Pick<Props, 'item'
       {(p) => (
         <>
           <SeasonalityCalendar {...p} />
-          {onset.state === 'error' && <p className="muted small">관심 시작 줄을 불러오지 못했어요. ({onset.message})</p>}
+          {onset.state === 'error' && <p className="muted small">관심 시작 줄을 불러오지 못했어요.</p>}
         </>
       )}
     </Slot>
