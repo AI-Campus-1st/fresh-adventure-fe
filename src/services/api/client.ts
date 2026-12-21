@@ -3,15 +3,23 @@
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
+export interface ApiFieldError {
+  loc: Array<string | number>;
+  msg: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | null;
+  /** Field errors of a `validation_error` (be app/core/errors.py): `loc` path and message. Empty otherwise. */
+  readonly fields: ApiFieldError[];
 
-  constructor(status: number, code: string | null, message: string) {
+  constructor(status: number, code: string | null, message: string, fields: ApiFieldError[] = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.fields = fields;
   }
 }
 
@@ -36,15 +44,17 @@ async function readBody<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let code: string | null = null;
     let message = `HTTP ${res.status}`;
+    let fields: ApiFieldError[] = [];
     try {
       // API_SPEC §4 (be app/core/errors.py): { code, message, request_id } at the top level.
-      const body = (await res.json()) as { code?: string; message?: string };
+      const body = (await res.json()) as { code?: string; message?: string; errors?: ApiFieldError[] };
       code = body.code ?? null;
       message = body.message ?? message;
+      fields = Array.isArray(body.errors) ? body.errors : [];
     } catch {
       // Body is not JSON; keep the status message.
     }
-    throw new ApiError(res.status, code, message);
+    throw new ApiError(res.status, code, message, fields);
   }
   return (await res.json()) as T;
 }

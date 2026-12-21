@@ -20,7 +20,7 @@ function Screen({ route }: { route: Route }) {
     case 'compare':
       return <ComparePage />;
     case 'review':
-      return <ReviewPage />;
+      return <ReviewPage itemId={route.itemId} />;
     case 'favorites':
       return <FavoritesPage />;
     case 'history':
