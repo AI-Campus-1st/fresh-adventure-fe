@@ -88,7 +88,7 @@ export function SimResult({ sim }: { sim: Simulation }) {
               </>
             }
           />
-          <b className={(sim.net_margin_pct ?? 0) <= 0 ? 'neg' : undefined}>
+          <b className={(sim.net_margin_pct ?? 0) < 0 ? 'neg' : undefined}>
             {sim.net_margin_pct === null ? '-' : pct(sim.net_margin_pct)}
           </b>
         </div>
@@ -119,13 +119,13 @@ function PriceLine({ sim }: { sim: Simulation }) {
   const lo = lo0 - span / 2;
   const hi = hi0 + span / 2;
   const pos = (x: number) => `${(((x - lo) / (hi - lo)) * 100).toFixed(2)}%`;
-  const ok = p >= bep;
+  const say = p > bep ? '보다 높아요' : p < bep ? '보다 낮아요' : '과 같아요';
   const allSold = note(sim, 'break_even_price');
   return (
     <section className="sim-price" aria-label="얼마에 팔아야 남을까?">
       <h2>얼마에 팔아야 남을까?</h2>
       <p className="sim-price__say">
-        {ok ? '내 판매가가 손해 안 보는 가격보다 높아요.' : '내 판매가가 손해 안 보는 가격보다 낮아요.'}
+        내 판매가가 손해 안 보는 가격{say}.
         {allSold && <span className="sim-note"> {allSold}</span>}
       </p>
       <div className="sim-pline" role="img" aria-label={`손해 안 보는 가격 ${won(bep)}/${u}, 내 판매가 ${won(p)}/${u}`}>

@@ -167,6 +167,11 @@ describe('SimResult', () => {
     expect(html).toContain('보다 높아요');
     expect(html).toContain('모두 팔렸을 때 기준이에요.');
     expect(renderToStaticMarkup(<SimResult sim={lossSim} />)).toContain('보다 낮아요');
+    const even: Simulation = {
+      ...base,
+      assumptions: { ...base.assumptions, selling_price: { value: 2889, source: '경쟁몰 조사', checked_on: null } },
+    };
+    expect(renderToStaticMarkup(<SimResult sim={even} />)).toContain('내 판매가가 손해 안 보는 가격과 같아요.');
   });
 
   it('splits 1kg into the server unit_breakdown amounts', () => {

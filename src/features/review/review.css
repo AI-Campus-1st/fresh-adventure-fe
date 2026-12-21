@@ -148,7 +148,7 @@
 .sim-tr { position: relative; height: 8px; background: var(--cream-50); border-radius: 4px; }
 .sim-tr i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: #ebb6c5; transition: width .25s; }
 .sim-vrow.me .sim-tr i { background: var(--sim-purchase); }
-.sim-tr i.none { background: repeating-linear-gradient(45deg, #fff 0 3px, #f3b4b4 3px 5px); }
+.sim-tr i.none, .sim-vrow.me .sim-tr i.none { background: repeating-linear-gradient(45deg, #fff 0 3px, #f3b4b4 3px 5px); }
 .sim-tr em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--sim-loss); }
 .sim-na { margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
 .sim-foot { font-size: 12px; color: var(--text-3); margin: 10px 0 0; word-break: keep-all; }
