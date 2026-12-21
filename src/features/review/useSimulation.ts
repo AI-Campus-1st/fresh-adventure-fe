@@ -81,6 +81,8 @@ export function useSimulation(itemId: string | null) {
   const [draft, setDraft] = useState<Draft>(() => (itemId ? loadDraft(itemId) : emptyDraft()));
   const [draftFor, setDraftFor] = useState(itemId);
   const [result, setResult] = useState<SimState>({ state: 'idle' });
+  // Last good answer for this item: keeps the base unit and the reference lines while an input is being fixed.
+  const [last, setLast] = useState<Simulation | null>(null);
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
 
@@ -89,6 +91,7 @@ export function useSimulation(itemId: string | null) {
     setDraftFor(itemId);
     setDraft(itemId ? loadDraft(itemId) : emptyDraft());
     setResult({ state: 'idle' });
+    setLast(null);
   }
 
   useEffect(() => {
@@ -102,7 +105,10 @@ export function useSimulation(itemId: string | null) {
     const timer = window.setTimeout(() => {
       setBusy(true);
       apiPost<SimulationBody>('/simulations', { item_id: itemId, assumptions: toAssumptions(draft) }, { signal: ctrl.signal })
-        .then((body) => setResult({ state: 'ok', data: body.data, notes: body.meta.notes }))
+        .then((body) => {
+          setResult({ state: 'ok', data: body.data, notes: body.meta.notes });
+          setLast(body.data);
+        })
         .catch((e: unknown) => {
           if (ctrl.signal.aborted) return;
           if (e instanceof ApiError && e.status === 422 && e.code === 'validation_error') {
@@ -128,5 +134,5 @@ export function useSimulation(itemId: string | null) {
 
   const update = (k: InputName, patch: Partial<DraftInput>) => setDraft((d) => ({ ...d, [k]: { ...d[k], ...patch } }));
 
-  return { draft, update, result, busy, retry: () => setRetry((n) => n + 1) };
+  return { draft, update, result, last, busy, retry: () => setRetry((n) => n + 1) };
 }

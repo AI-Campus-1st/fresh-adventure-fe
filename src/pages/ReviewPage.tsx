@@ -39,10 +39,10 @@ function Points({ sim }: { sim: Simulation }) {
 export function ReviewPage({ itemId }: { itemId: string | null }) {
   const items = useApi<ItemsBody>('/items');
   const list = items.state === 'ok' ? items.body.data : [];
-  const { draft, update, result, busy, retry } = useSimulation(itemId);
+  const { draft, update, result, last, busy, retry } = useSimulation(itemId);
   const sim = result.state === 'ok' ? result.data : null;
   const ready = sim?.status === 'available';
-  const marketNote = sim?.notes.find((n) => n.key === 'market_price')?.text ?? null;
+  const marketNote = (sim ?? last)?.notes.find((n) => n.key === 'market_price')?.text ?? null;
 
   const picker = (
     <ItemPicker items={list} value={itemId} onChange={(id) => (window.location.hash = toHash('review', id))} />
@@ -74,7 +74,8 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
         <SimInputs
           draft={draft}
           onChange={update}
-          sim={sim}
+          sim={sim ?? last}
+          current={sim !== null}
           errors={result.state === 'invalid' ? result.fields : {}}
           marketNote={marketNote}
           picker={picker}

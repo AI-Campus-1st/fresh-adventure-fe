@@ -25,6 +25,8 @@ interface Props {
   onChange: (k: InputName, patch: Partial<DraftInput>) => void;
   /** Last calculation, for the reference lines and the base unit; null before the first answer. */
   sim: Simulation | null;
+  /** false while `sim` is an earlier answer (an input is being fixed): its input-to-K difference no longer applies. */
+  current: boolean;
   /** Server messages for rejected inputs (422). */
   errors: Partial<Record<InputName, string>>;
   /** §5.7 `market_price` sentence for the KAMIS line, when the server sends it. */
@@ -33,9 +35,10 @@ interface Props {
   points: ReactNode;
 }
 
-export function SimInputs({ draft, onChange, sim, errors, marketNote, picker, points }: Props) {
-  const u = unitWord(sim?.base_unit ?? null);
-  const unitText = (k: InputName) => (k === 'quantity' ? u : k === 'fixed_cost' ? '원' : `원/${u}`);
+export function SimInputs({ draft, onChange, sim, current, errors, marketNote, picker, points }: Props) {
+  // No answer yet (e.g. the very first one was rejected): the unit is unknown, so no kg guess (fe #59, 수박 = 개).
+  const u = sim ? unitWord(sim.base_unit) : null;
+  const unitText = (k: InputName) => (k === 'quantity' ? (u ?? '') : k === 'fixed_cost' || !u ? '원' : `원/${u}`);
 
   return (
     <section className="sim-in" aria-label="내 가정">
@@ -67,7 +70,7 @@ export function SimInputs({ draft, onChange, sim, errors, marketNote, picker, po
               </p>
             )}
             {k === 'selling_price' && <RetailLine sim={sim} />}
-            {k === 'purchase_price' && <KamisLine sim={sim} unit={u} note={marketNote} />}
+            {k === 'purchase_price' && <KamisLine sim={sim} unit={u ?? ''} note={marketNote} showDiff={current} />}
             <details className="sim-meta">
               <summary>
                 {d.source} · {d.checkedOn ? `${d.checkedOn.slice(5).replace('-', '.')} 확인` : '확인 날짜 없음'}
@@ -96,12 +99,12 @@ export function SimInputs({ draft, onChange, sim, errors, marketNote, picker, po
 }
 
 /** KAMIS 도매가 K under 매입가 (§5.5): value, month, and how far the input is from it, all from the server. */
-function KamisLine({ sim, unit, note }: { sim: Simulation | null; unit: string; note: string | null }) {
+function KamisLine({ sim, unit, note, showDiff }: { sim: Simulation | null; unit: string; note: string | null; showDiff: boolean }) {
   if (!sim) return null;
   const k = sim.kamis_reference_price;
   if (k === null) return <p className="sim-ref">KAMIS 도매가 -</p>;
   const d = sim.kamis_diff_pct;
-  const diff = d === null ? '' : d === 0 ? ', 입력값과 같음' : `, 입력값이 ${pct(Math.abs(d))} ${d < 0 ? '낮음' : '높음'}`;
+  const diff = d === null || !showDiff ? '' : d === 0 ? ', 입력값과 같음' : `, 입력값이 ${pct(Math.abs(d))} ${d < 0 ? '낮음' : '높음'}`;
   return (
     <p className="sim-ref">
       KAMIS 도매가 {wonK(k)}/{unit} ({sim.kamis_reference_ym}){diff}

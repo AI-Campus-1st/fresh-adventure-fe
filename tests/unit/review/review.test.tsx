@@ -77,7 +77,7 @@ const draft: Draft = {
 
 const inputs = (sim: Simulation | null, d: Draft = draft) =>
   renderToStaticMarkup(
-    <SimInputs draft={d} onChange={() => {}} sim={sim} errors={{}} marketNote={null} picker={null} points={null} />,
+    <SimInputs draft={d} onChange={() => {}} sim={sim} current errors={{}} marketNote={null} picker={null} points={null} />,
   );
 
 describe('SimHead', () => {
@@ -168,6 +168,14 @@ describe('SimInputs reference lines', () => {
     expect(html).toContain('KAMIS 도매가 22,476.2원/kg (2026-11), 입력값이 91.1% 낮음');
   });
 
+  it('drops the input-to-K difference while the shown answer is an earlier one', () => {
+    const html = renderToStaticMarkup(
+      <SimInputs draft={draft} onChange={() => {}} sim={base} current={false} errors={{}} marketNote={null} picker={null} points={null} />,
+    );
+    expect(html).toContain('KAMIS 도매가 22,476.2원/kg (2026-11)');
+    expect(html).not.toContain('91.1%');
+  });
+
   it('says the retail reference is not ready while the API has no such field', () => {
     expect(inputs(base)).toContain('KAMIS 소매가 참고 · 준비 중');
   });
@@ -197,6 +205,7 @@ describe('SimInputs errors', () => {
         draft={{ ...draft, selling_price: { value: '0', source: '경쟁몰 조사', checkedOn: '' } }}
         onChange={() => {}}
         sim={null}
+        current={false}
         errors={{ selling_price: '판매가: 1 이상의 정수만 쓸 수 있음', fixed_cost: '고정비: 0 이상의 정수만 쓸 수 있음', quantity: '예상 판매량: 확인 날짜가 미래임' }}
         marketNote={null}
         picker={null}
@@ -207,5 +216,26 @@ describe('SimInputs errors', () => {
     expect(html).toContain('0 이상의 정수를 넣어 주세요.');
     expect(html).toContain('확인 날짜는 오늘까지만 넣을 수 있어요.');
     expect(html).toContain('aria-invalid="true"');
+  });
+});
+
+describe('SimInputs base unit while an input is rejected (fe #59)', () => {
+  const rejected = { selling_price: '판매가: 1 이상의 정수만 쓸 수 있음' };
+  const bad = { ...draft, selling_price: { value: '0', source: '경쟁몰 조사', checkedOn: '' } };
+  const render = (sim: Simulation | null) =>
+    renderToStaticMarkup(
+      <SimInputs draft={bad} onChange={() => {}} sim={sim} current={false} errors={rejected} marketNote={null} picker={null} points={null} />,
+    );
+
+  it('keeps 개 from the last good 수박 answer instead of falling back to kg', () => {
+    const html = render({ ...base, base_unit: 'count' });
+    expect(html).toContain('원/개');
+    expect(html).not.toContain('원/kg');
+  });
+
+  it('shows no unit guess when there was no good answer yet', () => {
+    const html = render(null);
+    expect(html).not.toContain('kg');
+    expect(html).not.toContain('원/');
   });
 });
