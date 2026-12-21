@@ -1,32 +1,19 @@
-// 오른쪽 결과 (fe #30, DESIGN §14.5): ① 결론 한 문장 ② 막대 하나 (발주 → 비용 항목 → 이익, 손익분기 표시)
-// ③ 지표 4개 ④ 매입가가 달라지면. Every number is the server's; the bar only places them (CLAUDE.md).
+// 오른쪽 결과 (fe #61 이선진 시안, 12/21 혜인 확정; DESIGN §14.5): ① 결과 카드 ② 얼마에 팔아야 남을까? (손해 안 보는 가격과
+// 내 판매가) ③ 1kg 막대 (판매가가 매입·수수료·배송·포장·고정비·이익 중 어디에 쓰이는지) ④ 지표 4개 ⑤ 매입가가 달라지면.
+// Every number is the server's (BUSINESS_ANALYTICS v0.14 §5.8); the bars and the price line only place them (CLAUDE.md).
 import { InfoTitle } from '../../components/common/InfoTitle';
-import type { NoteKey, Scenario, Simulation } from '../../services/api/simulationTypes';
+import type { NoteKey, Scenario, Simulation, UnitBreakdown } from '../../services/api/simulationTypes';
 import { num, pct, unitWord, won } from './labels';
 import { ResultMole } from './ReviewMole';
 
-/**
- * Costs drawn on the bar after the order amount. Today only 고정비 (F). A cost the team adds later (for example
- * 판매수수료, proposed 12/21, not decided) becomes one more entry here with its own colour; no other part changes.
- */
-interface CostPart {
-  key: string;
-  label: string;
-  /** null: not entered, shown as 미반영 and not drawn. */
-  amount: number | null;
-}
-
-function costParts(s: Simulation): CostPart[] {
-  const f = s.assumptions.fixed_cost.value;
-  return [{ key: 'fixed', label: '고정비', amount: s.fixed_cost_entered && typeof f === 'number' ? f : null }];
-}
-
 const note = (s: Simulation, key: NoteKey) => s.notes.find((n) => n.key === key)?.text ?? null;
+const numVal = (v: number | string | null) => (typeof v === 'number' ? v : null);
 
 /**
  * 결과 카드 (fe #61 이선진 시안, 12/21 혜인 확정): "양파 500kg을 모두 팔면 / 400,000원 남아요" with the mole on the right,
  * green when it pays, pink when it does not. The amount is the server's `profit`; the line under it is the server's
- * break-even quantity. Nothing is divided here (no per-kg amount), so every number stays the server's.
+ * break-even quantity, or "팔수록 손해" when one unit sold brings in nothing (`break_even_qty` null, §5.9 C6). Nothing is
+ * divided here, so every number stays the server's.
  */
 export function SimHead({ sim, itemName = null }: { sim: Simulation; itemName?: string | null }) {
   const u = unitWord(sim.base_unit);
@@ -34,13 +21,17 @@ export function SimHead({ sim, itemName = null }: { sim: Simulation; itemName?: 
   const q = sim.assumptions.quantity.value;
   const qty = typeof q === 'number' ? q : null;
   const whole = note(sim, 'whole');
-  if (sim.profit === null || sim.break_even_qty === null || qty === null)
-    return whole ? <p className="sim-whole">{whole}</p> : null;
+  if (sim.profit === null || qty === null) return whole ? <p className="sim-whole">{whole}</p> : null;
   const loss = sim.profit < 0;
   const word = loss ? '손해예요' : '남아요';
-  const sub = loss
-    ? `비용을 회수하려면 ${num(sim.break_even_qty)}${obj} 팔아야 해요`
-    : `${num(qty)}${u} 중 ${num(sim.break_even_qty)}${obj} 팔면 비용을 회수해요`;
+  const be = sim.break_even_qty;
+  const sub =
+    be === null
+      ? '팔수록 손해라 비용을 회수할 수 없어요'
+      : loss
+        ? `비용을 회수하려면 ${num(be)}${obj} 팔아야 해요`
+        : `${num(qty)}${u} 중 ${num(be)}${obj} 팔면 비용을 회수해요`;
+  const deliveryMissing = note(sim, 'delivery_missing');
   const amount = (
     <>
       <span className="sim-hero__num">{won(Math.abs(sim.profit))}</span> {word}
@@ -61,189 +52,270 @@ export function SimHead({ sim, itemName = null }: { sim: Simulation; itemName?: 
         <h2 className="say">{amount}</h2>
       )}
       <p className="sim-hero__sub">{sub}</p>
+      {deliveryMissing && <p className="sim-hero__miss">{deliveryMissing}</p>}
       <ResultMole loss={loss} />
     </div>
   );
 }
 
 export function SimResult({ sim }: { sim: Simulation }) {
-  const u = unitWord(sim.base_unit);
-  const { revenue, order_amount: order, profit, break_even_rate_pct: beRatePct, break_even_qty: beQty } = sim;
-  if (revenue === null || order === null || profit === null || beRatePct === null || beQty === null) return null;
-
+  const { revenue, profit } = sim;
+  if (revenue === null || profit === null) return null;
   const loss = profit < 0;
-  const beRate = beRatePct / 100;
-  const parts = costParts(sim);
-  const cr = sim.cost_range;
-  const rows: Array<[string, Scenario, boolean]> =
-    cr?.status === 'available' && cr.low && cr.high
-      ? [
-          ['낮을 때', cr.low, false],
-          [
-            '입력값',
-            {
-              purchase_price: Number(sim.assumptions.purchase_price.value),
-              margin_pct: sim.margin_pct ?? 0,
-              break_even_qty: beQty,
-              break_even_rate_pct: beRatePct,
-            },
-            true,
-          ],
-          ['높을 때', cr.high, false],
-        ]
-      : [];
-
-  // Bar geometry: shares of the expected revenue (100% = selling all Q). Drawing only, not a result.
-  const max = Math.max(1, beRate, ...rows.map(([, s]) => s.break_even_rate_pct / 100));
-  const w = (x: number) => `${((x / max) * 100).toFixed(3)}%`;
-  let at = order / revenue;
-  const segs = parts
-    .filter((p) => p.amount !== null && p.amount > 0)
-    .map((p) => {
-      const width = (p.amount as number) / revenue;
-      const seg = { key: p.key, left: at, width };
-      at += width;
-      return seg;
-    });
-  const bePos = (beRate / max) * 100;
-  const right = bePos > 55;
-  const showFull = loss ? max >= 1.5 : bePos < 80;
-  const totalCost = order + parts.reduce((s, p) => s + (p.amount ?? 0), 0);
+  const u = unitWord(sim.base_unit);
+  const beQty = sim.break_even_qty;
+  const beRate = sim.break_even_rate_pct;
 
   return (
     <div className="sim-res">
-      <div className="sim-barwrap">
-        <div className="sim-amts">
-          <Amt label="예상 매출" value={won(revenue)} />
-          <Amt label="참고 초도 발주 금액" value={won(order)} sw="order" />
-          {parts.map((p) => (
-            <Amt key={p.key} label={p.label} value={p.amount === null ? '미반영' : won(p.amount)} sw={p.key} />
-          ))}
-          <Amt label={loss ? '예상 손해' : '예상 이익'} value={won(profit)} sw={loss ? 'loss' : 'profit'} neg={loss} />
-        </div>
-        <div
-          className="sim-bar"
-          role="img"
-          aria-label={`예상 매출 ${won(revenue)} 중 비용 ${won(totalCost)}, 손익분기 판매율 ${pct(beRatePct)}`}
-        >
-          <div className="sim-seg order" style={{ left: 0, width: w(order / revenue) }} />
-          {segs.map((s) => (
-            <div key={s.key} className={`sim-seg ${s.key}`} style={{ left: w(s.left), width: w(s.width) }} />
-          ))}
-          {loss ? (
-            <>
-              <div className="sim-seg loss" style={{ left: w(1), width: w(beRate - 1) }} />
-              <div className="sim-end" style={{ left: w(1) }} />
-            </>
-          ) : (
-            beRate < 1 && <div className="sim-seg profit" style={{ left: w(beRate), width: w(1 - beRate) }} />
-          )}
-        </div>
-        <div className="sim-ax">
-          <span className={`sim-mk${right ? ' r' : ''}`} style={{ left: `${bePos.toFixed(3)}%` }}>
-            손익분기 {num(beQty)}
-            {u}
-          </span>
-          {showFull && typeof sim.assumptions.quantity.value === 'number' && (
-            <span className="sim-full" style={{ left: w(1) }}>
-              전량 판매 {num(sim.assumptions.quantity.value)}
-              {u}
-            </span>
-          )}
-        </div>
-      </div>
+      <PriceLine sim={sim} />
+      {sim.unit_breakdown && <UnitBar sim={sim} b={sim.unit_breakdown} />}
 
       <div className="sim-kpis">
-        <Kpi label="마진율" value={sim.margin_pct === null ? '-' : pct(sim.margin_pct)} neg={(sim.margin_pct ?? 0) <= 0} note={note(sim, 'margin')} />
+        <div>
+          <InfoTitle
+            as="h3"
+            className="sim-kpi__t"
+            label="고정비 반영 전 값 보기"
+            title={
+              <>
+                마진율{note(sim, 'net_margin') && <small className="sim-note"> {note(sim, 'net_margin')}</small>}
+              </>
+            }
+            info={
+              <>
+                {note(sim, 'margin') ?? '고정비 반영 전'} {sim.margin_pct === null ? '-' : pct(sim.margin_pct)}
+              </>
+            }
+          />
+          <b className={(sim.net_margin_pct ?? 0) <= 0 ? 'neg' : undefined}>
+            {sim.net_margin_pct === null ? '-' : pct(sim.net_margin_pct)}
+          </b>
+        </div>
         <Kpi label="투자 수익률" value={sim.roi_pct === null ? '-' : pct(sim.roi_pct)} neg={loss} />
-        <Kpi label="손익분기 판매량" value={`${num(beQty)}${u}`} />
-        <Kpi label="손익분기 판매율" value={pct(beRatePct)} neg={loss} />
+        <Kpi label="손익분기 판매량" value={beQty === null ? '-' : `${num(beQty)}${u}`} sub={beQty === null ? '회수할 수 없어요' : null} />
+        <Kpi label="손익분기 판매율" value={beRate === null ? '-' : pct(beRate)} neg={beRate !== null && beRate > 100} />
       </div>
 
-      {cr && (
-        <div className="sim-var">
-          <div className="sim-vh">
-            <h2>매입가가 달라지면 손익분기는</h2>
-            <span className="small">최근 24개월 도매가 변동 폭 적용</span>
-          </div>
-          {cr.status === 'na' ? (
-            <p className="sim-na">{cr.na_reason}</p>
-          ) : (
-            rows.map(([t, s, me]) => (
-              <div className={`sim-vrow${me ? ' me' : ''}`} key={t}>
-                <p>
-                  <span>{t}</span>
-                  <b>
-                    {num(s.purchase_price)}원/{u}
-                  </b>
-                  <span>
-                    마진율 {pct(s.margin_pct)} {note(sim, 'margin') && <small className="sim-note">{note(sim, 'margin')}</small>} ·{' '}
-                    {num(s.break_even_qty)}
-                    {u} ({pct(s.break_even_rate_pct)})
-                  </span>
-                </p>
-                <div className="sim-tr">
-                  <i style={{ width: w(Math.min(s.break_even_rate_pct / 100, max)) }} />
-                  {s.break_even_rate_pct > 100 && <em style={{ left: w(1) }} />}
-                </div>
-              </div>
-            ))
-          )}
-          {(note(sim, 'cost_range') || (cr.caution && cr.caution_reason)) && (
-            <p className="sim-foot">
-              {note(sim, 'cost_range')}
-              {cr.caution && cr.caution_reason && <b> {cr.caution_reason}</b>}
-            </p>
-          )}
-        </div>
-      )}
-
+      <CostRangeRows sim={sim} />
       <SimFoot sim={sim} />
     </div>
   );
 }
 
-/** §5.7 sentences that belong under the result, each with the values it explains (fe #30 placement). */
+/**
+ * ② 얼마에 팔아야 남을까? (fe #61, 12/21 혜인 결정): 손해 안 보는 가격 (`break_even_price`, whole KRW rounded up by the
+ * server) and 내 판매가 on one line; left of the break-even price is 손해, right is 남음. Positions are drawing only.
+ * No difference is computed: the sentence only says which side the selling price is on.
+ */
+function PriceLine({ sim }: { sim: Simulation }) {
+  const bep = sim.break_even_price;
+  const p = numVal(sim.assumptions.selling_price.value);
+  if (bep === null || p === null) return null;
+  const u = unitWord(sim.base_unit);
+  const lo0 = Math.min(p, bep);
+  const hi0 = Math.max(p, bep);
+  const span = Math.max(hi0 - lo0, hi0 * 0.1, 1);
+  const lo = lo0 - span / 2;
+  const hi = hi0 + span / 2;
+  const pos = (x: number) => `${(((x - lo) / (hi - lo)) * 100).toFixed(2)}%`;
+  const ok = p >= bep;
+  const allSold = note(sim, 'break_even_price');
+  return (
+    <section className="sim-price" aria-label="얼마에 팔아야 남을까?">
+      <h2>얼마에 팔아야 남을까?</h2>
+      <p className="sim-price__say">
+        {ok ? '내 판매가가 손해 안 보는 가격보다 높아요.' : '내 판매가가 손해 안 보는 가격보다 낮아요.'}
+        {allSold && <span className="sim-note"> {allSold}</span>}
+      </p>
+      <div className="sim-pline" role="img" aria-label={`손해 안 보는 가격 ${won(bep)}/${u}, 내 판매가 ${won(p)}/${u}`}>
+        <div className="sim-pline__track" />
+        <div className="sim-pline__gain" style={{ left: pos(bep) }} />
+        <span className="sim-pline__side loss">손해</span>
+        <span className="sim-pline__side gain">남음</span>
+        <div className="sim-pline__be" style={{ left: pos(bep) }} />
+        <span className="sim-pline__beLabel" style={{ left: pos(bep) }}>
+          손해 안 보는 가격 <b>{won(bep)}</b>
+        </span>
+        <div className="sim-pline__me" style={{ left: pos(p) }} />
+        <span className="sim-pline__meLabel" style={{ left: pos(p) }}>
+          내 판매가 {won(p)}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+interface Part {
+  key: 'purchase' | 'commission' | 'delivery' | 'fixed';
+  label: string;
+  amount: number;
+  /** The cost is not in the calculation (its input is empty): shown as 미반영, not drawn. */
+  missing: boolean;
+}
+
+/**
+ * ③ 1kg 막대: one base unit's selling price split by the server (`unit_breakdown`) into 매입가 → 수수료 → 배송·포장비 →
+ * 고정비 → 남는 돈. In a loss the costs fill the bar and the part the price does not cover is hatched red. Widths are
+ * drawing only; amounts are the server's whole-KRW values (their total can differ from the price by 1원).
+ */
+function UnitBar({ sim, b }: { sim: Simulation; b: UnitBreakdown }) {
+  const u = unitWord(sim.base_unit);
+  const a = sim.assumptions;
+  const p = numVal(a.selling_price.value);
+  const parts: Part[] = [
+    { key: 'purchase', label: '매입가', amount: b.purchase, missing: false },
+    { key: 'commission', label: '수수료', amount: b.commission, missing: a.commission_pct.value === null },
+    {
+      key: 'delivery',
+      label: '배송·포장비',
+      amount: b.delivery,
+      missing: a.units_per_box.value === null || (a.shipping_cost.value === null && a.packaging_cost.value === null),
+    },
+    { key: 'fixed', label: '고정비', amount: b.fixed, missing: !sim.fixed_cost_entered },
+  ];
+  const loss = b.profit < 0;
+  const costs = parts.reduce((t, x) => t + Math.max(0, x.amount), 0);
+  const total = Math.max(1, loss ? costs : costs + b.profit);
+  const w = (x: number) => `${((Math.max(0, x) / total) * 100).toFixed(3)}%`;
+  const one = u === '개' ? '1개를' : '1kg을';
+  return (
+    <section className="sim-unit" aria-label="1단위 판매가 나눔">
+      <h2>
+        {one} {p === null ? '' : `${won(p)}에 `}팔면 어디에 쓰일까?
+      </h2>
+      <div
+        className="sim-ubar"
+        role="img"
+        aria-label={`${parts.map((x) => `${x.label} ${x.missing ? '미반영' : won(x.amount)}`).join(', ')}, ${loss ? '모자라는 돈' : '남는 돈'} ${won(Math.abs(b.profit))}`}
+      >
+        {parts.map((x) => (
+          <div key={x.key} className={`sim-useg ${x.key}`} style={{ width: w(x.amount) }} />
+        ))}
+        {!loss && <div className="sim-useg profit" style={{ width: w(b.profit) }} />}
+        {loss && <div className="sim-ushort" style={{ width: w(-b.profit) }} />}
+      </div>
+      <div className="sim-ulegend">
+        {parts.map((x) => (
+          <div key={x.key}>
+            <span>
+              <i className={`sim-sw ${x.key}`} />
+              {x.label}
+            </span>
+            <b>{x.missing ? '미반영' : won(x.amount)}</b>
+          </div>
+        ))}
+        <div>
+          <span>
+            <i className={`sim-sw ${loss ? 'loss' : 'profit'}`} />
+            {loss ? '모자라는 돈' : '남는 돈'}
+          </span>
+          <b className={loss ? 'neg' : 'pos'}>{won(Math.abs(b.profit))}</b>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** ⑤ 매입가가 달라지면 (§5.6): low, entered, and high purchase prices with the server's margin and break-even. */
+function CostRangeRows({ sim }: { sim: Simulation }) {
+  const cr = sim.cost_range;
+  if (!cr) return null;
+  const u = unitWord(sim.base_unit);
+  const c = numVal(sim.assumptions.purchase_price.value);
+  const me: Scenario | null =
+    c === null || sim.margin_pct === null || sim.net_margin_pct === null
+      ? null
+      : {
+          purchase_price: c,
+          margin_pct: sim.margin_pct,
+          net_margin_pct: sim.net_margin_pct,
+          break_even_qty: sim.break_even_qty,
+          break_even_rate_pct: sim.break_even_rate_pct,
+        };
+  const rows: Array<[string, Scenario, boolean]> =
+    cr.status === 'available' && cr.low && cr.high && me
+      ? [
+          ['낮을 때', cr.low, false],
+          ['입력값', me, true],
+          ['높을 때', cr.high, false],
+        ]
+      : [];
+  // One scale for the three bars: the longest break-even rate, at least 100% (selling all).
+  const max = Math.max(1, ...rows.map(([, s]) => (s.break_even_rate_pct ?? 0) / 100));
+  const w = (x: number) => `${((x / max) * 100).toFixed(3)}%`;
+  const netNote = note(sim, 'net_margin');
+  return (
+    <div className="sim-var">
+      <div className="sim-vh">
+        <h2>매입가가 달라지면 손익분기는</h2>
+        <span className="small">최근 24개월 도매가 변동 폭 적용</span>
+      </div>
+      {cr.status === 'na' ? (
+        <p className="sim-na">{cr.na_reason}</p>
+      ) : (
+        rows.map(([t, s, mine]) => (
+          <div className={`sim-vrow${mine ? ' me' : ''}`} key={t}>
+            <p>
+              <span>{t}</span>
+              <b>
+                {num(s.purchase_price)}원/{u}
+              </b>
+              <span>
+                마진율 {pct(s.net_margin_pct)} {netNote && <small className="sim-note">{netNote}</small>} ·{' '}
+                {s.break_even_qty === null || s.break_even_rate_pct === null
+                  ? '팔수록 손해라 회수할 수 없어요'
+                  : `${num(s.break_even_qty)}${u} (${pct(s.break_even_rate_pct)})`}
+              </span>
+            </p>
+            <div className="sim-tr">
+              {s.break_even_rate_pct === null ? (
+                <i className="none" style={{ width: '100%' }} />
+              ) : (
+                <>
+                  <i style={{ width: w(Math.min(s.break_even_rate_pct / 100, max)) }} />
+                  {s.break_even_rate_pct > 100 && <em style={{ left: w(1) }} />}
+                </>
+              )}
+            </div>
+          </div>
+        ))
+      )}
+      {(note(sim, 'cost_range') || (cr.caution && cr.caution_reason)) && (
+        <p className="sim-foot">
+          {note(sim, 'cost_range')}
+          {cr.caution && cr.caution_reason && <b> {cr.caution_reason}</b>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** §5.7 sentences that belong under the result, each with the values it explains. */
 function SimFoot({ sim }: { sim: Simulation }) {
   const allSold = note(sim, 'all_sold');
   const notIncluded = note(sim, 'not_included');
   const breakEven = note(sim, 'break_even');
-  const order = note(sim, 'order');
-  if (!allSold && !notIncluded && !breakEven && !order) return null;
+  if (!allSold && !notIncluded && !breakEven) return null;
   return (
     <p className="sim-foot sim-foot--end">
-      {(allSold || notIncluded) && <>매출·이익·투자 수익률: {[allSold, notIncluded].filter(Boolean).join(', ')}</>}
+      {(allSold || notIncluded) && <>이익·투자 수익률: {[allSold, notIncluded].filter(Boolean).join(', ')}</>}
       {breakEven && (
         <>
           <br />
           손익분기: {breakEven}
         </>
       )}
-      {order && <> 참고 초도 발주: {order}</>}
     </p>
   );
 }
 
-function Amt({ label, value, sw, neg }: { label: string; value: string; sw?: string; neg?: boolean }) {
+function Kpi({ label, value, neg, sub }: { label: string; value: string; neg?: boolean; sub?: string | null }) {
   return (
     <div>
-      <span>
-        {sw && <i className={`sim-sw ${sw}`} />}
-        {label}
-      </span>
+      <span>{label}</span>
       <b className={neg ? 'neg' : undefined}>{value}</b>
-    </div>
-  );
-}
-
-function Kpi({ label, value, neg, note: n }: { label: string; value: string; neg?: boolean; note?: string | null }) {
-  return (
-    <div>
-      <span>
-        {label}
-        {n && <small className="sim-note"> {n}</small>}
-      </span>
-      <b className={neg ? 'neg' : undefined}>{value}</b>
+      {sub && <small className="sim-kpi__sub">{sub}</small>}
     </div>
   );
 }

@@ -2,8 +2,10 @@
    한 화면: 왼쪽 '내 가정' + 오른쪽 결론·막대·지표·매입가 변동. 막대 색 (12/10 A, v0.7 E안 분홍): 빨간색은 손해일 때만. */
 
 .sim-page {
-  --sim-order: #d98aa2;  /* 참고 초도 발주 금액 */
-  --sim-fixed: #f3d3dc;  /* 고정비 (다음 비용 항목은 새 색을 여기에 더해요) */
+  --sim-purchase: #d98aa2;   /* 매입가 */
+  --sim-commission: #e8b3c3; /* 수수료 */
+  --sim-delivery: #f3d3dc;   /* 배송·포장비 */
+  --sim-fixed: #d6cfca;      /* 고정비 */
   --sim-profit: #6fb562; /* 예상 이익 */
   --sim-loss: #b91c1c;   /* 손해, 입력 오류 */
   --sim-ink: var(--mole-700);
@@ -31,6 +33,20 @@
 .sim-meta[open] summary::after { content: " ▴"; }
 .sim-srcrow { display: flex; gap: 6px; padding-top: 6px; }
 .sim-srcrow > * { flex: 1; min-width: 0; border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; padding: 5px 6px; font: inherit; font-size: 12px; }
+.sim-grp { display: flex; flex-direction: column; gap: 14px; }
+.sim-grp h2 { font-size: 15px; margin: 0; }
+.sim-grp--cost { border-top: 1px solid var(--border-strong); padding-top: 16px; gap: 10px; }
+.sim-grp__sub { margin: -6px 0 0; font-size: 12px; color: var(--text-3); word-break: keep-all; }
+.sim-grp__note { margin: 0; font-size: 11.5px; color: var(--text-3); word-break: keep-all; }
+.sim-costs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sim-f--cost { min-width: 0; }
+.sim-f--cost label { font-size: 12px; display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.sim-f--cost .sim-box { height: 36px; padding: 0 8px; border-radius: 10px; }
+.sim-f--cost .sim-box input { font-size: 15px; }
+.sim-f--cost .sim-box span { min-width: 0; margin-left: 4px; font-size: 11.5px; }
+.sim-f.warn:not(.err) .sim-box { border-color: #f59e0b; background: #fffbeb; }
+.sim-start { font-size: 11px; font-weight: 600; color: #92400e; }
+.sim-warn { margin: 0; padding: 7px 10px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 12px; word-break: keep-all; }
 .sim-pts { border-top: 1px solid var(--border-strong); padding-top: 16px; }
 .sim-pts h2 { font-size: 15px; margin: 0 0 4px; }
 .sim-pts ul { margin: 0; padding: 0; list-style: none; font-size: 13px; }
@@ -64,6 +80,7 @@
 .sim-hero.gain .sim-hero__num { color: #2f6b2a; }
 .sim-hero.loss .sim-hero__num { color: #b3261e; }
 .sim-hero__sub { margin: 6px 0 0; font-size: 13.5px; color: var(--text); word-break: keep-all; }
+.sim-hero__miss { margin: 6px 0 0; font-size: 12.5px; color: #92400e; }
 .sim-hero__mole { position: absolute; right: 22px; bottom: -14px; width: 160px; height: 150px; }
 .sim-hop { animation: sim-hop 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 90%; }
 .sim-twinkle { animation: sim-twinkle 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
@@ -74,37 +91,51 @@
 .sim-whole { margin: 6px 0 0; font-size: 13px; color: var(--text-2); }
 .sim-res { display: flex; flex-direction: column; gap: 26px; }
 
-.sim-amts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 14px; }
-.sim-amts > div { padding: 10px 0 10px 18px; border-left: 1px solid var(--border); min-width: 0; }
-.sim-amts > div:first-child { padding-left: 0; border-left: 0; }
-.sim-amts span, .sim-kpis span { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
-.sim-amts b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.sim-amts b.neg, .sim-kpis b.neg { color: var(--sim-loss); }
+.sim-price h2, .sim-unit h2 { font-size: 16px; margin: 0 0 8px; }
+.sim-kpis span { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
+.sim-kpis b.neg, .sim-ulegend b.neg { color: var(--sim-loss); }
+.sim-ulegend b.pos { color: #2f6b2a; }
 .sim-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-.sim-sw.order { background: var(--sim-order); }
-.sim-sw.fixed { background: var(--sim-fixed); }
-.sim-sw.profit { background: var(--sim-profit); }
+.sim-sw.purchase, .sim-useg.purchase { background: var(--sim-purchase); }
+.sim-sw.commission, .sim-useg.commission { background: var(--sim-commission); }
+.sim-sw.delivery, .sim-useg.delivery { background: var(--sim-delivery); }
+.sim-sw.fixed, .sim-useg.fixed { background: var(--sim-fixed); }
+.sim-sw.profit, .sim-useg.profit { background: var(--sim-profit); }
 .sim-sw.loss { background: repeating-linear-gradient(45deg, #fff 0 2px, #dc2626 2px 3px); border: 1px solid var(--sim-loss); }
 
-.sim-bar { position: relative; height: 44px; border-radius: 10px; overflow: hidden; background: #fff; }
-.sim-seg { position: absolute; top: 0; bottom: 0; transition: left .25s, width .25s; }
-.sim-seg.order { background: var(--sim-order); }
-.sim-seg.fixed { background: var(--sim-fixed); box-shadow: inset 2px 0 0 #fff; }
-.sim-seg.profit { background: var(--sim-profit); box-shadow: inset 2px 0 0 #fff; }
-.sim-seg.loss { top: 55%; background: repeating-linear-gradient(45deg, #fff 0 4px, #dc2626 4px 6px); border: 2px solid var(--sim-loss); border-radius: 0 6px 6px 0; }
-.sim-end { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; }
-.sim-ax { position: relative; height: 40px; font-size: 13px; color: var(--text-3); }
-.sim-ax > span { position: absolute; top: 12px; white-space: nowrap; }
-.sim-mk { color: var(--sim-ink); font-weight: 700; font-size: 16px; padding-left: 10px; transition: left .25s; }
-.sim-mk::before { content: ""; position: absolute; top: -14px; left: 0; height: 22px; width: 3px; border-radius: 2px; background: var(--sim-ink); }
-.sim-mk.r { transform: translateX(-100%); padding: 0 10px 0 0; }
-.sim-mk.r::before { left: auto; right: 0; }
-.sim-full { transform: translateX(-100%); padding-right: 8px; }
+/* ② 얼마에 팔아야 남을까: 손해 안 보는 가격을 경계로 왼쪽 손해·오른쪽 남음, 내 판매가 표시. 위치는 그림일 뿐. */
+.sim-price__say { margin: 0 0 6px; font-size: 14px; color: var(--text); word-break: keep-all; }
+.sim-pline { position: relative; height: 76px; }
+.sim-pline__track { position: absolute; left: 0; right: 0; top: 30px; height: 10px; border-radius: 5px; background: #fcedf1; }
+.sim-pline__gain { position: absolute; right: 0; top: 30px; height: 10px; border-radius: 0 5px 5px 0; background: #dcefd5; }
+.sim-pline__side { position: absolute; top: 46px; font-size: 11.5px; color: var(--text-3); }
+.sim-pline__side.loss { left: 0; }
+.sim-pline__side.gain { right: 0; }
+.sim-pline__be { position: absolute; top: 24px; height: 22px; width: 2px; margin-left: -1px; background: var(--text-2); }
+.sim-pline__beLabel { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--text-2); }
+.sim-pline__beLabel b { color: var(--text); }
+.sim-pline__me { position: absolute; top: 27px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--sim-ink); border: 3px solid #fff; box-sizing: border-box; box-shadow: 0 0 0 1px var(--sim-ink); transition: left .25s; }
+.sim-pline__meLabel { position: absolute; top: 50px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--sim-ink); transition: left .25s; }
+
+/* ③ 1kg 막대: 매입가 → 수수료 → 배송·포장비 → 고정비 → 남는 돈, 손해면 모자라는 만큼 빨간 빗금. */
+.sim-ubar { position: relative; display: flex; height: 40px; border-radius: 10px; overflow: hidden; background: #fff; }
+.sim-useg { flex: none; transition: width .25s; }
+.sim-useg + .sim-useg { box-shadow: inset 2px 0 0 #fff; }
+.sim-ushort { position: absolute; top: 0; right: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(220, 38, 38, .75) 0 2px, transparent 2px 7px); border: 2px solid var(--sim-loss); border-radius: 0 10px 10px 0; box-sizing: border-box; }
+.sim-ulegend { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-top: 10px; }
+.sim-ulegend > div { padding: 2px 0 2px 12px; border-left: 1px solid var(--border); min-width: 0; }
+.sim-ulegend > div:first-child { padding-left: 0; border-left: 0; }
+.sim-ulegend span { display: block; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.sim-ulegend b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .sim-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.sim-kpis div { padding: 12px 0 12px 18px; border-left: 1px solid var(--border); }
-.sim-kpis div:first-child { padding-left: 0; border-left: 0; }
+.sim-kpis > div { padding: 12px 0 12px 18px; border-left: 1px solid var(--border); }
+.sim-kpis > div:first-child { padding-left: 0; border-left: 0; }
 .sim-kpis b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sim-kpi__t { display: flex; align-items: center; gap: 4px; margin: 0 0 2px; font-size: 12px; font-weight: 400; color: var(--text-2); }
+.sim-kpi__t .info-btn { width: 16px; height: 16px; font-size: 10px; margin-left: 0; }
+.sim-kpis .info-pop { margin: 6px 0 0; font-size: 12px; }
+.sim-kpi__sub { display: block; font-size: 11.5px; color: var(--text-3); }
 .sim-note { font-size: 11px; font-weight: 400; color: var(--text-3); white-space: nowrap; }
 
 .sim-vh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
@@ -116,7 +147,8 @@
 .sim-vrow.me p, .sim-vrow.me p b { color: var(--sim-ink); font-weight: 700; }
 .sim-tr { position: relative; height: 8px; background: var(--cream-50); border-radius: 4px; }
 .sim-tr i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: #ebb6c5; transition: width .25s; }
-.sim-vrow.me .sim-tr i { background: var(--sim-order); }
+.sim-vrow.me .sim-tr i { background: var(--sim-purchase); }
+.sim-tr i.none { background: repeating-linear-gradient(45deg, #fff 0 3px, #f3b4b4 3px 5px); }
 .sim-tr em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--sim-loss); }
 .sim-na { margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
 .sim-foot { font-size: 12px; color: var(--text-3); margin: 10px 0 0; word-break: keep-all; }
@@ -131,9 +163,11 @@
   .sim-in { position: static; }
 }
 @media (max-width: 760px) {
-  .sim-amts, .sim-kpis { grid-template-columns: 1fr 1fr; }
-  .sim-amts > div:nth-child(odd), .sim-kpis div:nth-child(odd) { padding-left: 0; border-left: 0; }
-  .sim-amts > div:nth-child(n+3), .sim-kpis div:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .sim-kpis { grid-template-columns: 1fr 1fr; }
+  .sim-kpis > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .sim-kpis > div:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .sim-ulegend { grid-template-columns: 1fr 1fr; row-gap: 6px; }
+  .sim-ulegend > div:nth-child(odd) { padding-left: 0; border-left: 0; }
   .sim-vh { display: block; }
   .sim-vrow p { grid-template-columns: 62px 1fr; }
   .sim-vrow p span:last-child { grid-column: 1 / -1; }
@@ -142,5 +176,5 @@
   .sim-hero .say { font-size: 24px; }
   .sim-hero__mole { width: 104px; height: 98px; right: 10px; bottom: -8px; }
 }
-@media (prefers-reduced-motion: reduce) { .sim-seg, .sim-mk, .sim-tr i { transition: none; } .sim-hop, .sim-twinkle, .sim-shiver { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sim-useg, .sim-pline__me, .sim-pline__meLabel, .sim-tr i { transition: none; } .sim-hop, .sim-twinkle, .sim-shiver { animation: none; } }
 @media print { .sim-in { position: static; } .sim-page { grid-template-columns: 260px minmax(0, 1fr); } }

@@ -1,23 +1,34 @@
 // POST /v1/simulations (BS03 도입 시뮬레이션). Shapes follow the backend: fresh-adventure-be app/schemas/simulation.py
-// (BUSINESS_ANALYTICS v0.12 §5.8, API_SPEC v0.3 §3.1; field names posted on fe #30, 2026-12-16).
+// (BUSINESS_ANALYTICS v0.14 §5.8, API_SPEC §3.1; field names posted on fe #30, 2026-12-16; costs r·S·G·B on fe #61 and
+// be #33, 2026-12-21).
 // Every amount and ratio comes from the server; the screen only formats them (CLAUDE.md, fe #30).
 import type { ApiEnvelope, ApiStatus, ApiUnits } from '../../components/charts/apiTypes';
 
+/** P, C, Q, F: the inputs 확인할 점 P1 and P7 judge, each with a source and a checked date on screen. */
 export type InputName = 'selling_price' | 'purchase_price' | 'quantity' | 'fixed_cost';
 export const INPUT_NAMES: readonly InputName[] = ['selling_price', 'purchase_price', 'quantity', 'fixed_cost'];
+
+/** r, S, G, B (BUSINESS_ANALYTICS v0.14 §5.1): optional costs that start from starting values on screen. */
+export type CostName = 'commission_pct' | 'shipping_cost' | 'packaging_cost' | 'units_per_box';
+export const COST_NAMES: readonly CostName[] = ['commission_pct', 'shipping_cost', 'packaging_cost', 'units_per_box'];
+
+/** Every assumption the request carries. */
+export type AssumptionName = InputName | CostName;
+export const ASSUMPTION_NAMES: readonly AssumptionName[] = [...INPUT_NAMES, ...COST_NAMES];
 
 /** Source code for "내 추정" (fe #30, 2026-12-16). Other sources are sent as the text the MD chose. */
 export const OWN_ESTIMATE = 'own_estimate';
 
 export interface AssumptionIn {
-  /** Integer as entered; null when empty. Text the server cannot read is sent as is and comes back as a 422. */
+  /** Integer as entered (commission_pct: up to one decimal); null when empty. Text the server cannot read is sent as
+   *  is and comes back as a 422. */
   value: number | string | null;
   source: string | null;
   /** YYYY-MM-DD (Korean time); not in the future. */
   checked_on: string | null;
 }
 
-export type Assumptions = Record<InputName, AssumptionIn>;
+export type Assumptions = Record<AssumptionName, AssumptionIn>;
 
 export interface SimulationRequest {
   item_id: string;
@@ -26,9 +37,24 @@ export interface SimulationRequest {
 
 export interface Scenario {
   purchase_price: number;
+  /** Before fixed cost. */
   margin_pct: number;
-  break_even_qty: number;
-  break_even_rate_pct: number;
+  /** After all costs: the one screens show. */
+  net_margin_pct: number;
+  /** null when one unit sold brings in nothing after commission and delivery (§5.9 C6). */
+  break_even_qty: number | null;
+  break_even_rate_pct: number | null;
+}
+
+/** One base unit's selling price by where it goes, whole KRW (rounded parts can differ by 1 KRW in total). */
+export interface UnitBreakdown {
+  purchase: number;
+  commission: number;
+  /** Shipping and packaging per unit: (S + G) ÷ B. */
+  delivery: number;
+  fixed: number;
+  /** Negative for a loss. */
+  profit: number;
 }
 
 /** §5.6 매입가 변동. When `status` is "na" only `na_reason` is shown, no rows. */
@@ -53,8 +79,11 @@ export type NoteKey =
   | 'whole'
   | 'all_sold'
   | 'margin'
+  | 'net_margin'
   | 'not_included'
   | 'break_even'
+  | 'break_even_price'
+  | 'delivery_missing'
   | 'order'
   | 'market_price'
   | 'cost_range';
@@ -93,11 +122,18 @@ export interface Simulation extends RetailReference {
   revenue: number | null;
   order_amount: number | null;
   profit: number | null;
+  /** Margin rate before fixed cost, shown only inside the margin explanation. */
   margin_pct: number | null;
+  /** Margin rate after all costs (profit ÷ revenue): the one screens show. */
+  net_margin_pct: number | null;
   roi_pct: number | null;
+  /** These three are null with status "available" when one unit sold brings in nothing after costs (§5.9 C6). */
   break_even_rate_pct: number | null;
   break_even_qty: number | null;
   break_even_qty_exact: number | null;
+  /** Lowest whole-KRW selling price without a loss if the whole quantity is sold. */
+  break_even_price: number | null;
+  unit_breakdown: UnitBreakdown | null;
   /** Required inputs that are empty; set when status is "na" because of them. */
   missing_inputs: InputName[];
   /** §5.4 points that apply, in display order. */

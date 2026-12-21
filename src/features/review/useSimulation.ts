@@ -1,16 +1,20 @@
 // The MD's assumptions for one item, and the server's calculation for them (POST /v1/simulations).
 // The draft stays in this browser (localStorage) per item, as in prototype-v2; nothing is saved on the server.
-// Inputs are only what the MD types: nothing is filled from market prices (CLAUDE.md, PTS §11.2).
+// Inputs are only what the MD types: nothing is filled from market prices (CLAUDE.md, PTS §11.2). The four costs
+// start from the team's starting values (BUSINESS_ANALYTICS v0.14 §5.1), which the screen fills and marks; the server
+// never fills them.
 import { useEffect, useState } from 'react';
 import { ApiError, apiPost } from '../../services/api/client';
 import {
-  INPUT_NAMES,
+  ASSUMPTION_NAMES,
   OWN_ESTIMATE,
+  type AssumptionName,
   type Assumptions,
-  type InputName,
+  type CostName,
   type Simulation,
   type SimulationBody,
 } from '../../services/api/simulationTypes';
+import { costStart } from './labels';
 
 export interface DraftInput {
   /** Digits as typed, without commas; may hold other text, which the server rejects with a reason. */
@@ -19,45 +23,66 @@ export interface DraftInput {
   source: string;
   /** YYYY-MM-DD or ''. */
   checkedOn: string;
+  /** Costs only: the value is still the screen's starting value (cleared when the MD types). */
+  start?: boolean;
 }
 
-export type Draft = Record<InputName, DraftInput>;
+export type Draft = Record<AssumptionName, DraftInput>;
 
-const DEFAULT_SOURCE: Record<InputName, string> = {
+const DEFAULT_SOURCE: Record<AssumptionName, string> = {
   selling_price: '경쟁몰 조사',
   purchase_price: '공급사 견적',
   quantity: '내 추정',
   fixed_cost: '견적',
+  // Costs carry no source on screen (§5.1: recorded, not used by P1 or P7).
+  commission_pct: '',
+  shipping_cost: '',
+  packaging_cost: '',
+  units_per_box: '',
 };
 
-const emptyDraft = (): Draft =>
-  Object.fromEntries(INPUT_NAMES.map((k) => [k, { value: '', source: DEFAULT_SOURCE[k], checkedOn: '' }])) as Draft;
+const COSTS: readonly CostName[] = ['commission_pct', 'shipping_cost', 'packaging_cost', 'units_per_box'];
+const isCost = (k: AssumptionName): k is CostName => (COSTS as readonly string[]).includes(k);
+
+const emptyDraft = (itemId: string | null): Draft =>
+  Object.fromEntries(
+    ASSUMPTION_NAMES.map((k) => [
+      k,
+      isCost(k)
+        ? { value: costStart(k, itemId), source: '', checkedOn: '', start: true }
+        : { value: '', source: DEFAULT_SOURCE[k], checkedOn: '' },
+    ]),
+  ) as Draft;
 
 const storeKey = (itemId: string) => `fa.review.draft.${itemId}`;
 
 function loadDraft(itemId: string): Draft {
   try {
     const raw = localStorage.getItem(storeKey(itemId));
-    if (!raw) return emptyDraft();
+    if (!raw) return emptyDraft(itemId);
     const saved = JSON.parse(raw) as Partial<Draft>;
-    const base = emptyDraft();
-    for (const k of INPUT_NAMES) if (saved[k]) base[k] = { ...base[k], ...saved[k] };
+    // A draft saved before the costs existed gets them with their starting values.
+    const base = emptyDraft(itemId);
+    for (const k of ASSUMPTION_NAMES) if (saved[k]) base[k] = { ...base[k], ...saved[k] };
     return base;
   } catch {
-    return emptyDraft();
+    return emptyDraft(itemId);
   }
 }
 
-/** Empty is null; digits become a number; anything else goes as text so the server can say why it is invalid. */
+/**
+ * Empty is null; a number becomes a number (only 수수료 may have a decimal, the server says so for the others);
+ * anything else goes as text so the server can say why it is invalid.
+ */
 function toValue(raw: string): number | string | null {
   const s = raw.trim();
   if (s === '') return null;
-  return /^\d+$/.test(s) ? Number(s) : s;
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : s;
 }
 
 function toAssumptions(d: Draft): Assumptions {
   return Object.fromEntries(
-    INPUT_NAMES.map((k) => [
+    ASSUMPTION_NAMES.map((k) => [
       k,
       {
         value: toValue(d[k].value),
@@ -72,13 +97,13 @@ export type SimState =
   | { state: 'idle' }
   | { state: 'ok'; data: Simulation; notes: string[] }
   /** 422: one message per input the server rejected (BUSINESS_ANALYTICS §5.1). */
-  | { state: 'invalid'; fields: Partial<Record<InputName, string>> }
+  | { state: 'invalid'; fields: Partial<Record<AssumptionName, string>> }
   | { state: 'error'; message: string };
 
 const WAIT_MS = 300; // typing pause before asking the server
 
 export function useSimulation(itemId: string | null) {
-  const [draft, setDraft] = useState<Draft>(() => (itemId ? loadDraft(itemId) : emptyDraft()));
+  const [draft, setDraft] = useState<Draft>(() => (itemId ? loadDraft(itemId) : emptyDraft(null)));
   const [draftFor, setDraftFor] = useState(itemId);
   const [result, setResult] = useState<SimState>({ state: 'idle' });
   // Last good answer for this item: keeps the base unit and the reference lines while an input is being fixed.
@@ -89,7 +114,7 @@ export function useSimulation(itemId: string | null) {
   // Another item: load its own draft (adjusting state during render, as React recommends over an effect).
   if (draftFor !== itemId) {
     setDraftFor(itemId);
-    setDraft(itemId ? loadDraft(itemId) : emptyDraft());
+    setDraft(itemId ? loadDraft(itemId) : emptyDraft(null));
     setResult({ state: 'idle' });
     setLast(null);
   }
@@ -112,12 +137,13 @@ export function useSimulation(itemId: string | null) {
         .catch((e: unknown) => {
           if (ctrl.signal.aborted) return;
           if (e instanceof ApiError && e.status === 422 && e.code === 'validation_error') {
-            const fields: Partial<Record<InputName, string>> = {};
+            const fields: Partial<Record<AssumptionName, string>> = {};
             for (const f of e.fields) {
-              const name = f.loc[f.loc.length - 1];
-              if (typeof name === 'string' && (INPUT_NAMES as readonly string[]).includes(name)) fields[name as InputName] = f.msg;
+              // loc ends with the input name, or with `value`/`checked_on` under it.
+              const name = f.loc.find((x): x is AssumptionName => typeof x === 'string' && (ASSUMPTION_NAMES as readonly string[]).includes(x));
+              if (name && !fields[name]) fields[name] = f.msg;
             }
-            // A 422 on something other than the four inputs (for example the item ID) is shown as an error.
+            // A 422 on something other than the inputs (for example the item ID) is shown as an error.
             if (Object.keys(fields).length) return setResult({ state: 'invalid', fields });
           }
           setResult({ state: 'error', message: e instanceof Error ? e.message : String(e) });
@@ -132,7 +158,9 @@ export function useSimulation(itemId: string | null) {
     };
   }, [itemId, draft, retry]);
 
-  const update = (k: InputName, patch: Partial<DraftInput>) => setDraft((d) => ({ ...d, [k]: { ...d[k], ...patch } }));
+  // Typing in a cost makes it the MD's own value: its 시작값 mark goes away (§5.7 screen text).
+  const update = (k: AssumptionName, patch: Partial<DraftInput>) =>
+    setDraft((d) => ({ ...d, [k]: { ...d[k], ...patch, ...(isCost(k) && patch.value !== undefined ? { start: false } : {}) } }));
 
   return { draft, update, result, last, busy, retry: () => setRetry((n) => n + 1) };
 }
