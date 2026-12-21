@@ -1,10 +1,13 @@
-// 왼쪽 '내 가정' (fe #30): 판매가·매입가·예상 판매량·고정비, each with source and checked date folded below.
+// 왼쪽 패널 (fe #61 이선진 시안, 12/21 혜인 확정): 내 가격과 수량 (판매가·매입가·예상 판매량) → 비용 (수수료·한 상자 양·
+// 배송비·포장비, 시작값) → 고정비 (선택) → 확인할 점. P·C·Q·F keep their source and checked date folded below; the
+// costs carry none on screen (BUSINESS_ANALYTICS v0.14 §5.1: not used by P1 or P7).
 // Reference prices sit under their input as text only; they never fill an input (CLAUDE.md, PTS §11.2).
 import type { ReactNode } from 'react';
-import { INPUT_NAMES, type InputName, type Simulation } from '../../services/api/simulationTypes';
+import type { AssumptionName, CostName, InputName, Simulation } from '../../services/api/simulationTypes';
 import type { Draft, DraftInput } from './useSimulation';
-import { INPUT_LABEL, SOURCE_OPTIONS, pct, unitWord, wonK } from './labels';
+import { COST_LABEL, INPUT_LABEL, SOURCE_OPTIONS, pct, unitWord, wonK } from './labels';
 
+/** Commas in whole numbers only; a decimal (수수료) or text stays as typed. */
 const comma = (s: string) => (/^\d+$/.test(s) ? Number(s).toLocaleString('ko-KR') : s);
 const today = () => {
   const d = new Date();
@@ -13,22 +16,25 @@ const today = () => {
 
 /**
  * DESIGN §14.5 `값이 없을 때` wording for a rejected input. The server message (BUSINESS_ANALYTICS §5.1) says which
- * rule failed: a checked date in the future, or a value that is not an integer in range.
+ * rule failed: a checked date in the future, or a value out of range.
  */
-function errorText(k: InputName, serverMsg: string): string {
+export function errorText(k: AssumptionName, serverMsg: string): string {
   if (serverMsg.includes('확인 날짜')) return '확인 날짜는 오늘까지만 넣을 수 있어요.';
-  return k === 'fixed_cost' ? '0 이상의 정수를 넣어 주세요.' : '1 이상의 정수를 넣어 주세요.';
+  if (k === 'commission_pct') return '0 이상 100 미만, 소수 첫째 자리까지 넣어 주세요.';
+  return k === 'fixed_cost' || k === 'shipping_cost' || k === 'packaging_cost'
+    ? '0 이상의 정수를 넣어 주세요.'
+    : '1 이상의 정수를 넣어 주세요.';
 }
 
 interface Props {
   draft: Draft;
-  onChange: (k: InputName, patch: Partial<DraftInput>) => void;
+  onChange: (k: AssumptionName, patch: Partial<DraftInput>) => void;
   /** Last calculation, for the reference lines and the base unit; null before the first answer. */
   sim: Simulation | null;
   /** false while `sim` is an earlier answer (an input is being fixed): its input-to-K difference no longer applies. */
   current: boolean;
   /** Server messages for rejected inputs (422). */
-  errors: Partial<Record<InputName, string>>;
+  errors: Partial<Record<AssumptionName, string>>;
   /** §5.7 `market_price` sentence for the KAMIS line, when the server sends it. */
   marketNote: string | null;
   picker: ReactNode;
@@ -39,62 +45,156 @@ export function SimInputs({ draft, onChange, sim, current, errors, marketNote, p
   // No answer yet (e.g. the very first one was rejected): the unit is unknown, so no kg guess (fe #59, 수박 = 개).
   const u = sim ? unitWord(sim.base_unit) : null;
   const unitText = (k: InputName) => (k === 'quantity' ? (u ?? '') : k === 'fixed_cost' || !u ? '원' : `원/${u}`);
+  const box = draft.units_per_box;
+  const field = (k: InputName, extra?: ReactNode) => (
+    <InputField
+      k={k}
+      d={draft[k]}
+      unit={unitText(k)}
+      err={errors[k]}
+      onChange={(p) => onChange(k, p)}
+      extra={extra}
+    />
+  );
 
   return (
     <section className="sim-in" aria-label="내 가정">
       <div className="sim-pick-row">{picker}</div>
-      {INPUT_NAMES.map((k) => {
-        const d = draft[k];
-        const err = errors[k];
-        return (
-          <div className={`sim-f${err ? ' err' : ''}`} key={k}>
-            <label htmlFor={`in-${k}`}>
-              {INPUT_LABEL[k]}
-              {k === 'fixed_cost' && <i>선택</i>}
-            </label>
-            <div className="sim-box">
-              <input
-                id={`in-${k}`}
-                inputMode="numeric"
-                autoComplete="off"
-                value={comma(d.value)}
-                aria-invalid={!!err}
-                aria-describedby={err ? `m-${k}` : undefined}
-                onChange={(e) => onChange(k, { value: e.target.value.replace(/[,\s]/g, '') })}
-              />
-              <span>{unitText(k)}</span>
-            </div>
-            {err && (
-              <p className="sim-msg" id={`m-${k}`}>
-                {errorText(k, err)}
-              </p>
-            )}
-            {k === 'selling_price' && <RetailLine sim={sim} />}
-            {k === 'purchase_price' && <KamisLine sim={sim} unit={u ?? ''} note={marketNote} showDiff={current} />}
-            <details className="sim-meta">
-              <summary>
-                {d.source} · {d.checkedOn ? `${d.checkedOn.slice(5).replace('-', '.')} 확인` : '확인 날짜 없음'}
-              </summary>
-              <div className="sim-srcrow">
-                <select aria-label={`${INPUT_LABEL[k]} 출처`} value={d.source} onChange={(e) => onChange(k, { source: e.target.value })}>
-                  {SOURCE_OPTIONS[k].map((o) => (
-                    <option key={o}>{o}</option>
-                  ))}
-                </select>
-                <input
-                  type="date"
-                  aria-label={`${INPUT_LABEL[k]} 확인 날짜`}
-                  max={today()}
-                  value={d.checkedOn}
-                  onChange={(e) => onChange(k, { checkedOn: e.target.value })}
-                />
-              </div>
-            </details>
-          </div>
-        );
-      })}
+
+      <div className="sim-grp">
+        <h2>내 가격과 수량</h2>
+        {field('selling_price', <RetailLine sim={sim} />)}
+        {field('purchase_price', <KamisLine sim={sim} unit={u ?? ''} note={marketNote} showDiff={current} />)}
+        {field('quantity')}
+      </div>
+
+      <div className="sim-grp sim-grp--cost">
+        <h2>비용</h2>
+        <p className="sim-grp__sub">시작값이에요. 우리 회사 값으로 바꿔요.</p>
+        <div className="sim-costs">
+          <CostField k="commission_pct" d={draft.commission_pct} unit="%" err={errors.commission_pct} onChange={onChange} decimal />
+          <CostField k="units_per_box" d={box} unit={u ?? ''} err={errors.units_per_box} onChange={onChange} warn={!!box.start} />
+          <CostField k="shipping_cost" d={draft.shipping_cost} unit="원/건" err={errors.shipping_cost} onChange={onChange} />
+          <CostField k="packaging_cost" d={draft.packaging_cost} unit="원/건" err={errors.packaging_cost} onChange={onChange} />
+        </div>
+        {box.value.trim() === '' ? (
+          <p className="sim-warn">배송비·포장비 미반영</p>
+        ) : (
+          box.start && <p className="sim-warn">상자 크기에 따라 배송·포장비가 크게 달라져요. 실제 상자 양으로 바꿔 주세요.</p>
+        )}
+        <p className="sim-grp__note">수수료 평균에는 물류비가 일부 들어 있어 배송비와 겹칠 수 있어요.</p>
+      </div>
+
+      <div className="sim-grp">{field('fixed_cost')}</div>
       {points}
     </section>
+  );
+}
+
+function InputField({
+  k,
+  d,
+  unit,
+  err,
+  onChange,
+  extra,
+}: {
+  k: InputName;
+  d: DraftInput;
+  unit: string;
+  err: string | undefined;
+  onChange: (patch: Partial<DraftInput>) => void;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className={`sim-f${err ? ' err' : ''}`}>
+      <label htmlFor={`in-${k}`}>
+        {INPUT_LABEL[k]}
+        {k === 'fixed_cost' && <i>선택</i>}
+      </label>
+      <div className="sim-box">
+        <input
+          id={`in-${k}`}
+          inputMode="numeric"
+          autoComplete="off"
+          value={comma(d.value)}
+          aria-invalid={!!err}
+          aria-describedby={err ? `m-${k}` : undefined}
+          onChange={(e) => onChange({ value: e.target.value.replace(/[,\s]/g, '') })}
+        />
+        <span>{unit}</span>
+      </div>
+      {err && (
+        <p className="sim-msg" id={`m-${k}`}>
+          {errorText(k, err)}
+        </p>
+      )}
+      {extra}
+      <details className="sim-meta">
+        <summary>
+          {d.source} · {d.checkedOn ? `${d.checkedOn.slice(5).replace('-', '.')} 확인` : '확인 날짜 없음'}
+        </summary>
+        <div className="sim-srcrow">
+          <select aria-label={`${INPUT_LABEL[k]} 출처`} value={d.source} onChange={(e) => onChange({ source: e.target.value })}>
+            {SOURCE_OPTIONS[k].map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+          <input
+            type="date"
+            aria-label={`${INPUT_LABEL[k]} 확인 날짜`}
+            max={today()}
+            value={d.checkedOn}
+            onChange={(e) => onChange({ checkedOn: e.target.value })}
+          />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** One of the four costs: smaller box, no source; 한 상자 양 shows ⚠ 시작값 until the MD changes it (§5.7). */
+function CostField({
+  k,
+  d,
+  unit,
+  err,
+  onChange,
+  decimal,
+  warn,
+}: {
+  k: CostName;
+  d: DraftInput;
+  unit: string;
+  err: string | undefined;
+  onChange: (k: CostName, patch: Partial<DraftInput>) => void;
+  decimal?: boolean;
+  warn?: boolean;
+}) {
+  return (
+    <div className={`sim-f sim-f--cost${err ? ' err' : ''}${warn ? ' warn' : ''}`}>
+      <label htmlFor={`in-${k}`}>
+        {COST_LABEL[k]}
+        {warn && <span className="sim-start">⚠ 시작값</span>}
+      </label>
+      <div className="sim-box">
+        <input
+          id={`in-${k}`}
+          inputMode={decimal ? 'decimal' : 'numeric'}
+          autoComplete="off"
+          value={comma(d.value)}
+          aria-invalid={!!err}
+          aria-describedby={err ? `m-${k}` : undefined}
+          onChange={(e) => onChange(k, { value: e.target.value.replace(/[,\s]/g, '') })}
+        />
+        <span>{unit}</span>
+      </div>
+      {err && (
+        <p className="sim-msg" id={`m-${k}`}>
+          {errorText(k, err)}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 // 도입 검토 (BS03) screen parts on POST /v1/simulations responses (fe #30, BUSINESS_ANALYTICS §5.4–§5.7).
-// The base response is a real local answer (be 5597f4f, 고추 V08, P=3,000 C=2,000 Q=500 F=100,000; 2026-12-21).
+// The base response is a real local answer (be #33 12e83ec, 고추 V08, P=3,000 C=2,000 Q=500 F=100,000, r=10 S=3,000 G=1,000 B=10; 2026-12-21).
 // Rendered to HTML on the server (react-dom/server), like the other component tests, so no browser is needed.
 
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -16,11 +16,15 @@ const NOTES: Simulation['notes'] = [
   { key: 'whole', text: 'MD가 입력한 가정에 따른 계산이에요. 예측이나 추천이 아니에요.' },
   { key: 'all_sold', text: '가정한 수량을 모두 판매할 때' },
   { key: 'margin', text: '고정비 반영 전' },
-  { key: 'not_included', text: '수수료·배송비·폐기 손실은 반영하지 않은 계산이에요.' },
-  { key: 'break_even', text: '매입 금액과 고정비를 판매 매출로 회수하는 기준이에요.' },
+  { key: 'net_margin', text: '고정비까지 뺀 값' },
+  { key: 'not_included', text: '광고비·폐기 손실·반품 손실·부가세는 반영하지 않은 계산이에요.' },
+  { key: 'break_even', text: '매입 금액과 고정비를, 수수료와 배송·포장비를 빼고 받는 돈으로 회수하는 기준이에요.' },
+  { key: 'break_even_price', text: '모두 팔렸을 때 기준이에요.' },
   { key: 'order', text: '확정 발주량이 아니에요.' },
   { key: 'cost_range', text: '입력한 매입가를 평소 가격으로 보고, 최근 24개월 도매가 변동 폭을 적용한 참고 계산이에요.' },
 ];
+
+const val = (value: number | null) => ({ value, source: null, checked_on: null });
 
 const base: Simulation = {
   item_id: 'V08',
@@ -29,23 +33,30 @@ const base: Simulation = {
   item_group: 'Vegetable',
   status: 'available',
   na_reason: null,
-  formula_version: 'BS03-0.1',
+  formula_version: 'BS03-0.2',
   base_unit: 'kg',
   assumptions: {
     selling_price: { value: 3000, source: '경쟁몰 조사', checked_on: null },
     purchase_price: { value: 2000, source: 'own_estimate', checked_on: null },
     quantity: { value: 500, source: 'own_estimate', checked_on: '2026-10-01' },
-    fixed_cost: { value: 100000, source: null, checked_on: null },
+    fixed_cost: val(100000),
+    commission_pct: val(10),
+    shipping_cost: val(3000),
+    packaging_cost: val(1000),
+    units_per_box: val(10),
   },
   fixed_cost_entered: true,
   revenue: 1500000,
   order_amount: 1000000,
-  profit: 400000,
-  margin_pct: 33.3,
-  roi_pct: 36.4,
-  break_even_rate_pct: 73.3,
-  break_even_qty: 367,
-  break_even_qty_exact: 366.67,
+  profit: 50000,
+  margin_pct: 10.0,
+  net_margin_pct: 3.3,
+  roi_pct: 4.5,
+  break_even_rate_pct: 95.7,
+  break_even_qty: 479,
+  break_even_qty_exact: 478.26,
+  break_even_price: 2889,
+  unit_breakdown: { purchase: 2000, commission: 300, delivery: 400, fixed: 200, profit: 100 },
   missing_inputs: [],
   review_points: [
     { id: 'P2', inputs: [] },
@@ -60,8 +71,8 @@ const base: Simulation = {
   cost_range: {
     status: 'available',
     na_reason: null,
-    low: { purchase_price: 1980, margin_pct: 34.0, break_even_qty: 364, break_even_rate_pct: 72.7 },
-    high: { purchase_price: 2138, margin_pct: 28.7, break_even_qty: 390, break_even_rate_pct: 77.9 },
+    low: { purchase_price: 1980, margin_pct: 10.7, net_margin_pct: 4.0, break_even_qty: 474, break_even_rate_pct: 94.8 },
+    high: { purchase_price: 2138, margin_pct: 5.4, net_margin_pct: -1.3, break_even_qty: 509, break_even_rate_pct: 101.7 },
     caution: false,
     caution_reason: null,
   },
@@ -69,11 +80,28 @@ const base: Simulation = {
   notes: NOTES,
 };
 
+/** 손해: P=2,500 (same costs) — the costs fill the bar and 모자라는 돈 is hatched. */
+const lossSim: Simulation = {
+  ...base,
+  assumptions: { ...base.assumptions, selling_price: { value: 2500, source: '경쟁몰 조사', checked_on: null } },
+  profit: -150000,
+  break_even_price: 2889,
+  break_even_qty: null,
+  break_even_qty_exact: null,
+  break_even_rate_pct: null,
+  unit_breakdown: { purchase: 2000, commission: 250, delivery: 400, fixed: 200, profit: -350 },
+};
+
+const cost = (value: string, start = false) => ({ value, source: '', checkedOn: '', start });
 const draft: Draft = {
   selling_price: { value: '3000', source: '경쟁몰 조사', checkedOn: '' },
   purchase_price: { value: '2000', source: '내 추정', checkedOn: '' },
   quantity: { value: '500', source: '내 추정', checkedOn: '2026-10-01' },
   fixed_cost: { value: '100000', source: '견적', checkedOn: '' },
+  commission_pct: cost('10', true),
+  shipping_cost: cost('3000', true),
+  packaging_cost: cost('1000', true),
+  units_per_box: cost('10', true),
 };
 
 const inputs = (sim: Simulation | null, d: Draft = draft) =>
@@ -85,8 +113,8 @@ describe('SimHead', () => {
   it('leads with the profit the server returned, the break-even line under it; MD 가정 계산 always shows, the whole note sits behind ⓘ', () => {
     const html = renderToStaticMarkup(<SimHead sim={base} itemName="양파" />);
     expect(html).toContain('양파 500kg을 모두 팔면');
-    expect(html).toContain('400,000원</span> 남아요');
-    expect(html).toContain('500kg 중 367kg을 팔면 비용을 회수해요');
+    expect(html).toContain('50,000원</span> 남아요');
+    expect(html).toContain('500kg 중 479kg을 팔면 비용을 회수해요');
     expect(html).toContain('sim-hero gain');
     expect(html).toContain('href="#fa-brightEyes"'); // 만세 두더지
     expect(html).toContain('MD 가정 계산');
@@ -102,6 +130,18 @@ describe('SimHead', () => {
     expect(html).not.toContain('−250,000');
   });
 
+  it('says the costs cannot be recovered when the server has no break-even quantity (U ≤ 0)', () => {
+    const html = renderToStaticMarkup(<SimHead sim={lossSim} />);
+    expect(html).toContain('150,000원</span> 손해예요');
+    expect(html).toContain('팔수록 손해라 비용을 회수할 수 없어요');
+  });
+
+  it('shows the server note when 배송비·포장비 are not in the calculation', () => {
+    const sim: Simulation = { ...base, notes: [...NOTES, { key: 'delivery_missing', text: '배송비·포장비 미반영' }] };
+    expect(renderToStaticMarkup(<SimHead sim={sim} />)).toContain('배송비·포장비 미반영');
+    expect(renderToStaticMarkup(<SimHead sim={base} />)).not.toContain('미반영');
+  });
+
   it('counts 0 profit as 남아요, not 손해', () => {
     const html = renderToStaticMarkup(<SimHead sim={{ ...base, profit: 0 }} />);
     expect(html).toContain('0원</span> 남아요');
@@ -109,17 +149,58 @@ describe('SimHead', () => {
 
   it('uses 개 for 수박 (count base unit)', () => {
     const html = renderToStaticMarkup(<SimHead sim={{ ...base, base_unit: 'count' }} />);
-    expect(html).toContain('500개 중 367개를 팔면');
+    expect(html).toContain('500개 중 479개를 팔면');
   });
 });
 
 describe('SimResult', () => {
-  it('shows the server amounts and ratios as returned', () => {
+  it('shows the server ratios as returned, 마진율 = net margin with the pre-fixed-cost margin behind ⓘ', () => {
     const html = renderToStaticMarkup(<SimResult sim={base} />);
-    for (const s of ['1,500,000원', '1,000,000원', '100,000원', '400,000원', '33.3%', '36.4%', '367kg', '73.3%'])
-      expect(html).toContain(s);
-    expect(html).toContain('예상 이익');
-    expect(html).not.toContain('sim-seg loss');
+    for (const s of ['3.3%', '4.5%', '479kg', '95.7%', '고정비까지 뺀 값', '10.0%']) expect(html).toContain(s);
+  });
+
+  it('places 손해 안 보는 가격 and 내 판매가 on the price line', () => {
+    const html = renderToStaticMarkup(<SimResult sim={base} />);
+    expect(html).toContain('얼마에 팔아야 남을까?');
+    expect(html).toContain('손해 안 보는 가격 <b>2,889원</b>');
+    expect(html).toContain('내 판매가 3,000원');
+    expect(html).toContain('보다 높아요');
+    expect(html).toContain('모두 팔렸을 때 기준이에요.');
+    expect(renderToStaticMarkup(<SimResult sim={lossSim} />)).toContain('보다 낮아요');
+    const even: Simulation = {
+      ...base,
+      assumptions: { ...base.assumptions, selling_price: { value: 2889, source: '경쟁몰 조사', checked_on: null } },
+    };
+    expect(renderToStaticMarkup(<SimResult sim={even} />)).toContain('내 판매가가 손해 안 보는 가격과 같아요.');
+  });
+
+  it('splits 1kg into the server unit_breakdown amounts', () => {
+    const html = renderToStaticMarkup(<SimResult sim={base} />);
+    expect(html).toContain('1kg을 3,000원에 팔면 어디에 쓰일까?');
+    expect(html).toContain('매입가 2,000원, 수수료 300원, 배송·포장비 400원, 고정비 200원, 남는 돈 100원');
+    expect(html).toContain('sim-useg profit');
+    expect(html).not.toContain('sim-ushort');
+  });
+
+  it('hatches the part the price does not cover when one unit loses money', () => {
+    const html = renderToStaticMarkup(<SimResult sim={lossSim} />);
+    expect(html).toContain('모자라는 돈');
+    expect(html).toContain('sim-ushort');
+    expect(html).not.toContain('sim-useg profit');
+    expect(html).toContain('회수할 수 없어요');
+  });
+
+  it('shows 미반영 for empty cost inputs instead of an amount', () => {
+    const sim: Simulation = {
+      ...base,
+      fixed_cost_entered: false,
+      assumptions: { ...base.assumptions, fixed_cost: val(null), units_per_box: val(null) },
+      unit_breakdown: { purchase: 2000, commission: 300, delivery: 0, fixed: 0, profit: 700 },
+    };
+    const html = renderToStaticMarkup(<SimResult sim={sim} />);
+    expect(html).toContain('배송·포장비 미반영');
+    expect(html).toContain('고정비 미반영');
+    expect(html).toContain('수수료 300원');
   });
 
   it('shows the three purchase-price rows with the server scenarios', () => {
@@ -127,28 +208,17 @@ describe('SimResult', () => {
     expect(html).toContain('1,980원/kg');
     expect(html).toContain('2,000원/kg');
     expect(html).toContain('2,138원/kg');
-    expect(html).toContain('77.9%');
+    expect(html).toContain('101.7%');
     expect(html).toContain('최근 24개월 도매가 변동 폭을 적용한 참고 계산');
   });
 
-  it('draws the loss part in red hatching only when the profit is negative', () => {
-    const html = renderToStaticMarkup(
-      <SimResult sim={{ ...base, profit: -250000, roi_pct: -14.3, break_even_rate_pct: 116.7, break_even_qty: 584 }} />,
-    );
-    expect(html).toContain('예상 손해');
-    expect(html).toContain('sim-seg loss');
-    expect(html).toContain('−250,000원');
-  });
-
-  it('shows 고정비 미반영 when F is empty and draws no fixed-cost part', () => {
+  it('says a scenario cannot recover the costs when its rate is null', () => {
+    const cr = base.cost_range!;
     const sim: Simulation = {
       ...base,
-      fixed_cost_entered: false,
-      assumptions: { ...base.assumptions, fixed_cost: { value: null, source: null, checked_on: null } },
+      cost_range: { ...cr, high: { ...cr.high!, break_even_qty: null, break_even_rate_pct: null } },
     };
-    const html = renderToStaticMarkup(<SimResult sim={sim} />);
-    expect(html).toContain('미반영');
-    expect(html).not.toContain('sim-seg fixed');
+    expect(renderToStaticMarkup(<SimResult sim={sim} />)).toContain('팔수록 손해라 회수할 수 없어요');
   });
 
   it('shows only the reason when the purchase-price range is not available', () => {
@@ -163,8 +233,7 @@ describe('SimResult', () => {
 
   it('puts the §5.7 notes under the result', () => {
     const html = renderToStaticMarkup(<SimResult sim={base} />);
-    expect(html).toContain('수수료·배송비·폐기 손실은 반영하지 않은 계산이에요.');
-    expect(html).toContain('확정 발주량이 아니에요.');
+    expect(html).toContain('광고비·폐기 손실·반품 손실·부가세는 반영하지 않은 계산이에요.');
   });
 });
 
@@ -212,6 +281,24 @@ describe('SimInputs reference lines', () => {
   });
 });
 
+describe('SimInputs costs', () => {
+  it('shows the four cost inputs with the §5.7 start-value sentences', () => {
+    const html = inputs(base);
+    for (const s of ['수수료', '배송비', '포장비', '한 상자 양', '시작값이에요. 우리 회사 값으로 바꿔요.', '수수료 평균에는 물류비가 일부 들어 있어 배송비와 겹칠 수 있어요.'])
+      expect(html).toContain(s);
+    expect(html).toContain('상자 크기에 따라 배송·포장비가 크게 달라져요. 실제 상자 양으로 바꿔 주세요.');
+  });
+
+  it('drops the box warning once the MD changes the box size', () => {
+    const html = inputs(base, { ...draft, units_per_box: cost('5') });
+    expect(html).not.toContain('실제 상자 양으로 바꿔 주세요');
+  });
+
+  it('says 배송비·포장비 미반영 when the box size is empty', () => {
+    expect(inputs(base, { ...draft, units_per_box: cost('') })).toContain('배송비·포장비 미반영');
+  });
+});
+
 describe('SimInputs errors', () => {
   it('uses the DESIGN §14.5 wording for rejected inputs', () => {
     const html = renderToStaticMarkup(
@@ -250,7 +337,7 @@ describe('SimInputs base unit while an input is rejected (fe #59)', () => {
   it('shows no unit guess when there was no good answer yet', () => {
     const html = render(null);
     expect(html).not.toContain('kg');
-    expect(html).not.toContain('원/');
+    expect(html).not.toMatch(/원\/(kg|개)/);
   });
 });
 

@@ -1,5 +1,5 @@
 // Words and number formats for 도입 검토 (BS03). Numbers come from the server as they are; these only format them.
-import type { InputName, ReviewPoint, Simulation } from '../../services/api/simulationTypes';
+import type { CostName, InputName, ReviewPoint, Simulation } from '../../services/api/simulationTypes';
 
 export const INPUT_LABEL: Record<InputName, string> = {
   selling_price: '판매가',
@@ -7,6 +7,33 @@ export const INPUT_LABEL: Record<InputName, string> = {
   quantity: '예상 판매량',
   fixed_cost: '고정비',
 };
+
+export const COST_LABEL: Record<CostName, string> = {
+  commission_pct: '수수료',
+  shipping_cost: '배송비',
+  packaging_cost: '포장비',
+  units_per_box: '한 상자 양',
+};
+
+/** Items whose base unit is a piece, not kg (BUSINESS_ANALYTICS §5.1: 수박 F02, surveyed per piece by KAMIS). */
+const COUNT_ITEMS: ReadonlySet<string> = new Set(['F02']);
+
+/**
+ * Starting values of r, S, G, B (BUSINESS_ANALYTICS v0.14 §5.1, main #164, fe #61): 10%, 3,000원, 1,000원, 10kg
+ * (수박 1개). Starting points the MD changes, not confirmed costs; the server never fills them.
+ */
+export function costStart(k: CostName, itemId: string | null): string {
+  switch (k) {
+    case 'commission_pct':
+      return '10';
+    case 'shipping_cost':
+      return '3000';
+    case 'packaging_cost':
+      return '1000';
+    case 'units_per_box':
+      return itemId && COUNT_ITEMS.has(itemId) ? '1' : '10';
+  }
+}
 
 /** Source choices per input (prototype-v2, fe #30). "내 추정" is sent as `own_estimate`; the rest as the text. */
 export const SOURCE_OPTIONS: Record<InputName, string[]> = {
