@@ -18,6 +18,8 @@ export interface ChartFrameProps {
   legend?: ReactNode;
   /** Same values as a table, behind '표로 보기' (DESIGN §10). Left out when the chart is replaced by N/A. */
   table?: ReactNode;
+  /** Leave out the caption and API notes (the page shows them once for a stack of charts, e.g. report season bands). */
+  hideCaption?: boolean | undefined;
   children: ReactNode;
 }
 
@@ -48,12 +50,13 @@ export function ChartFrame(props: ChartFrameProps) {
           ))}
         </ul>
       )}
-      <figcaption className="fa-chart__caption">{caption.join(' · ')}</figcaption>
-      {props.meta.notes?.map((n) => (
-        <p key={n} className="fa-chart__note">
-          {n}
-        </p>
-      ))}
+      {!props.hideCaption && <figcaption className="fa-chart__caption">{caption.join(' · ')}</figcaption>}
+      {!props.hideCaption &&
+        props.meta.notes?.map((n) => (
+          <p key={n} className="fa-chart__note">
+            {n}
+          </p>
+        ))}
       {drawn && props.table && (
         <details className="fa-chart__table">
           <summary>표로 보기</summary>

@@ -10,7 +10,7 @@ import { MonthlyVolumeLine } from '../../../src/components/charts/MonthlyVolumeL
 import { barExtent, barSlotText, compareBarOption, escapeHtml, priceLineOption, volumeLineOption } from '../../../src/components/charts/options';
 import { HEATMAP_NOTE } from '../../../src/components/charts';
 import { PriceIndexHeatmap } from '../../../src/components/charts/PriceIndexHeatmap';
-import { SeasonalityCalendar } from '../../../src/components/charts/SeasonalityCalendar';
+import { SeasonBandLegend, SeasonalityCalendar } from '../../../src/components/charts/SeasonalityCalendar';
 import type {
   ChartSourceMeta,
   CompareBarItem,
@@ -414,6 +414,58 @@ describe('C5 SeasonalityCalendar', () => {
     expect(html).not.toContain('data-onset="true"');
     expect(count(html, /data-shipping="true"/g)).toBe(6);
     expect(html).not.toContain('관심이 오르기 시작하는 달');
+  });
+
+  it('band, bare: no legend, caption or notes; cells and the 무·양파 line stay (fe #64)', () => {
+    const notes = meta('KAMIS · 네이버 데이터랩', '2025-12', '2026-11', ['API 안내']);
+    const html = renderToStaticMarkup(
+      <SeasonalityCalendar
+        {...season}
+        meta={notes}
+        variant="band"
+        price={null}
+        bare
+        interest={{ status: 'available', onsetWeek: 2, onsetMonth: 1, weekLabel: '둘째 주', onsetDate: '2026-01-08', basis: 'shopping' }}
+      />,
+    );
+    expect(count(html, /class="fa-season__cell/g)).toBe(12);
+    expect(html).toContain('data-testid="c5"');
+    expect(html).not.toContain('fa-legend');
+    expect(html).not.toContain('<figcaption');
+    expect(html).not.toContain('API 안내');
+    const na = renderToStaticMarkup(
+      <SeasonalityCalendar {...season} variant="band" price={null} bare interest={{ status: 'na', naReason: '예년 시작 주가 일정하지 않음' }} />,
+    );
+    expect(na).toContain('관심 시작: 해마다 시작하는 때가 달라요');
+    expect(na).not.toContain('fa-legend');
+  });
+
+  it('bare is ignored for the calendar', () => {
+    const html = renderToStaticMarkup(<SeasonalityCalendar {...season} bare />);
+    expect(html).toContain('<figcaption');
+    expect(html).toContain('fa-legend');
+  });
+
+  it('SeasonBandLegend: always the three band items and one caption, same text as a single band', () => {
+    const m = meta('KAMIS · 네이버 데이터랩', '2025-12', '2026-11', ['API 안내']);
+    const html = renderToStaticMarkup(<SeasonBandLegend meta={m} testId="report-band-legend" />);
+    expect(html).toContain('data-testid="report-band-legend"');
+    expect(count(html, /class="fa-legend__item"/g)).toBe(3);
+    expect(html).toContain('출하되는 달');
+    expect(html).toContain('관심이 오르기 시작하는 달');
+    expect(html).toContain('둘 다');
+    expect(html).toContain('KAMIS · 네이버 데이터랩 · 2025-12 ~ 2026-11 · 기준일 2026-12-02');
+    expect(html).toContain('API 안내');
+    const single = renderToStaticMarkup(
+      <SeasonalityCalendar
+        {...season}
+        meta={m}
+        variant="band"
+        price={null}
+        interest={{ status: 'available', onsetWeek: 2, onsetMonth: 1, weekLabel: '둘째 주', onsetDate: '2026-01-08', basis: 'shopping' }}
+      />,
+    );
+    expect(single).toContain('<figcaption class="fa-chart__caption">KAMIS · 네이버 데이터랩 · 2025-12 ~ 2026-11 · 기준일 2026-12-02</figcaption>');
   });
 });
 

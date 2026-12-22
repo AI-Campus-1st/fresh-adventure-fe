@@ -6,9 +6,10 @@
 
 import { DEFAULT_HEATMAP_BREAKS, INTEREST_NA_LABEL } from './adapters';
 import { ChartFrame } from './ChartFrame';
+import { captionText } from './display';
 import { HeatLegend } from './HeatLegend';
 import { heatCellClass, heatCellText } from './PriceIndexHeatmap';
-import type { SeasonalityCalendarProps } from './types';
+import type { ChartSourceMeta, SeasonalityCalendarProps } from './types';
 
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 const BASIS_LABEL = { shopping: '쇼핑', search: '검색' } as const; // MK02 basis: shopping clicks or search
@@ -170,6 +171,42 @@ export function SeasonalityCalendar(props: SeasonalityCalendarProps) {
   const band = props.variant === 'band';
   const showOnset = props.interest.status === 'available';
   const legend = band ? (
+    <BandLegend showOnset={showOnset} />
+  ) : (
+    <p className="fa-legend">
+      {showOnset && (
+        <span className="fa-legend__item">
+          <i className="fa-sw fa-sc-onset" aria-hidden="true" />
+          예년에 관심이 오르기 시작하는 주
+        </span>
+      )}
+      <span className="fa-legend__item">
+        <i className="fa-sw fa-sc-ship" aria-hidden="true" />
+        출하되는 달
+      </span>
+      <span className="fa-legend__item">
+        <HeatLegend breaks={props.breaks ?? DEFAULT_HEATMAP_BREAKS} short />
+      </span>
+    </p>
+  );
+  const bare = band && props.bare === true;
+  return (
+    <ChartFrame
+      meta={props.meta}
+      ariaLabel={props.ariaLabel}
+      testId={props.testId}
+      evidence={props.evidence}
+      legend={bare ? undefined : legend}
+      hideCaption={bare}
+    >
+      {band ? <Band {...props} /> : <Calendar {...props} />}
+    </ChartFrame>
+  );
+}
+
+/** Band legend: shipping always; interest start and both when `showOnset` (the item has a start, or the shared legend). */
+function BandLegend({ showOnset }: { showOnset: boolean }) {
+  return (
     <p className="fa-legend">
       <span className="fa-legend__item">
         <i className="fa-sw fa-sb-ship" aria-hidden="true" />
@@ -188,26 +225,29 @@ export function SeasonalityCalendar(props: SeasonalityCalendarProps) {
         </>
       )}
     </p>
-  ) : (
-    <p className="fa-legend">
-      {showOnset && (
-        <span className="fa-legend__item">
-          <i className="fa-sw fa-sc-onset" aria-hidden="true" />
-          예년에 관심이 오르기 시작하는 주
-        </span>
-      )}
-      <span className="fa-legend__item">
-        <i className="fa-sw fa-sc-ship" aria-hidden="true" />
-        출하되는 달
-      </span>
-      <span className="fa-legend__item">
-        <HeatLegend breaks={props.breaks ?? DEFAULT_HEATMAP_BREAKS} short />
-      </span>
-    </p>
   );
+}
+
+export interface SeasonBandLegendProps {
+  /** Caption source: the `meta` of the bands above (same `/items` and `/onset` sources and period). */
+  meta: ChartSourceMeta;
+  testId?: string;
+}
+
+/**
+ * One legend and caption under a stack of `bare` season bands (report, DESIGN §14.6, fe #64). Always the three band
+ * items, even when some rows (무·양파) have no interest start; same caption text as a single band.
+ */
+export function SeasonBandLegend(props: SeasonBandLegendProps) {
   return (
-    <ChartFrame meta={props.meta} ariaLabel={props.ariaLabel} testId={props.testId} evidence={props.evidence} legend={legend}>
-      {band ? <Band {...props} /> : <Calendar {...props} />}
-    </ChartFrame>
+    <div className="fa-season-legend" data-testid={props.testId}>
+      <BandLegend showOnset />
+      <p className="fa-chart__caption">{captionText(props.meta)}</p>
+      {props.meta.notes?.map((n) => (
+        <p key={n} className="fa-chart__note">
+          {n}
+        </p>
+      ))}
+    </div>
   );
 }
