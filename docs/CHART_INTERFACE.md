@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | CHART_INTERFACE |
-| Version | 0.8 |
+| Version | 0.9 |
 | Status | DRAFT |
 | Document Owner | 김민지 |
 | Reviewer | 지혜인 (페이지 통합, J08b) |
@@ -40,6 +40,7 @@
 | C3 | `PriceIndexHeatmap` | 상품 인텔리전스(1행), 후보 비교(2–4행) | `GET /v1/items/{id}/price-index/monthly` | 히트맵 (§8.4) | P0 |
 | C4 | `CompareBar` | 후보 비교 (거래 성장률·지속 관심 (3개월)·가격 변동성) | `/market`, `/interest`, `/price-volatility` | 가로 막대 + 0 기준선 | P0 (2개), P1 (4개) |
 | C5 | `SeasonalityCalendar` | 상품 인텔리전스 마케팅 분석 (DESIGN §8.5) | `/v1/items` `shipping_season`; 관심 줄은 `/v1/items/{id}/onset` (MK02, be #22) | 1–12월 띠 3줄(관심 시작·출하·가격 최근 12개월). 24개월 전체는 비즈니스 분석 히트맵(C3)으로 링크. 리포트는 한 줄 '시즌 띠'(`variant: 'band'`, 관심·출하만) | P0 (세 줄, 관심 줄은 be #22 뒤 연결) |
+| C6 | `GradeRadar` | 상품 인텔리전스 4-1(표 옆), 후보 비교(겹침) | 4-1 `GET /v1/items/{id}/grade`, 비교 `GET /v1/grades` — API_SPEC에 아직 없음(§7) | 축 3개 레이더, 면적 값 없음 (fe #72) | P1 (4-1 12/28–29, 후보 비교 12/30–31) |
 | — | 관심 추이 선, 브리핑 스파크라인 | 상품 인텔리전스·후보 비교·AI 소싱 | **없음** | — | 1차 제외 (fe #19) |
 
 ## 3. 공통 타입
@@ -247,6 +248,72 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 - 관심·출하 두 줄을 잇는 화살표나 문장은 넣지 않습니다(MARKETING_ANALYTICS §3).
 - 페이지는 `/onset`이 올 때까지 달력을 그리지 않고 기다립니다(관심 줄이 나중에 끼어들지 않게). `/onset`이 실패하면 `interest.status = 'pending'`으로 관심 줄과 그 범례 없이 출하·가격 줄만 그리고, 달력 아래에 `관심 시작 줄을 불러오지 못했어요.` 한 줄을 둡니다.
 
+### C6 `GradeRadar` — 소싱 등급 입력 지표 백분위 (fe #72)
+
+```ts
+/** 축 = /grade components[].input_id. 순서 = 위에서 시작해 시계 방향 */
+export type RadarAxisId = 'bs01' | 'bs02' | 'mk01_rel';
+export const RADAR_AXES: readonly RadarAxisId[] = ['bs01', 'bs02', 'mk01_rel'];
+export const RADAR_AXIS_LABEL: Record<RadarAxisId, string> = {
+  bs01: '거래 성장률',
+  bs02: '가격 안정성',
+  mk01_rel: '지속 관심 (3개월)',
+};
+
+export type RadarMark = 'partial_evidence' | 'caution';   // /grade flags[].kind
+
+export interface RadarAxisValue {
+  axis: RadarAxisId;
+  percentile: number | null;   // API 값 그대로(0–100, 소수 1자리). 다시 계산하지 않음
+  value: number | null;        // 원래 값 (툴팁·표)
+  unitLabel: string;           // units에서 어댑터가 만듦
+  status: ValueStatus;
+  naReason: string | null;
+  period: { from: Ym; to: Ym } | null;
+  comparedWith: { from: Ym; to: Ym } | null;
+  source: string | null;
+  fetchedAt: string | null;
+  evidenceStatus: EvidenceStatus | null;
+  marks: RadarMark[];          // flags 중 이 축(input_id) 것만. mk01_rel의 caution은 넣지 않음(DESIGN §8.6)
+}
+
+export interface RadarSeries {
+  itemId: ItemId;
+  name: string;                // item_name_ko
+  slot: SlotIndex;             // 4-1은 0, 후보 비교는 칩 순서
+  drawable: boolean;           // 축 3개 percentile이 모두 있을 때만 true
+  naReason: string | null;     // drawable = false일 때 보일 문장 (API na_reason 그대로)
+  axes: [RadarAxisValue, RadarAxisValue, RadarAxisValue];  // RADAR_AXES 순서
+}
+
+export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
+  variant: 'single' | 'compare';
+  series: RadarSeries[];       // single 1개, compare 2–4개 (칩 순서, 값으로 정렬하지 않음)
+  hiddenReason: 'stage_b' | null;  // DESIGN §2.5 (b) 단계면 'stage_b' → 아무것도 그리지 않음
+  cohortSize: number | null;   // 안내 ①의 n = 응답 cohort.cohort_size
+}
+```
+
+- 백분위 방향은 be가 이미 맞춰서 보냅니다. 0 = 가장 덜 선호, 100 = 가장 선호(be `app/services/grade.py` 3번). 그래서 가격 안정성 축도 바깥쪽이 더 안정적입니다. 어댑터와 차트는 뒤집지 않습니다.
+- 축: 위에서 시작해 시계 방향으로 거래 성장률 → 가격 안정성 → 지속 관심 (3개월). 격자 25·50·75·100, 축 최댓값 100 고정(fe #72, 지혜인 결정).
+- **면적 값 없음**: 다각형 넓이·합계·평균을 계산하거나 보이지 않습니다(fe #72). 축 끝 값 글자는 넣지 않고 툴팁(후보·축·백분위·원래 값·단위·기간, 부분 근거·주의면 사유)과 `표로 보기` 표에만 둡니다(DESIGN §8.6, 지혜인 fe #73 리뷰).
+- 색: DESIGN §8.1 계열 색 `PALETTE[slot]`. 4-1 한 품목은 slot 0(연두), 후보 비교는 칩 순서(fe #72). 면 채움은 같은 색으로 4-1 18%, 후보 비교는 평소 10%·강조한 후보 22%·흐려진 후보는 채움 없음, 선 2px(강조 3px), 꼭짓점 점 반지름 5px + 카드 색 테두리 2px, 격자 숫자는 50·100에만(DESIGN §8.6).
+- 후보 비교 겹침: 범례에 마우스를 올리면 그 품목만 진하게, 나머지는 흐리게. 터치는 범례를 눌러 켜고 끄고, 키보드 포커스는 마우스와 같게 움직입니다(fe #72).
+- **N/A**: 축 하나라도 N/A인 품목은 다각형을 그리지 않고 사유(`na_reason`)를 보입니다(fe #72). 4-1은 차트 자리에 사유, 후보 비교는 그 품목만 빼고 범례 자리에 회색 글자 `후보 이름 · 사유`(`데이터 없음` 같은 말 없이 사유 그대로), 다른 품목은 그대로 그립니다. N/A 배지는 쓰지 않습니다(DESIGN §8.6, v0.7.8 §7; 지혜인 fe #73 리뷰).
+- 부분 근거·주의(`flags`): 다각형은 그대로 그리고, 축 이름 뒤에 작은 회색 글자 `· 근거 일부`·`· 주의`를 붙이고 툴팁에 사유를 보입니다. 새 배지는 없습니다(fe #72, DESIGN §8.6). **MK01 `caution`(저검색량)은 레이더에 표시하지 않고** [근거 보기]에만 둡니다(DESIGN §8.6, §5 MK01 줄과 같음).
+- **(b) 단계**: 두 화면 모두 레이더를 그리지 않습니다(fe #72). 단계는 페이지가 DESIGN §2.5대로 알고 있으므로 `hiddenReason: 'stage_b'`로 넘기고, 차트는 보이지 않는 빈 `<figure data-hidden="stage_b">`만 남깁니다(BI04에서 숨김을 확인하려고).
+- 안내 두 줄: 레이더 옆에 ① 백분위는 등급 받은 품목 n개 안의 위치이고 절대 성장률이 아니라는 문장 ② 가격 안정성은 가격이 싸다는 뜻이 아니라는 문장(가격 방향, 이선진·김한승, fe #72). 문구는 DESIGN §8.6 그대로이고, 차트 옆에 늘 보입니다.
+- 백분위 숫자는 4-1과 후보 비교 레이더에만 보이고, 비교표·칩은 등급 배지만(D8 변경, fe #72 네 명 동의 2026-12-22. ANALYTICS §2.7·§4는 김한승 PR).
+- 구현: 김민지(fe #72, 김한승 제안). 4-1(한 품목)을 먼저 12/28–29, 후보 비교 겹쳐 보기를 12/30–31. 리뷰는 김한승(등급 규칙)·지혜인(페이지).
+- 그리는 방식: ECharts radar(SVG 렌더러). 두 화면 모두 레이더 아래 접힌 `표로 보기` 표(후보 × 3축 백분위·원래 값)에 값을 같이 두고, BI04 `data-*`도 이 표에 답니다(DESIGN §8.6). 4-1은 옆 입력별 표와 같은 값입니다.
+- 어댑터 `toGradeRadar(resp, { variant, itemIds })`:
+  - single: `/items/{id}/grade` 응답 → `series` 1개, `slot` 0.
+  - compare: `/grades` 응답 `items`에서 칩의 `item_id`만 칩 순서로 골라 `slot` 0–3.
+  - `components`를 `input_id`로 찾아 `RADAR_AXES` 순서로 놓습니다. 없는 축은 `status: 'na'`.
+  - `flags`를 `input_id`별로 나눠 `marks`. `mk01_rel`의 `caution`은 뺍니다.
+  - `meta.as_of`·`meta.sources` → `ChartSourceMeta` (C1–C5와 같음).
+  - 안내 ①의 n은 응답 `cohort.cohort_size`를 `cohortSize`로 넘깁니다(`/grade`·`/grades` 모두 `cohort`가 옴, 김한승 fe #73 리뷰).
+
 ## 5. 상태별 표시 (BI03)
 
 | 입력 | 차트 안 | 차트 밖 (페이지) |
@@ -261,6 +328,9 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | `'not_applicable'` | 값이 없는 게 정상: `해당 없음` + `na_reason`. N/A 배지와 다르게 | — |
 | BS02 `caution = true` | 값은 그대로 그림. 툴팁에 `caution_reason` | — |
 | MK01 `*_caution = true` | 차트에 표시 안 함 | [근거 보기]에만 저검색량 문구 (DESIGN §7) |
+| C6 축 하나라도 `percentile = null` | 그 품목 다각형 없음 + `na_reason` (§4 C6) | — |
+| C6 `flags` (`partial_evidence`·`caution`) | 그 축 이름 옆 표시, 다각형은 그림. MK01 `caution`은 표시 안 함 | [근거 보기] |
+| DESIGN §2.5 (b) 단계 | C6 그리지 않음 (`hiddenReason: 'stage_b'`) | 입력 지표만 (DESIGN §2.5) |
 
 ## 6. 검증 (BI04 연결)
 
@@ -270,6 +340,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
   - 공통: `<figure data-testid data-evidence>` (`data-evidence` = `chart` | `partial` | `insufficient` | `not_applicable`).
   - C1·C2 표 칸: `data-item`·`data-series`·`data-ym`·`data-status`·`data-value`(null이면 빈 값). C2에서 다른 품종 가격으로 이은 칸은 `data-filled-from`(그 품종)이 붙고, 대사는 그 품종의 API 행과 맞춥니다. C4: 바깥 `data-comparable`, 표 칸 `data-item`·`data-metric`·`data-status`·`data-value`.
   - C3 칸: `data-item`·`data-ym`·`data-status`·`data-value`. C5: 줄 `data-row`(`interest`·`shipping`·`price`), 출하 칸 `data-month`·`data-shipping`, 가격 칸 `data-month`·`data-ym`·`data-status`·`data-value`, 관심 시작 칸 `data-onset`.
+  - C6: 바깥 `data-variant`(`single`·`compare`)·`data-hidden`(`stage_b`면). 표 칸 `data-item`·`data-slot`·`data-axis`·`data-status`·`data-percentile`(null이면 빈 값)·`data-value`·`data-marks`(`partial_evidence`·`caution`, 공백으로 구분). 그리지 않은 품목은 `data-item`·`data-drawable="false"`·`data-na-reason`.
 - C5 가격 줄: 16품목 × 12칸 = 192칸(2025-12 ~ 2026-11), `na` 46칸(출하 기간 아님 43 + 조사 가격 없음 3)이 마트 `bs02_price_index_monthly`와 같아야 함 (2026-12-10 마트 기준).
 - **실제 API 대사 테스트** `tests/integration/bi04_reconcile.test.tsx` (data #81, 지혜인 요청): 로컬 Compose API(`BI04_API_URL`, 기본 `http://127.0.0.1:8000` = data `compose.yaml` 백엔드 기본 포트. `BACKEND_PORT`를 바꿨으면 `BI04_API_URL=http://127.0.0.1:18000`처럼 지정) → 어댑터 → 컴포넌트 `data-*`가 API 값 그대로인지 칸마다 보고, 개수는 아래 마트 숫자와 맞춥니다. API가 없으면 건너뜁니다. 마트 CSV는 읽지도 레포에 두지도 않습니다. 품목을 하나씩 불러요(로컬 백엔드 DB 연결 15개).
 
@@ -282,6 +353,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | C5 계절성 달력 | 가격 192칸, `na` 46칸 (위 줄, DESIGN §16.4), 출하 칸 128개, 관심 시작 칸 14개(칸 툴팁에 API의 ISO 주, 칸 = 그 주 목요일이 든 달, 기준 연도 2026), 관심 문장 줄 2개(무·양파, `na_reason` 그대로) |
 | 근거 상태 | C1(`bs01`)·C2(`bs02`) 차트 32개의 `data-evidence` = `/evidence` |
 
+- C6는 `/grade`·`/grades`가 API_SPEC에 올라오고 컴포넌트가 병합된 뒤 대사합니다(4-1 12/29, 후보 비교 12/31까지). `data-percentile`이 API `components[].percentile` 그대로인지 칸마다 보고, 개수는 16품목 × 3축 = 48칸입니다. `na` 칸 수는 그때 마트로 세서 위 표에 넣습니다. 품목별 값·등급은 이 문서에 쓰지 않습니다(ANALYTICS §2.8).
 - 마트가 바뀌면(zip 갱신) 이 표와 테스트의 `EXPECT`를 같이 고칩니다.
 
 ## 7. 결정과 열린 질문
@@ -306,6 +378,10 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | fe #55 | 히트맵 경계값을 70·85·115·130으로 바꿈 (A안, 평년 ±15% = 비슷), 범례를 평년 대비 % 문구로 — 이선진·김민지·지혜인 동의 (2026-12-17) | 팀이 정한 표시 기준 |
 | fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 — fe #25로 올라옴 (12/10) | 지혜인 |
 | — | 백엔드와 맞출 것 (어댑터 초안에서 확인, be main `85252f3`): ① ~~`/evidence` 미구현이라 어댑터는 DQ01 행 배열을 직접 받음~~ → be #15로 구현됨, `evidenceRowOf(resp, indicatorId)`로 한 행을 고름 (2026-12-11) ② `meta.as_of`가 null일 수 있음 → Caption 기준일을 빼고 그림 ③ `meta.sources`가 가나다순이라 Caption 출처 순서도 그 순서 ④ `volume_kg`는 null이 오지 않음(타입은 null 허용 유지) | 김한승 |
+| fe #72 | `/grade`·`/grades` 경로와 필드가 API_SPEC v0.5에 없음(be 코드는 `[Proposed]`). 올라와야 C6 BI04 대사 기준이 생김 — 12/28–29 API_SPEC 작업 때 올림 (김한승, 2026-12-22) | 김한승 |
+| fe #72 | D8 변경: 백분위는 4-1과 후보 비교 레이더에만, 비교표·칩은 등급 배지만 — **네 명 동의** (2026-12-22). ANALYTICS §2.7·§4 D8 행은 김한승 PR, DESIGN은 지혜인 | 팀이 정한 표시 기준 |
+| fe #72 | 레이더 N/A가 DESIGN v0.7.8 §7 N/A 배지 쓰는 곳 세 곳에 없음. 사유만 보일지 배지도 붙일지 — **배지 없이 사유**: 4-1은 차트 자리에 `na_reason`, 후보 비교는 범례 자리에 회색 `후보 이름 · 사유` (DESIGN v0.7.9 §8.6, fe #74) | 지혜인 확인 |
+| fe #72 | 채움 투명도, 부분 근거·주의 표시 모양, 안내 두 줄 문구 — **확인**: 채움 4-1 18%·후보 비교 10%/강조 22%/흐림 없음, 축 이름 뒤 회색 `· 근거 일부`·`· 주의` + 툴팁 사유(MK01 `caution`은 [근거 보기]에만), 문구는 §8.6 (DESIGN v0.7.9, fe #74) | 지혜인 확인 |
 
 ## 개정 이력
 
@@ -320,3 +396,4 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | 0.6 | 2026-12-16 | DRAFT | C5 관심 시작 줄 연결: MK02 `GET /v1/items/{id}/onset`(be #22, API_SPEC v0.4). 페이지는 `/onset`을 기다렸다가 그리고, 실패하면 관심 줄 없이 한 줄 안내(§4 C5). §6 C5 기대값에 관심 시작 칸 14개·문장 줄 2개(무·양파) |
 | 0.7 | 2026-12-22 | DRAFT | C5 `variant: 'band'`: 관심 시작 주가 없는 품목(무·양파)은 띠 아래 회색 한 줄 `관심 시작: 해마다 시작하는 때가 달라요`(fe #64, 지혜인 결정 A안). BI04 띠 테스트(fe #65)에 이 문장 확인 추가 |
 | 0.8 | 2026-12-22 | DRAFT | C5 band `bare`(범례·캡션·API 안내 없이 칸만)와 `SeasonBandLegend`(쌓인 띠 아래 범례 3개 + 캡션 한 번) 추가 — 리포트 시즌 띠(fe #64, 지혜인 부탁). BI04 띠 테스트에 `bare` 칸이 같은지 확인 추가 |
+| 0.9 | 2026-12-22 | DRAFT | C6 `GradeRadar` 추가(fe #72, 지혜인 결정): 축 3개(거래 성장률·가격 안정성·지속 관심 (3개월), 시계 방향)·격자 25–100·면적 값 없음·계열 색·후보 비교 겹침(범례 강조, 터치·키보드)·N/A면 다각형 없음·부분 근거·주의는 축 이름 옆·(b) 단계 숨김(`hiddenReason`)·안내 두 줄. 어댑터 `toGradeRadar`(be main `8d3eba7` `/grade` 필드), §5 세 줄, §6 `data-*`와 BI04 대사 계획, §7 열린 질문 4개. 리뷰 중 반영(fe #72, 김한승): D8 네 명 동의, 컴포넌트 구현 김민지(4-1 먼저), 안내 ① 기준을 '등급 받은 품목 n개 안의 위치'로 고침, n = `cohort.cohort_size`(`cohortSize` prop, fe #73 리뷰). DESIGN v0.7.9 §8.6(fe #74 `8113b5b`)과 지혜인 리뷰에 맞춤: 후보 비교 N/A는 범례 자리 회색 `후보 이름 · 사유`(배지 없음), 툴팁에 기간, 채움 18%·10%·22%, 부분 근거·주의는 축 이름 뒤 회색 글자, MK01 `caution`은 레이더에 표시 안 함, 두 화면 모두 접힌 `표로 보기`에 `data-*`, 선·점 크기, §7 두 줄 확인 |
