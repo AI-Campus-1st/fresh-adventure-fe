@@ -290,6 +290,7 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   variant: 'single' | 'compare';
   series: RadarSeries[];       // single 1개, compare 2–4개 (칩 순서, 값으로 정렬하지 않음)
   hiddenReason: 'stage_b' | null;  // DESIGN §2.5 (b) 단계면 'stage_b' → 아무것도 그리지 않음
+  cohortSize: number | null;   // 안내 ①의 n = 응답 cohort.cohort_size
 }
 ```
 
@@ -311,6 +312,7 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   - `components`를 `input_id`로 찾아 `RADAR_AXES` 순서로 놓습니다. 없는 축은 `status: 'na'`.
   - `flags`를 `input_id`별로 나눠 `marks`.
   - `meta.as_of`·`meta.sources` → `ChartSourceMeta` (C1–C5와 같음).
+  - 안내 ①의 n은 응답 `cohort.cohort_size`를 `cohortSize`로 넘깁니다(`/grade`·`/grades` 모두 `cohort`가 옴, 김한승 fe #73 리뷰).
 
 ## 5. 상태별 표시 (BI03)
 
@@ -394,4 +396,4 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | 0.6 | 2026-12-16 | DRAFT | C5 관심 시작 줄 연결: MK02 `GET /v1/items/{id}/onset`(be #22, API_SPEC v0.4). 페이지는 `/onset`을 기다렸다가 그리고, 실패하면 관심 줄 없이 한 줄 안내(§4 C5). §6 C5 기대값에 관심 시작 칸 14개·문장 줄 2개(무·양파) |
 | 0.7 | 2026-12-22 | DRAFT | C5 `variant: 'band'`: 관심 시작 주가 없는 품목(무·양파)은 띠 아래 회색 한 줄 `관심 시작: 해마다 시작하는 때가 달라요`(fe #64, 지혜인 결정 A안). BI04 띠 테스트(fe #65)에 이 문장 확인 추가 |
 | 0.8 | 2026-12-22 | DRAFT | C5 band `bare`(범례·캡션·API 안내 없이 칸만)와 `SeasonBandLegend`(쌓인 띠 아래 범례 3개 + 캡션 한 번) 추가 — 리포트 시즌 띠(fe #64, 지혜인 부탁). BI04 띠 테스트에 `bare` 칸이 같은지 확인 추가 |
-| 0.9 | 2026-12-22 | DRAFT | C6 `GradeRadar` 추가(fe #72, 지혜인 결정): 축 3개(거래 성장률·가격 안정성·지속 관심 (3개월), 시계 방향)·격자 25–100·면적 값 없음·계열 색·후보 비교 겹침(범례 강조, 터치·키보드)·N/A면 다각형 없음·부분 근거·주의는 축 이름 옆·(b) 단계 숨김(`hiddenReason`)·안내 두 줄. 어댑터 `toGradeRadar`(be main `8d3eba7` `/grade` 필드), §5 세 줄, §6 `data-*`와 BI04 대사 계획, §7 열린 질문 4개. 리뷰 중 반영(fe #72, 김한승): D8 네 명 동의, 컴포넌트 구현 김민지(4-1 먼저), 안내 ① 기준을 '등급 받은 품목 n개 안의 위치'로 고침 |
+| 0.9 | 2026-12-22 | DRAFT | C6 `GradeRadar` 추가(fe #72, 지혜인 결정): 축 3개(거래 성장률·가격 안정성·지속 관심 (3개월), 시계 방향)·격자 25–100·면적 값 없음·계열 색·후보 비교 겹침(범례 강조, 터치·키보드)·N/A면 다각형 없음·부분 근거·주의는 축 이름 옆·(b) 단계 숨김(`hiddenReason`)·안내 두 줄. 어댑터 `toGradeRadar`(be main `8d3eba7` `/grade` 필드), §5 세 줄, §6 `data-*`와 BI04 대사 계획, §7 열린 질문 4개. 리뷰 중 반영(fe #72, 김한승): D8 네 명 동의, 컴포넌트 구현 김민지(4-1 먼저), 안내 ① 기준을 '등급 받은 품목 n개 안의 위치'로 고침, n = `cohort.cohort_size`(`cohortSize` prop, fe #73 리뷰) |
