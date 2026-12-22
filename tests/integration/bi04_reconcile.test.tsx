@@ -314,6 +314,9 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
       );
       const html = renderToStaticMarkup(<SeasonalityCalendar {...props} />);
       const all = cells(html);
+      // Report stacks bare bands (fe #64): same cells, no legend or caption
+      const bare = renderToStaticMarkup(<SeasonalityCalendar {...props} bare />);
+      if (JSON.stringify(cells(bare)) !== JSON.stringify(all) || bare.includes('<figcaption') || bare.includes('fa-legend')) bad.push(`${d.id} bare`);
       if (props.price !== null || !html.includes('fa-season--band') || all.some((x) => x['data-ym'] || x['data-row'])) bad.push(`${d.id} price row`);
       if (all.length !== 12 || all.map((x) => Number(x['data-month'])).join() !== '1,2,3,4,5,6,7,8,9,10,11,12') bad.push(`${d.id} cells`);
       n += all.length;

@@ -224,6 +224,10 @@
   text-align: left;
 }
 
+.fa-season-legend {
+  margin-top: 8px;
+}
+
 .fa-season__note {
   margin: 4px 0 0;
   color: var(--fa-text-3);

@@ -161,4 +161,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
   shipping: SeasonalityShipping;
   price: HeatmapCell[] | null; // calendar: 12 cells in month order 1–12 (last 12 months, not averaged); band: null
   breaks?: [number, number, number, number]; // price cells use the C3 colour steps
+  /** band only: no legend, caption or API notes under the row. The report stacks one band per item and draws
+   * `SeasonBandLegend` once under them (fe #64, 지혜인). Ignored for 'calendar'. */
+  bare?: boolean;
 }
