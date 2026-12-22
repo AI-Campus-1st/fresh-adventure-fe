@@ -11,6 +11,6 @@ Do not duplicate shared definitions here; link to the main repository instead.
 
 | Document | Owner | Version | Status | Scope |
 | --- | --- | --- | --- | --- |
-| [DESIGN.md](DESIGN.md) | 지혜인 (BI visualization section: 김민지) | 0.5 | DRAFT | Design system, information architecture, screen UX, first-demo wireframes |
+| [DESIGN.md](DESIGN.md) | 지혜인 (BI visualization section: 김민지) | 0.7.8 | DRAFT | Design system, information architecture, screen UX, first-demo wireframes |
 | [USER_TEST.md](USER_TEST.md) | 지혜인 | 0.1 | DRAFT | User testing (PV1) plan: participants, tasks, observation, recording, follow-up |
 | [USER_TEST_SCRIPT.md](USER_TEST_SCRIPT.md) | 지혜인 | 0.1 | DRAFT | Facilitator script for the PV1 session: what to say, in order |
