@@ -16,12 +16,17 @@ import type {
   PricesMonthlyResponse,
   PriceVolatilityResponse,
 } from './apiTypes';
+import type { ItemGrade } from '../../services/api/gradeTypes';
 import type {
   ChartSourceMeta,
   CompareBarItem,
   CompareBarProps,
   CompareMetric,
   EvidenceBadge,
+  GradeRadarAxis,
+  GradeRadarInputId,
+  GradeRadarProps,
+  GradeRadarSeries,
   HeatmapCell,
   MonthlyPriceLineProps,
   MonthlyVolumeLineProps,
@@ -758,5 +763,90 @@ export function toSeasonalityCalendar(
     price: price ? price.cells : null,
   };
   if (variant === 'calendar') props.breaks = opts.breaks ?? DEFAULT_HEATMAP_BREAKS;
+  return props;
+}
+
+// ---- C6 GradeRadar (fe #72) ----
+
+export const RADAR_AXIS_ORDER: readonly GradeRadarInputId[] = ['bs01', 'bs02', 'mk01_rel'];
+
+/** Axis names. BS02 is named for what a high score means (low CV = stable); fe #72 question 2 may change these. */
+export const RADAR_AXIS_LABEL: Record<GradeRadarInputId, string> = {
+  bs01: '거래 성장률',
+  bs02: '가격 안정성',
+  mk01_rel: '지속 관심 (3개월)',
+};
+
+/** Reading notes (fe #72 display rules 2–4). */
+export function radarNotes(cohortSize: number): string[] {
+  return [
+    `점수 = 등급을 받은 품목 ${cohortSize}개 안의 위치(백분위 0–100)예요. 절대 성장률이 아니에요.`,
+    '가격 안정성은 가격 변동계수가 낮을수록 높아요.',
+    '지속 관심 값이 음수여도 관심이 줄었다는 뜻은 아니에요. 비교 품목의 중앙값보다 낮다는 뜻이에요.',
+    '모양의 넓이는 점수가 아니에요.',
+  ];
+}
+
+/** The fields the radar reads; `grade` and `score` are deliberately not among them. */
+export type GradeRadarInput = Pick<ItemGrade, 'item_id' | 'item_name_ko' | 'status' | 'na_reason' | 'components' | 'flags'>;
+
+/** A series is drawn only when the item is graded and all three percentiles are present (fe #72 rule 6). */
+export function isRadarDrawn(s: GradeRadarSeries): boolean {
+  return s.status === 'available' && s.axes.every((a) => a.score !== null);
+}
+
+export interface GradeRadarOptions {
+  testId?: string;
+  ariaLabel?: string;
+}
+
+/**
+ * Grade API (`/v1/items/{id}/grade` or `/v1/grades`) -> C6 props for 1–4 items in chip order. Values pass through
+ * unchanged. The caption period spans every axis period (they differ by input); the table shows each one.
+ */
+export function toGradeRadar(
+  items: GradeRadarInput[],
+  meta: ApiMeta,
+  cohortSize: number,
+  opts: GradeRadarOptions = {},
+): GradeRadarProps {
+  if (items.length < 1 || items.length > 4) throw new Error(`toGradeRadar: 1–4 items, got ${items.length}`);
+  const series: GradeRadarSeries[] = items.map((it, i) => {
+    const axes: GradeRadarAxis[] = RADAR_AXIS_ORDER.map((id) => {
+      const c = it.components.find((x) => x.input_id === id);
+      const kinds = it.flags.filter((f) => f.input_id === id).map((f) => f.kind);
+      return {
+        inputId: id,
+        label: RADAR_AXIS_LABEL[id],
+        score: c?.percentile ?? null,
+        value: c?.value ?? null,
+        period: c?.period ?? null,
+        evidence: c?.evidence_status ?? null,
+        flag: kinds.includes('partial_evidence') ? 'partial_evidence' : kinds.includes('caution') ? 'caution' : null,
+      };
+    });
+    return {
+      itemId: it.item_id,
+      name: it.item_name_ko,
+      slot: i as SlotIndex,
+      status: it.status,
+      naReason: it.na_reason,
+      axes,
+    };
+  });
+  const periods = series.flatMap((s) => s.axes.flatMap((a) => (a.period ? [a.period] : [])));
+  const period: YmPeriod =
+    periods.length > 0
+      ? { from: periods.map((p) => p.from).sort()[0]!, to: periods.map((p) => p.to).sort().at(-1)! }
+      : { from: '-', to: '-' };
+  const names = items.map((it) => it.item_name_ko).join(' · ');
+  const props: GradeRadarProps = {
+    meta: toSourceMeta(meta, period),
+    ariaLabel: opts.ariaLabel ?? `${names} 소싱 등급 입력 지표 레이더`,
+    series,
+    cohortSize,
+    footnotes: radarNotes(cohortSize),
+  };
+  if (opts.testId) props.testId = opts.testId;
   return props;
 }

@@ -1,19 +1,38 @@
-// ECharts options for the drawn charts C1, C2 (lines) and C4 (bars). Pure functions over the props, so they are unit
+// ECharts options for the drawn charts C1, C2 (lines), C4 (bars) and C6 (radar). Pure functions over the props, so they are unit
 // tested without a browser. The look comes from the theme (theme.ts, DESIGN §8); only per-series values are set here.
 // C3 and C5 are HTML tables (PriceIndexHeatmap.tsx, SeasonalityCalendar.tsx): one cell per month needs its own
 // screen-reader text and data-* attributes (DESIGN §8.4 접근성, CHART_INTERFACE §6).
 
-import type { BarSeriesOption, LineSeriesOption } from 'echarts/charts';
-import type { GridComponentOption, LegendComponentOption, TooltipComponentOption } from 'echarts/components';
+import type { BarSeriesOption, LineSeriesOption, RadarSeriesOption } from 'echarts/charts';
+import type {
+  GridComponentOption,
+  LegendComponentOption,
+  RadarComponentOption,
+  TooltipComponentOption,
+} from 'echarts/components';
 import type { ComposeOption } from 'echarts/core';
 
-import { COMPARE_METRIC_LABEL, NO_DATA_LABEL } from './adapters';
+import { COMPARE_METRIC_LABEL, isRadarDrawn, NO_DATA_LABEL, RADAR_AXIS_ORDER, RADAR_AXIS_LABEL } from './adapters';
 import { evidenceView, formatValue, withSign } from './display';
 import { CHART, PALETTE } from './theme';
-import type { CompareBarItem, CompareBarProps, MonthlyPriceLineProps, MonthlyVolumeLineProps, Series } from './types';
+import type {
+  CompareBarItem,
+  CompareBarProps,
+  GradeRadarAxis,
+  GradeRadarProps,
+  MonthlyPriceLineProps,
+  MonthlyVolumeLineProps,
+  Series,
+} from './types';
 
 export type ChartOption = ComposeOption<
-  LineSeriesOption | BarSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption
+  | LineSeriesOption
+  | BarSeriesOption
+  | RadarSeriesOption
+  | GridComponentOption
+  | LegendComponentOption
+  | RadarComponentOption
+  | TooltipComponentOption
 >;
 
 /** Text from the API goes into tooltip HTML, so escape it. */
@@ -260,5 +279,64 @@ export function compareBarOption(props: CompareBarProps): ChartOption {
       axisLabel: { color: CHART.text, fontSize: 12 },
     },
     series: [{ type: 'bar', name: COMPARE_METRIC_LABEL[metric], data, barMaxWidth: 18 }],
+  };
+}
+
+// ---- C6 GradeRadar ----
+
+/** Raw value text for the tooltip and table: growth and relative interest signed, CV as a level (like 4-1). */
+export function radarValueText(axis: GradeRadarAxis): string {
+  if (axis.value === null) return '-';
+  return axis.inputId === 'bs02' ? `변동계수 ${formatValue(axis.value, '%')}` : formatValue(axis.value, '%', true);
+}
+
+const SCORE_NF = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const radarScoreText = (score: number | null): string => (score === null ? '-' : SCORE_NF.format(score));
+
+/**
+ * Fixed 0–100 axes in RADAR_AXIS_ORDER, one outline per drawn item in its chip colour. No area fill and no split
+ * areas: the polygon's area depends on the axis order and is not a score (fe #72 rule 4). N/A items are not drawn.
+ */
+export function gradeRadarOption(props: GradeRadarProps): ChartOption {
+  const drawn = props.series.filter(isRadarDrawn);
+  const scoreOf = (axes: GradeRadarAxis[], id: string) => axes.find((a) => a.inputId === id)?.score ?? 0;
+
+  const tooltipFormatter = (raw: unknown): string => {
+    const { dataIndex } = raw as { dataIndex: number };
+    const s = drawn[dataIndex];
+    if (!s) return '';
+    const rows = RADAR_AXIS_ORDER.map((id) => {
+      const a = s.axes.find((x) => x.inputId === id)!;
+      return `${escapeHtml(a.label)} ${radarScoreText(a.score)} · ${escapeHtml(radarValueText(a))}`;
+    });
+    return `${dot(PALETTE[s.slot])}<b>${escapeHtml(s.name)}</b><br/>${rows.join('<br/>')}`;
+  };
+
+  return {
+    tooltip: { trigger: 'item', formatter: tooltipFormatter },
+    legend: { show: false }, // the page's chips and the table name the items
+    radar: {
+      indicator: RADAR_AXIS_ORDER.map((id) => ({ name: RADAR_AXIS_LABEL[id], min: 0, max: 100 })),
+      shape: 'polygon',
+      splitNumber: 4,
+      radius: '68%',
+      axisName: { color: CHART.text, fontSize: 12 },
+      axisLine: { lineStyle: { color: CHART.grid } },
+      splitLine: { lineStyle: { color: CHART.grid } },
+      splitArea: { show: false },
+    },
+    series: [
+      {
+        type: 'radar',
+        symbol: 'circle',
+        symbolSize: CHART.hoverRadius * 2,
+        data: drawn.map((s) => ({
+          name: s.name,
+          value: RADAR_AXIS_ORDER.map((id) => scoreOf(s.axes, id)),
+          lineStyle: { color: PALETTE[s.slot], width: CHART.lineWidth },
+          itemStyle: { color: PALETTE[s.slot] },
+        })),
+      },
+    ],
   };
 }

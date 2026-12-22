@@ -165,3 +165,35 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
    * `SeasonBandLegend` once under them (fe #64, 지혜인). Ignored for 'calendar'. */
   bare?: boolean;
 }
+
+/** C6 GradeRadar axis: one SG01 input of one item, as the grade API returns it (fe #72). */
+export type GradeRadarInputId = 'bs01' | 'bs02' | 'mk01_rel';
+
+export interface GradeRadarAxis {
+  inputId: GradeRadarInputId;
+  label: string; // axis name (RADAR_AXIS_LABEL)
+  score: number | null; // `components[].percentile` as is: 0–100, higher = more preferred (BS02 already inverted)
+  value: number | null; // `components[].value` as is (growth %, CV %, relative interest %)
+  period: YmPeriod | null;
+  evidence: EvidenceStatus | null;
+  flag: 'partial_evidence' | 'caution' | null; // `flags` of this input; partial evidence wins
+}
+
+export interface GradeRadarSeries {
+  itemId: ItemId;
+  name: string;
+  slot: SlotIndex; // chip order, like C4
+  status: ValueStatus; // 'na': not drawn, the reason is shown instead
+  naReason: string | null;
+  axes: GradeRadarAxis[]; // always bs01, bs02, mk01_rel in this order
+}
+
+/**
+ * C6 GradeRadar: the three SG01 input percentiles of 1–4 items (fe #72). Uses no grade and no score, so it works
+ * while grades are withheld (main #159 §6). No filled area: the polygon's area is not a score.
+ */
+export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
+  series: GradeRadarSeries[];
+  cohortSize: number; // `cohort.cohort_size`: percentiles are positions among these items
+  footnotes: string[]; // reading notes under the chart (RADAR_NOTES)
+}

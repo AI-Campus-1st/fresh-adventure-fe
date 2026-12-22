@@ -2,15 +2,15 @@
 // resize with the container, dispose on unmount. Only the modules the charts use are registered (smaller bundle).
 
 import { useEffect, useRef } from 'react';
-import { BarChart, LineChart } from 'echarts/charts';
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import { BarChart, LineChart, RadarChart } from 'echarts/charts';
+import { GridComponent, LegendComponent, RadarComponent, TooltipComponent } from 'echarts/components';
 import { init, registerTheme, use, type EChartsType } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 
 import type { ChartOption } from './options';
 import { ECHARTS_THEME, THEME_NAME } from './theme';
 
-use([LineChart, BarChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+use([LineChart, BarChart, RadarChart, GridComponent, LegendComponent, RadarComponent, TooltipComponent, SVGRenderer]);
 registerTheme(THEME_NAME, ECHARTS_THEME);
 
 export interface EChartProps {

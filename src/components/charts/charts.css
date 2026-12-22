@@ -270,3 +270,15 @@
 .fa-legend__item {
   white-space: nowrap;
 }
+
+/* C6 GradeRadar (fe #72): item names under the drawing, N/A items with their reason. */
+.fa-radar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fa-text-2);
+  font-size: 12px;
+}
