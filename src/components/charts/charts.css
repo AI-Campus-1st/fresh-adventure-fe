@@ -224,6 +224,12 @@
   text-align: left;
 }
 
+.fa-season__note {
+  margin: 4px 0 0;
+  color: var(--fa-text-3);
+  font-size: 12px;
+}
+
 .fa-season--band .fa-season__cell {
   min-width: 24px;
   height: 16px;

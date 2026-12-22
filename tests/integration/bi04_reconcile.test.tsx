@@ -59,7 +59,7 @@ const EXPECT = {
   // onset: MK02 interest-start cells (one per item with an onset week); onsetNa: 무 V03, 양파 V05 (one text cell each).
   c5: { price: 192, priceNa: 46, shipping: 128, onset: 14, onsetNa: 2 },
   // Sourcing report season band (DESIGN §16.1, variant 'band'): 12 cells per item, no price row; same shipping and
-  // interest-start months as the calendar. onsetNa: no interest-start cell for 무 V03, 양파 V05.
+  // interest-start months as the calendar. onsetNa: 무 V03, 양파 V05 have no interest-start cell and one grey line (fe #64).
   c5band: { cells: 192, shipping: 128, onset: 14, onsetNa: 2 },
   // 후보 비교 P1 (DESIGN §16.1): 16 items as 4 groups of 4 candidates; C3 4 rows and C4 4 bars × 3 metrics per group.
   compare4: { groups: 4, heatRows: 16, bars: 48 },
@@ -334,10 +334,13 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
       // Interest start: the API week as is, in the month of that week's Thursday; none when MK02 is na.
       const o = d.onset.data;
       const starts = all.filter((x) => x['data-onset'] === 'true');
+      const note = /<p class="fa-season__note"[^>]*>([^<]*)<\/p>/.exec(html);
       if (o.status === 'na') {
-        if (starts.length !== 0) bad.push(`${d.id} onset na`);
+        // One grey line under the band, same sentence as the calendar (fe #64)
+        if (starts.length !== 0 || note?.[1] !== '관심 시작: 해마다 시작하는 때가 달라요' || !note[0].includes(`title="${o.na_reason}"`)) bad.push(`${d.id} onset na`);
         else onsetNa++;
       } else {
+        if (note) bad.push(`${d.id} note`);
         const year = Number(props.meta.asOf!.slice(0, 4));
         const jan4 = Date.UTC(year, 0, 4);
         const thursday = new Date(jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86_400_000 + ((o.onset_week! - 1) * 7 + 3) * 86_400_000);
