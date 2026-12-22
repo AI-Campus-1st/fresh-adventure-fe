@@ -55,7 +55,7 @@ export function indicatorOfEvidence(e: EvidenceEntry): string | null {
 /**
  * `근거 상태` cell for one evidence row, from that item's GET /evidence. The same rule as the charts: an MK01 partial
  * that comes only from the low-volume caution is not shown as partial (CHART_INTERFACE §5, main #119 D2), so it reads
- * `충분`. No indicator, or the item's evidence not loaded → null (`—`).
+ * `충분`, with its `evidence_note` kept for the tooltip. No indicator, or the item's evidence not loaded → null (`—`).
  */
 export function evidenceStatusCell(e: EvidenceEntry, evidence: EvidenceResponse | null): EvidenceStatusCell | null {
   const indicator = indicatorOfEvidence(e);
@@ -63,7 +63,9 @@ export function evidenceStatusCell(e: EvidenceEntry, evidence: EvidenceResponse 
   const row = evidence.data.rows.find((r) => r.indicator_id === indicator);
   if (!row) return null;
   const badge = chartEvidence(row);
-  if (!badge) return { text: EVIDENCE_LABEL.sufficient, note: null };
+  // Caution-only MK01 partial reads 충분 but keeps its note (the low-volume sentence) in the tooltip, so the table
+  // does not drop it (김민지 fe #77 review). A plain 충분 row has an empty note.
+  if (!badge) return { text: EVIDENCE_LABEL.sufficient, note: row.evidence_note || null };
   const note = badge.status === 'partial' ? badge.note : badge.status === 'sufficient' ? null : (badge.naReason ?? badge.note);
   return { text: EVIDENCE_LABEL[badge.status], note: note ?? null };
 }

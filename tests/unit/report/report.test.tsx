@@ -101,7 +101,8 @@ describe('evidence status cell', () => {
   it('MK01 partial only from the low-volume caution reads 충분, like the charts (CHART_INTERFACE §5)', () => {
     const e = ev('E2', '/v1/items/F03/interest', 'F03');
     const cautionOnly = row('mk01_rel', { evidence_status: 'partial', caution: true, coverage_pct: 100, evidence_note: '저검색량' });
-    expect(evidenceStatusCell(e, evidence('F03', [cautionOnly]))?.text).toBe('충분');
+    expect(evidenceStatusCell(e, evidence('F03', [cautionOnly]))).toEqual({ text: '충분', note: '저검색량' });
+    expect(evidenceStatusCell(ev('E1', '/v1/items/F01/market', 'F01'), evidence('F01', [row('bs01')]))).toEqual({ text: '충분', note: null });
     const realPartial = row('mk01_rel', { evidence_status: 'partial', caution: true, coverage_pct: 90, evidence_note: '관측 90%' });
     expect(evidenceStatusCell(e, evidence('F03', [realPartial]))?.text).toBe('근거 일부');
   });
