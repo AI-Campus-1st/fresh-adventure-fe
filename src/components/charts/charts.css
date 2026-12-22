@@ -1,7 +1,9 @@
 /* Chart components (DESIGN v0.6 §2, §3, §7, §8). Values come from DESIGN; tokens are local to .fa-chart so the
-   page styles (지혜인) can override them without touching the components. White background only (§9). */
+   page styles (지혜인) can override them without touching the components. White background only (§9).
+   `.fa-season-legend` sits outside a frame (under a stack of bare bands), so it carries the same tokens. */
 
-.fa-chart {
+.fa-chart,
+.fa-season-legend {
   --fa-text: #1f2a24;
   --fa-text-2: #475569;
   --fa-text-3: #5b6573;

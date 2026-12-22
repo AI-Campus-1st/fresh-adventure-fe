@@ -3,7 +3,7 @@
 // (답변·후보·근거·한계) → memo revision, a new answer in the same thread. The draft/outline step comes with AI02 (12/23).
 // Each answer carries "AI 응답 · 검증 전"; candidates link to Product Intelligence; the analytical APIs the AI read are
 // gathered in one table (근거 자료·출처); limits are `주의` rows. Text and values are shown as the backend returns them.
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { toHash } from '../../app/router';
 import { DigLoader } from '../../components/common/DigLoader';
 import type { EvidenceEntry, ResearchData, ResearchErrorCode, TraceStep } from '../../services/api/researchTypes';
@@ -93,11 +93,28 @@ export function Refs({ ids, no, scope }: { ids: string[]; no: Map<string, number
 
 export const evidenceNumbers = (evidence: EvidenceEntry[]) => new Map(evidence.map((e, i) => [e.evidence_id, i + 1]));
 
-export function EvidenceTable({ evidence, scope }: { evidence: EvidenceEntry[]; scope: string }) {
+/** One `근거 상태` cell in the report's evidence table (DQ01 status in DESIGN §7 words, note in the tooltip). */
+export interface EvidenceStatusCell {
+  text: string;
+  note: string | null;
+}
+
+interface EvidenceTableProps {
+  evidence: EvidenceEntry[];
+  scope: string;
+  /** Report only (fe #64): a `근거 상태` column from GET /v1/items/{id}/evidence. Left out in AI 소싱 answers. */
+  status?: (e: EvidenceEntry) => EvidenceStatusCell | null;
+  /** Lines under the table, e.g. the "data refreshed since the report" note. */
+  footer?: ReactNode;
+  /** False inside a report section that already has its own numbered title. */
+  heading?: boolean;
+}
+
+export function EvidenceTable({ evidence, scope, status, footer, heading = true }: EvidenceTableProps) {
   if (!evidence.length) return null;
   return (
     <section className="rs-block">
-      <h3>근거 자료·출처</h3>
+      {heading && <h3>근거 자료·출처</h3>}
       <div className="table-wrap">
         <table className="data-table">
           <thead>
@@ -107,6 +124,7 @@ export function EvidenceTable({ evidence, scope }: { evidence: EvidenceEntry[]; 
               <th scope="col">품목</th>
               <th scope="col">출처</th>
               <th scope="col">기간</th>
+              {status && <th scope="col">근거 상태</th>}
             </tr>
           </thead>
           <tbody>
@@ -117,12 +135,23 @@ export function EvidenceTable({ evidence, scope }: { evidence: EvidenceEntry[]; 
                 <td>{typeof e.fields.item_name_ko === 'string' ? e.fields.item_name_ko : (e.item_id ?? '—')}</td>
                 <td>{e.source ?? '—'}</td>
                 <td>{e.period ? `${e.period.from} ~ ${e.period.to}` : '—'}</td>
+                {status && <StatusCell cell={status(e)} />}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {footer}
     </section>
+  );
+}
+
+function StatusCell({ cell }: { cell: EvidenceStatusCell | null }) {
+  if (!cell) return <td>—</td>;
+  return (
+    <td data-evidence-status={cell.text} title={cell.note ?? undefined}>
+      {cell.text}
+    </td>
   );
 }
 
@@ -150,7 +179,16 @@ export function failedText(d: ResearchData): string {
   return ERROR_TEXT[d.error.code] ?? d.error.message;
 }
 
-function Answer({ data }: { data: ResearchData }) {
+interface AnswerProps {
+  data: ResearchData;
+  /** Report only: a block between the candidates and the evidence table (마케팅 분석 season bands). */
+  afterCandidates?: ReactNode;
+  status?: EvidenceTableProps['status'];
+  evidenceFooter?: ReactNode;
+}
+
+/** 답변 → 살펴볼 후보 → (report blocks) → 근거 자료·출처 → 리스크·한계. Shared by AI 소싱 answers and the report page. */
+export function Answer({ data, afterCandidates, status, evidenceFooter }: AnswerProps) {
   const scope = useId();
   const r = data.result;
   if (data.state === 'failed' || !r) {
@@ -190,7 +228,8 @@ function Answer({ data }: { data: ResearchData }) {
           <p className="small muted">{NOT_ADVICE}</p>
         </section>
       ) : null}
-      <EvidenceTable evidence={r.evidence} scope={scope} />
+      {afterCandidates}
+      <EvidenceTable evidence={r.evidence} scope={scope} {...(status ? { status } : {})} footer={evidenceFooter} />
       <Limitations items={r.limitations} />
     </>
   );

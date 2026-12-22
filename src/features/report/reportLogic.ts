@@ -1,0 +1,141 @@
+// Report page rules that do not depend on the report's section shape (fe #64, DESIGN §14.6): which items the report
+// is about, the `근거 상태` of each evidence row, the "data refreshed since the report" check, and history labels.
+// Values are shown as the API returns them; nothing here recomputes an analytical result (CLAUDE.md).
+import { chartEvidence, type EvidenceResponse } from '../../components/charts';
+import { EVIDENCE_LABEL } from '../intel/format';
+import type { EvidenceStatusCell } from '../research/ResearchView';
+import type {
+  EvidenceEntry,
+  ReportSectionKey,
+  ReportSummary,
+  ResearchData,
+  ResearchMode,
+  ResearchOutcome,
+} from '../../services/api/researchTypes';
+
+/** Shown when the data behind the screen is newer than the report (fe #64, 지혜인 proposal, 김한승 agreed). */
+export const REFRESHED_NOTE = '리포트 작성 뒤 데이터가 갱신됐어요.';
+
+/** Under the evidence table: the status column is today's data, not the report's (fe #64). */
+export const STATUS_NOW_NOTE = '근거 상태는 지금 데이터 기준이에요.';
+
+/**
+ * Items of a report, in reading order: candidates first (the order the AI gave), then the question's items, then items
+ * that only appear in the evidence. Each item once.
+ */
+export function reportItemIds(data: ResearchData): string[] {
+  const out: string[] = [];
+  const add = (id: string | null | undefined) => {
+    if (id && !out.includes(id)) out.push(id);
+  };
+  data.result?.candidates.forEach((c) => add(c.item_id));
+  data.result?.report?.sections.forEach((sec) => sec.item_ids.forEach(add));
+  data.result?.outline?.sections.forEach((sec) => sec.item_ids.forEach(add));
+  data.item_ids.forEach(add);
+  data.result?.evidence.forEach((e) => add(e.item_id));
+  return out;
+}
+
+/** DQ01 indicator behind each analytical API the AI read (`/v1/items/{id}/<path>`). Others have no status. */
+const INDICATOR_BY_API: Record<string, string> = {
+  market: 'bs01',
+  'market/monthly': 'bs01',
+  'price-volatility': 'bs02',
+  'prices/monthly': 'bs02',
+  'price-index/monthly': 'bs02',
+  interest: 'mk01_rel', // the screens read MK01 as 지속 관심 (다른 품목 대비), DESIGN §14.4
+  onset: 'mk02_onset',
+};
+
+export function indicatorOfEvidence(e: EvidenceEntry): string | null {
+  const m = /^\/v1\/items\/[^/]+\/(.+)$/.exec(e.source_api);
+  return (m && INDICATOR_BY_API[m[1]!]) ?? null;
+}
+
+/**
+ * `근거 상태` cell for one evidence row, from that item's GET /evidence. The same rule as the charts: an MK01 partial
+ * that comes only from the low-volume caution is not shown as partial (CHART_INTERFACE §5, main #119 D2), so it reads
+ * `충분`, with its `evidence_note` kept for the tooltip. No indicator, or the item's evidence not loaded → null (`—`).
+ */
+export function evidenceStatusCell(e: EvidenceEntry, evidence: EvidenceResponse | null): EvidenceStatusCell | null {
+  const indicator = indicatorOfEvidence(e);
+  if (!indicator || !evidence || evidence.data.item_id !== e.item_id) return null;
+  const row = evidence.data.rows.find((r) => r.indicator_id === indicator);
+  if (!row) return null;
+  const badge = chartEvidence(row);
+  // Caution-only MK01 partial reads 충분 but keeps its note (the low-volume sentence) in the tooltip, so the table
+  // does not drop it (김민지 fe #77 review). A plain 충분 row has an empty note.
+  if (!badge) return { text: EVIDENCE_LABEL.sufficient, note: row.evidence_note || null };
+  const note = badge.status === 'partial' ? badge.note : badge.status === 'sufficient' ? null : (badge.naReason ?? badge.note);
+  return { text: EVIDENCE_LABEL[badge.status], note: note ?? null };
+}
+
+/**
+ * True when today's data is newer than the report: compare the report's `meta.as_of` (latest `fetched_at` of its
+ * evidence) with the current `meta.as_of` by date. Either one unknown → false (no note rather than a wrong one).
+ */
+export function refreshedSince(reportAsOf: string | null, currentAsOf: string | null): boolean {
+  if (!reportAsOf || !currentAsOf) return false;
+  return currentAsOf.slice(0, 10) > reportAsOf.slice(0, 10);
+}
+
+/** `YYYY-MM-DD HH:mm` in the viewer's time zone, from an ISO time. Unparseable → as given. */
+export function dateTimeText(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+const OUTCOME_TEXT: Record<ResearchOutcome, string> = {
+  answered: '답변 완료',
+  no_match: '맞는 품목 없음',
+  insufficient_evidence: '근거 부족',
+  out_of_scope: '범위 밖 질문',
+  unsupported: '아직 못 하는 질문',
+};
+
+/** State word for one history row. */
+export function summaryState(r: ReportSummary): string {
+  if (r.state === 'queued' || r.state === 'running') return '탐험 중';
+  if (r.state === 'failed') return '끝내지 못함';
+  return r.outcome ? OUTCOME_TEXT[r.outcome] : '답변 완료';
+}
+
+/** History tag for the AI02 steps; AI01 answers have none. */
+export const MODE_TAG: Partial<Record<ResearchMode, string>> = { draft: '초안', report: '리포트' };
+
+/** The 10 report sections in order (fe #64 table); the screen numbers them 1–10 by this order. */
+export const SECTION_ORDER: readonly ReportSectionKey[] = [
+  'summary',
+  'comparison',
+  'items',
+  'business',
+  'marketing',
+  'grade',
+  'evidence',
+  'risks',
+  'next_steps',
+  'conclusion',
+];
+
+/** Sections in the fixed order, whatever order they arrive in; unknown keys go last. */
+export function orderSections<T extends { key: string }>(sections: readonly T[]): T[] {
+  const rank = (k: string) => {
+    const i = (SECTION_ORDER as readonly string[]).indexOf(k);
+    return i === -1 ? SECTION_ORDER.length : i;
+  };
+  return [...sections].sort((a, b) => rank(a.key) - rank(b.key));
+}
+
+/** `관찰 기간` text: `2025-11 ~ 2026-10`, or `-` when the server sent none. */
+export function periodText(p: { from: string; to: string } | null | undefined): string {
+  return p ? `${p.from} ~ ${p.to}` : '-';
+}
+
+/** Title of a history row or report: the report title, the question, or the AI 해석 label in item_interpretation mode. */
+export function reportTitle(r: { mode: string; question: string | null; reportTitle?: string | null }, itemName?: string): string {
+  if (r.reportTitle) return r.reportTitle;
+  if (r.question) return r.question;
+  return r.mode === 'item_interpretation' ? `AI 해석${itemName ? ` · ${itemName}` : ''}` : '질문 없음';
+}
