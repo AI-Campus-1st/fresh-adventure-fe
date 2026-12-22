@@ -1,0 +1,46 @@
+/* 기록 list and 리포트 page (J09b, DESIGN §13.1, §14.6). Reports carry no icons and no mole (DESIGN §6.1). */
+.hist-list { margin: 0; padding: 0; list-style: none; }
+.hist-row { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.hist-title { font-weight: 700; color: var(--mole-700); text-decoration: none; overflow-wrap: anywhere; }
+.hist-title:hover { text-decoration: underline; }
+.hist-meta { font-size: 13px; color: var(--text-2); }
+.hist-more { margin-top: 16px; }
+
+.rp-back { margin: 0 0 8px; font-size: 14px; }
+.rp-back a { color: var(--text-2); text-decoration: none; }
+.rp-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
+.rp-title { margin: 0; font-size: 20.5px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.rp-head .sub { margin: 6px 0 0; font-size: 14px; color: var(--text-2); }
+.rp-notes ul { margin: 0; padding-left: 18px; }
+.rp-band { display: grid; grid-template-columns: minmax(0, 6em) minmax(0, 1fr); gap: 10px; align-items: start; margin-bottom: 6px; }
+.rp-band__name { font-size: 13px; font-weight: 600; line-height: 16px; }
+.rp-band:first-of-type .rp-band__name { padding-top: var(--rp-band-head, 22px); }
+/* One month header for the stack: rows after the first keep theirs for screen readers only. */
+.rp-band ~ .rp-band .fa-season--band thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rp-refreshed { margin: 8px 0 0; font-size: 13px; color: var(--text-2); }
+@media (max-width: 600px) { .rp-head { flex-direction: column; align-items: flex-start; } .rp-band { grid-template-columns: minmax(0, 1fr); gap: 2px; } .rp-band:first-of-type .rp-band__name { padding-top: 0; } }
+
+/* 기록 row tag: 초안 / 리포트 (AI02). Neutral pill like the nav tag, never a status colour. */
+.hist-head { display: flex; align-items: baseline; gap: 8px; }
+.hist-tag { flex: none; padding: 1px 8px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--cream-50); color: var(--text-2); font-size: 11.5px; font-weight: 600; }
+.hist-tag[data-mode="report"] { border-color: var(--lime-300); background: var(--lime-100); color: var(--mole-700); }
+
+/* 리포트 본문·초안 (DESIGN §14.6 v0.7): cream box on top, numbered sections with the brown title rule, no icons. */
+.rp-intro { display: grid; gap: 6px; margin: 0 0 8px; padding: 14px 18px; border-radius: 20px; background: var(--cream-50); }
+.rp-intro > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 10px; }
+.rp-intro dt { font-size: 13px; color: var(--text-2); }
+.rp-intro dd { margin: 0; overflow-wrap: anywhere; }
+.rp-sec { margin-top: 32px; }
+.rp-sec__title { display: flex; align-items: baseline; gap: 8px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--mole-700); font-size: 18px; color: var(--mole-700); }
+.rp-sec__no { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--mole-500); }
+.rp-para { margin: 0 0 10px; line-height: 1.7; }
+.rp-line { margin: 6px 0 0; }
+.rp-plan { margin: 0 0 6px; color: var(--text-2); font-size: 14px; }
+.rp-points { margin: 0; padding-left: 18px; line-height: 1.7; }
+.rp-adds { margin: 8px 0 0; color: var(--mole-500); }
+.rp-outline__head { display: grid; gap: 4px; margin-top: 18px; }
+.rp-generate { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--border); }
+.rp-grades ul { margin: 8px 0; padding: 0; list-style: none; }
+.rp-grades li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+@media (max-width: 600px) { .rp-intro > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.rp-sec[data-section="risks"] .caution:last-of-type { margin-bottom: 14px; }

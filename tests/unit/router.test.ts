@@ -19,6 +19,12 @@ describe('parseHash', () => {
     expect(parseHash('#/review/V08/')).toEqual({ name: 'review', itemId: 'V08' });
   });
 
+  it('reads a report by research ID (AI02 be #34, UUID)', () => {
+    expect(parseHash('#/report/0b6f2c1e-9a4d-4c55-8e1f-3a2b9c7d1e00')).toEqual({ name: 'report', itemId: '0b6f2c1e-9a4d-4c55-8e1f-3a2b9c7d1e00' });
+    expect(parseHash('#/report')).toEqual({ name: 'report', itemId: null });
+    expect(toHash('report', 'abc-1')).toBe('#/report/abc-1');
+  });
+
   it('rejects unknown screens, extra segments and odd item IDs', () => {
     expect(parseHash('#/nope').name).toBe('notFound');
     expect(parseHash('#/compare/F01').name).toBe('notFound');

@@ -1,0 +1,298 @@
+// 리포트 본문과 초안 (AI02, DESIGN §14.6). [Proposed] shape: 김한승 fe #64 (2026-12-22 07:02, corrected 07:04), not
+// implemented yet (be `feat/ai02-report-draft`, PR by 12/23 12:00) — this file follows that proposal and changes with it.
+// - 초안 (`mode: "draft"`, `result.outline`): 10 numbered sections with what each will cover (`plan`) and the main facts
+//   (`points`), then `리포트 생성하기`.
+// - 리포트 (`mode: "report"`, `result.report`): the same 10 sections. AI sections are paragraphs, each with its [n] marks;
+//   `grade` (소싱 등급 설명) comes from GET /items/{id}/grade and `evidence` (근거 자료·출처) from `result.evidence`, never
+//   from AI text (the AI has no grade tool and must not state grades). 마케팅 분석 carries the season bands.
+// Text and values are shown as returned; nothing here computes an analytical result (CLAUDE.md).
+import { useId, useMemo, type ReactNode } from 'react';
+import { toHash } from '../../app/router';
+import type { ItemsResponse } from '../../components/charts';
+import { useApiMany, type Loaded } from '../../hooks/useApi';
+import type { GradeBody } from '../../services/api/gradeTypes';
+import type {
+  EvidenceEntry,
+  OutlineSection,
+  ReportSection,
+  ReportSectionKey,
+  ResearchData,
+} from '../../services/api/researchTypes';
+import { GRADE_MEANING, GradeBadge } from '../intel/GradeSection';
+import { EvidenceTable, NOT_ADVICE, NOT_VALIDATED, Refs, evidenceNumbers, type EvidenceStatusCell } from '../research/ResearchView';
+import { ReportBands } from './ReportBands';
+import { orderSections, periodText } from './reportLogic';
+
+/** 맨 위 크림 상자: 질문, 이렇게 이해했어요, 관찰 기간 (DESIGN §14.6 v0.7). */
+export function ReportIntro({ question, understood, period }: { question: string | null; understood: string; period: { from: string; to: string } | null }) {
+  return (
+    <dl className="rp-intro" data-testid="report-intro">
+      {question && (
+        <div>
+          <dt>질문</dt>
+          <dd>{question}</dd>
+        </div>
+      )}
+      <div>
+        <dt>이렇게 이해했어요</dt>
+        <dd>
+          <b>{understood || '-'}</b>
+        </dd>
+      </div>
+      <div>
+        <dt>관찰 기간</dt>
+        <dd>{periodText(period)}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function SectionTitle({ no, title }: { no: number; title: string }) {
+  return (
+    <h2 className="rp-sec__title">
+      <span className="rp-sec__no">{no}</span>
+      {title}
+    </h2>
+  );
+}
+
+/** What 리포트 생성하기 adds to a section, under its title in the draft (prototype-v2 `ol-adds`). */
+const DRAFT_ADDS: Partial<Record<ReportSectionKey, string>> = {
+  comparison: '분류별 품목 수, [후보 비교에서 열기]',
+  items: '품목별 [상품 인텔리전스] 링크',
+  marketing: '12개월 시즌 띠(출하 월·관심이 오르기 시작하는 달)',
+  grade: '품목별 소싱 등급 배지와 뜻 (소싱 등급 API 값)',
+  evidence: '근거 자료·출처 표와 근거 상태',
+};
+
+export const DRAFT_INTRO =
+  '리포트에 들어갈 내용과 핵심 수치예요. 괜찮으면 [리포트 생성하기]로 문장·그래프·출처를 채워요.';
+
+interface OutlineProps {
+  data: ResearchData;
+  onGenerate: () => void;
+  generating: boolean;
+  /** Error from the 리포트 생성하기 request. */
+  generateError: string | null;
+}
+
+/** 초안 = 구성안: the 10 sections and their key points, then 리포트 생성하기. */
+export function OutlineView({ data, onGenerate, generating, generateError }: OutlineProps) {
+  const r = data.result;
+  const outline = r?.outline;
+  if (!r || !outline) return <p className="rs-msg">초안 내용이 없어요.</p>;
+  const canGenerate = data.state === 'completed' && r.outcome === 'answered';
+  return (
+    <article className="rp-outline" data-testid="report-outline">
+      <ReportIntro question={data.question} understood={outline.understood} period={outline.period} />
+      <div className="rp-outline__head">
+        <b>리포트 초안</b>
+        <span className="small muted">{DRAFT_INTRO}</span>
+      </div>
+      {orderSections(outline.sections).map((sec, i) => (
+        <OutlineSectionView key={sec.key} no={i + 1} sec={sec} />
+      ))}
+      <div className="rp-generate">
+        <button type="button" className="btn primary" onClick={onGenerate} disabled={!canGenerate || generating} data-testid="report-generate">
+          {generating ? '리포트를 만드는 중…' : '리포트 생성하기'}
+        </button>
+        {!canGenerate && <span className="small muted">답을 찾은 초안에서만 리포트를 만들 수 있어요.</span>}
+        {generateError && (
+          <span className="load-error" role="alert">
+            {generateError}
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function OutlineSectionView({ no, sec }: { no: number; sec: OutlineSection }) {
+  const adds = DRAFT_ADDS[sec.key];
+  const points = sec.points.filter(Boolean);
+  return (
+    <section className="rp-sec" data-section={sec.key} data-source={sec.source}>
+      <SectionTitle no={no} title={sec.title} />
+      {sec.plan && <p className="rp-plan">{sec.plan}</p>}
+      {points.length ? (
+        <ul className="rp-points">
+          {points.map((p, j) => (
+            <li key={j}>{p}</li>
+          ))}
+        </ul>
+      ) : sec.source === 'ai' ? (
+        <p className="small muted">해당 없음</p>
+      ) : null}
+      {adds && <p className="rp-adds small">생성하면 + {adds}</p>}
+    </section>
+  );
+}
+
+interface ReportDocProps {
+  data: ResearchData;
+  items: Loaded<ItemsResponse>;
+  status: (e: EvidenceEntry) => EvidenceStatusCell | null;
+  /** Under the evidence table (`근거 상태는 지금 데이터 기준이에요.`). */
+  evidenceFooter: ReactNode;
+  /** "Data refreshed since the report" line, under the season band caption (DESIGN §14.6). */
+  refreshedLine: ReactNode;
+}
+
+/** 리포트: the 10 numbered sections. */
+export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }: ReportDocProps) {
+  const scope = useId();
+  const r = data.result;
+  const report = r?.report;
+  if (!r || !report) return <p className="rs-msg">리포트 내용이 없어요.</p>;
+  const no = evidenceNumbers(r.evidence);
+  const it = items.state === 'ok' ? items.body.data : [];
+  const name = (id: string) => it.find((x) => x.item_id === id)?.item_name_ko ?? id;
+  // The refreshed line sits under the season bands; with no bands it goes under the evidence table.
+  const hasBands = report.sections.some((sec) => sec.key === 'marketing' && sec.item_ids.length > 0);
+  return (
+    <article className="rp-doc" data-testid="report-doc">
+      <ReportIntro question={data.question} understood={report.understood} period={report.period} />
+      {!r.validated ? (
+        <p className="rs-note">
+          {NOT_VALIDATED}
+          {r.fallback_reason ? ` (${r.fallback_reason})` : ''}
+        </p>
+      ) : null}
+      {orderSections(report.sections).map((sec, i) => (
+        <section key={sec.key} className="rp-sec" data-section={sec.key} data-source={sec.source}>
+          <SectionTitle no={i + 1} title={sec.title} />
+          {sec.key === 'risks' &&
+            r.limitations.map((l) => (
+              // `limitations` as 주의 rows first, the AI paragraphs under them ([Proposed] fe #64 question 2).
+              <p key={l} className="caution">
+                <span className="caution__badge">주의</span>
+                <span>{l}</span>
+              </p>
+            ))}
+          {sec.source === 'ai' && <Paragraphs sec={sec} no={no} scope={scope} />}
+          {sec.key === 'summary' && <p className="small muted">{NOT_ADVICE}</p>}
+          {sec.key === 'comparison' && <ComparisonLine itemIds={sec.item_ids} items={items} />}
+          {sec.key === 'items' && <ItemLinks itemIds={sec.item_ids} name={name} />}
+          {sec.key === 'marketing' && <ReportBands itemIds={sec.item_ids} items={items} asOfLine={refreshedLine} heading={false} />}
+          {sec.source === 'grade_api' && <GradeRows itemIds={sec.item_ids} name={name} />}
+          {sec.source === 'evidence' && (
+            <EvidenceTable
+              evidence={r.evidence}
+              scope={scope}
+              status={status}
+              footer={
+                <>
+                  {evidenceFooter}
+                  {!hasBands && refreshedLine}
+                </>
+              }
+              heading={false}
+            />
+          )}
+        </section>
+      ))}
+    </article>
+  );
+}
+
+function Paragraphs({ sec, no, scope }: { sec: ReportSection; no: Map<string, number>; scope: string }) {
+  if (!sec.paragraphs.length) return sec.key === 'risks' ? null : <p className="small muted">이 구역에 쓴 내용이 없어요.</p>;
+  return (
+    <>
+      {sec.paragraphs.map((p, j) => (
+        <p key={j} className="rp-para">
+          {p.text}
+          <Refs ids={p.evidence_ids} no={no} scope={scope} />
+        </p>
+      ))}
+    </>
+  );
+}
+
+const GROUP_NAME = { Fruit: '과일', Vegetable: '채소' } as const;
+
+/** 후보 비교 요약 머리 한 줄: 분류 이름·개수 and `후보 비교에서 열기 ›` (DESIGN §14.6 v0.7). */
+function ComparisonLine({ itemIds, items }: { itemIds: string[]; items: Loaded<ItemsResponse> }) {
+  if (!itemIds.length) return null;
+  const list = items.state === 'ok' ? items.body.data : [];
+  const counts = (['Fruit', 'Vegetable'] as const)
+    .map((g) => [g, itemIds.filter((id) => list.find((x) => x.item_id === id)?.item_group === g).length] as const)
+    .filter(([, n]) => n > 0);
+  return (
+    <p className="rp-line small">
+      {counts.length ? counts.map(([g, n]) => `${GROUP_NAME[g]} ${n}개`).join(' · ') : `${itemIds.length}개 품목`}
+      {' · '}
+      <a href={toHash('compare')}>후보 비교에서 열기 ›</a>
+    </p>
+  );
+}
+
+function ItemLinks({ itemIds, name }: { itemIds: string[]; name: (id: string) => string }) {
+  if (!itemIds.length) return null;
+  return (
+    <p className="rp-line small">
+      {itemIds.map((id, j) => (
+        <span key={id}>
+          {j > 0 && ' · '}
+          <a className="rs-item" href={toHash('intel', id)}>
+            {name(id)}
+          </a>
+        </span>
+      ))}
+      <span className="muted"> — 상품 인텔리전스에서 자세히</span>
+    </p>
+  );
+}
+
+/** 소싱 등급 설명: 광택 등급 배지 + 품목 + 뜻, one row per item, from GET /items/{id}/grade (DESIGN §14.6). */
+function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) => string }) {
+  const paths = useMemo(() => itemIds.map((id) => `/items/${encodeURIComponent(id)}/grade`), [itemIds]);
+  const grades = useApiMany<GradeBody>(paths);
+  if (!itemIds.length) return <p className="small muted">등급을 볼 품목이 없어요.</p>;
+  const notes = new Set<string>();
+  paths.forEach((p) => {
+    const g = grades.get(p);
+    if (g?.state === 'ok') g.body.meta.notes?.forEach((n) => notes.add(n));
+  });
+  return (
+    <div className="rp-grades" data-testid="report-grades">
+      {[...notes].map((n) => (
+        <span key={n} className="sim-label">
+          {n}
+        </span>
+      ))}
+      <ul>
+        {itemIds.map((id, j) => {
+          const g = grades.get(paths[j]!);
+          if (!g || g.state === 'loading' || g.state === 'idle') {
+            return (
+              <li key={id}>
+                <b>{name(id)}</b> <span className="small muted">등급을 불러오는 중…</span>
+              </li>
+            );
+          }
+          if (g.state === 'error') {
+            return (
+              <li key={id}>
+                <b>{name(id)}</b>{' '}
+                <span className="small muted">{g.status === 404 ? '소싱 등급 입력이 아직 없어요.' : '등급을 불러오지 못했어요.'}</span>
+              </li>
+            );
+          }
+          const d = g.body.data;
+          const level = d.status === 'available' && d.grade ? d.grade : null;
+          return (
+            <li key={id} data-grade={level ?? 'NA'}>
+              <GradeBadge grade={level} />
+              <a className="rs-item" href={toHash('intel', id)}>
+                {d.item_name_ko}
+              </a>
+              <span className="small">{level ? GRADE_MEANING[level] : (d.na_reason ?? '등급을 매길 근거가 부족해요.')}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="small muted">등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.</p>
+    </div>
+  );
+}

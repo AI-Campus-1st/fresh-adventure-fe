@@ -2,17 +2,17 @@
 // Addresses look like `#/intel/F01`. Hash URLs need no server rewrite rules, so they work on any static host.
 import { useEffect, useState } from 'react';
 
-export type RouteName = 'ai' | 'intel' | 'compare' | 'review' | 'favorites' | 'history' | 'notFound';
+export type RouteName = 'ai' | 'intel' | 'compare' | 'review' | 'favorites' | 'history' | 'report' | 'notFound';
 
 export interface Route {
   name: RouteName;
-  /** Item ID for `#/intel/{itemId}` and `#/review/{itemId}`; null when none is chosen. */
+  /** Item ID for `#/intel/{itemId}` and `#/review/{itemId}`, research ID for `#/report/{researchId}`; null when none. */
   itemId: string | null;
 }
 
-const NAMES: ReadonlySet<string> = new Set(['ai', 'intel', 'compare', 'review', 'favorites', 'history']);
-const WITH_ITEM: ReadonlySet<string> = new Set(['intel', 'review']);
-// Item IDs come from the API (`item_id`, e.g. `F01`, `V08`: letters, digits, `_` or `-`).
+const NAMES: ReadonlySet<string> = new Set(['ai', 'intel', 'compare', 'review', 'favorites', 'history', 'report']);
+const WITH_ITEM: ReadonlySet<string> = new Set(['intel', 'review', 'report']);
+// Item IDs come from the API (`item_id`, e.g. `F01`, `V08`: letters, digits, `_` or `-`); research IDs are UUIDs (be #34).
 const ITEM_ID = /^[A-Za-z0-9_-]+$/;
 
 /** Turn a location hash into a route. An empty hash is the home screen (AI 소싱). */

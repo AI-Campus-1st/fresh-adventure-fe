@@ -9,6 +9,7 @@ import { ComparePage } from '../pages/ComparePage';
 import { ReviewPage } from '../pages/ReviewPage';
 import { FavoritesPage } from '../pages/FavoritesPage';
 import { HistoryPage } from '../pages/HistoryPage';
+import { ReportPage } from '../pages/ReportPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 function Screen({ route }: { route: Route }) {
@@ -25,6 +26,8 @@ function Screen({ route }: { route: Route }) {
       return <FavoritesPage />;
     case 'history':
       return <HistoryPage />;
+    case 'report':
+      return <ReportPage researchId={route.itemId} />;
     default:
       return <NotFoundPage />;
   }
