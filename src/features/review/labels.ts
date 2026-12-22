@@ -43,6 +43,48 @@ export const SOURCE_OPTIONS: Record<InputName, string[]> = {
   fixed_cost: ['견적', '내 추정'],
 };
 
+/** Shown in the source select and the folded summary until the MD picks a source (fe #59). */
+export const SOURCE_PICK = '출처 선택';
+
+/*
+ * 판매가 참고값 wording, BUSINESS_ANALYTICS v0.13 §5.7 as it is. When be sends these sentences in `notes`
+ * (§5.8: keys come with the be implementation), read them from there instead.
+ */
+export const RETAIL_LABEL = '대형마트 등 유통업체 판매가';
+const RETAIL_ALWAYS = '매장 판매가예요. 온라인 판매가와 다를 수 있어요.';
+/** Items whose KAMIS retail unit is pieces or heads (§5.5.1 Unit table): not comparable with a 1kg selling price. */
+const RETAIL_PIECE_ITEMS: ReadonlySet<string> = new Set(['사과', '감귤', '단감', '참외', '복숭아', '배추', '무']);
+const RETAIL_PIECE = '개·포기 단위 가격이라 1kg 판매가와 바로 비교할 수 없어요.';
+const RETAIL_PER_KG = '내가 넣은 무게로 계산한 1kg 가격이에요.';
+const RETAIL_GARLIC = '대형마트 판매가는 품종을 나누지 않아요.';
+
+/** "(KAMIS, 2026년 11월)" part: the month of the value. */
+export const retailMonth = (ym: string | null | undefined): string => {
+  const m = ym ? /^(\d{4})-(\d{2})$/.exec(ym) : null;
+  return m ? `KAMIS, ${m[1]}년 ${Number(m[2])}월` : 'KAMIS';
+};
+
+/**
+ * Price with its unit (§5.5.1): g·kg items come as KRW per kg, 수박 per piece like 판매가, and the seven piece or head
+ * items in the KAMIS unit as it is, unit first ("1포기 2,057원").
+ */
+export function retailPrice(p: number, unit: string | null | undefined, base: Simulation['base_unit']): string {
+  if (unit === 'kg') return `${wonK(p)}/kg`;
+  if (base === 'count') return `${wonK(p)}/개`;
+  return unit ? `${unit} ${wonK(p)}` : wonK(p);
+}
+
+/**
+ * Sentences shown with a retail price: always one, plus the item's own (§5.7). For the seven piece or head items the
+ * sentence depends on whether the server sent a price per kg from the MD's weight (v0.15).
+ */
+export function retailNotes(itemName: string, perKg: boolean): string[] {
+  const out = [RETAIL_ALWAYS];
+  if (RETAIL_PIECE_ITEMS.has(itemName)) out.push(perKg ? RETAIL_PER_KG : RETAIL_PIECE);
+  if (itemName === '마늘') out.push(RETAIL_GARLIC);
+  return out;
+}
+
 /** Unit word for the base unit: 수박 is per piece (BUSINESS_ANALYTICS §5). */
 export const unitWord = (base: Simulation['base_unit'] | null): string => (base === 'count' ? '개' : 'kg');
 

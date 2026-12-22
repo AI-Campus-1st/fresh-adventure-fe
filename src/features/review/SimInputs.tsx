@@ -5,7 +5,19 @@
 import type { ReactNode } from 'react';
 import type { AssumptionName, CostName, InputName, Simulation } from '../../services/api/simulationTypes';
 import type { Draft, DraftInput } from './useSimulation';
-import { COST_LABEL, INPUT_LABEL, SOURCE_OPTIONS, pct, unitWord, wonK } from './labels';
+import {
+  COST_LABEL,
+  INPUT_LABEL,
+  RETAIL_LABEL,
+  SOURCE_OPTIONS,
+  SOURCE_PICK,
+  pct,
+  retailMonth,
+  retailNotes,
+  retailPrice,
+  unitWord,
+  wonK,
+} from './labels';
 
 /** Commas in whole numbers only; a decimal (수수료) or text stays as typed. */
 const comma = (s: string) => (/^\d+$/.test(s) ? Number(s).toLocaleString('ko-KR') : s);
@@ -132,10 +144,13 @@ function InputField({
       {extra}
       <details className="sim-meta">
         <summary>
-          {d.source} · {d.checkedOn ? `${d.checkedOn.slice(5).replace('-', '.')} 확인` : '확인 날짜 없음'}
+          {d.source || SOURCE_PICK} · {d.checkedOn ? `${d.checkedOn.slice(5).replace('-', '.')} 확인` : '확인 날짜 없음'}
         </summary>
         <div className="sim-srcrow">
           <select aria-label={`${INPUT_LABEL[k]} 출처`} value={d.source} onChange={(e) => onChange({ source: e.target.value })}>
+            <option value="" disabled>
+              {SOURCE_PICK}
+            </option>
             {SOURCE_OPTIONS[k].map((o) => (
               <option key={o}>{o}</option>
             ))}
@@ -214,22 +229,28 @@ function KamisLine({ sim, unit, note, showDiff }: { sim: Simulation | null; unit
 }
 
 /**
- * 판매가 참고값 (main issue #164) under 판매가. Wording is 이선진's to set (ROADMAP §3.1); this line is a placeholder.
- * Not served yet: the fields are absent until the data PR and API_SPEC §3.1, then null means "-" (no survey that month).
+ * 판매가 참고값 under 판매가 (BUSINESS_ANALYTICS v0.13 §5.5.1, wording §5.7, DESIGN §14.5). A reference only: it
+ * never fills 판매가. Until be serves the fields (API_SPEC §3.1, 김한승) the line says 준비 중; null means "-". The price
+ * per kg from the MD's weight (v0.15) is shown when the server sends it; the weight input comes with that be field,
+ * because be rejects unknown inputs until then.
  */
 function RetailLine({ sim }: { sim: Simulation | null }) {
   if (!sim) return null;
-  if (!('kamis_retail_reference_price' in sim)) return <p className="sim-ref sim-ref--wait">KAMIS 소매가 참고 · 준비 중</p>;
+  if (!('kamis_retail_reference_price' in sim)) return <p className="sim-ref sim-ref--wait">{RETAIL_LABEL} · 준비 중</p>;
   const p = sim.kamis_retail_reference_price;
-  if (p === null || p === undefined) return <p className="sim-ref">KAMIS 소매가 참고 -</p>;
-  const unit = sim.kamis_retail_reference_unit ?? '';
-  // "kg" → 원/kg; KAMIS retail units ("1포기", "10개") → 원 (1포기).
-  const per = unit === 'kg' ? '/kg' : unit ? ` (${unit})` : '';
+  if (p === null || p === undefined) return <p className="sim-ref">{RETAIL_LABEL} -</p>;
+  const perKg = sim.kamis_retail_reference_price_per_kg ?? null;
+  const notes = retailNotes(sim.item_name_ko, perKg !== null);
   return (
     <p className="sim-ref">
-      KAMIS 소매가 참고 {wonK(p)}
-      {per}
-      {sim.kamis_retail_reference_ym && ` (${sim.kamis_retail_reference_ym})`} · 판매가 칸은 직접 넣어요
+      {RETAIL_LABEL} ({retailMonth(sim.kamis_retail_reference_ym)}) {retailPrice(p, sim.kamis_retail_reference_unit, sim.base_unit)}
+      {perKg !== null && ` · ${wonK(perKg)}/kg`}
+      {notes.map((n) => (
+        <span className="sim-ref__note" key={n}>
+          {' '}
+          · {n}
+        </span>
+      ))}
     </p>
   );
 }
