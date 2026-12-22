@@ -27,7 +27,7 @@ import {
   type PriceIndexMonthlyResponse,
   type PricesMonthlyResponse,
 } from '../../src/components/charts';
-import { heatStep } from '../../src/components/charts/theme';
+import { PALETTE, heatStep } from '../../src/components/charts/theme';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const BASE = (env.BI04_API_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '');
@@ -58,6 +58,11 @@ const EXPECT = {
   c4: { bars: 48, na: 1 }, // 3 metrics × 16; 고추 growth is na
   // onset: MK02 interest-start cells (one per item with an onset week); onsetNa: 무 V03, 양파 V05 (one text cell each).
   c5: { price: 192, priceNa: 46, shipping: 128, onset: 14, onsetNa: 2 },
+  // Sourcing report season band (DESIGN §16.1, variant 'band'): 12 cells per item, no price row; same shipping and
+  // interest-start months as the calendar. onsetNa: no interest-start cell for 무 V03, 양파 V05.
+  c5band: { cells: 192, shipping: 128, onset: 14, onsetNa: 2 },
+  // 후보 비교 P1 (DESIGN §16.1): 16 items as 4 groups of 4 candidates; C3 4 rows and C4 4 bars × 3 metrics per group.
+  compare4: { groups: 4, heatRows: 16, bars: 48 },
   evidence: { charts: 32 }, // C1 (bs01) + C2 (bs02) per item
 };
 const BREAKS = [70, 85, 115, 130] as const; // fe #55 A안
@@ -292,6 +297,94 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
     }
     expect(bad).toEqual([]);
     expect({ price, priceNa, shipping, onset, onsetNa }).toEqual(EXPECT.c5);
+  });
+
+  it('C5 season band (sourcing report): shipping months and MK02 interest-start week, no price row', () => {
+    let n = 0;
+    let shipping = 0;
+    let onset = 0;
+    let onsetNa = 0;
+    const bad: string[] = [];
+    for (const d of data) {
+      const item = items.data.find((i) => i.item_id === d.id)!;
+      const period = { from: d.index.data.rows.at(-12)!.ym, to: d.index.data.rows.at(-1)!.ym };
+      const props = toSeasonalityCalendar(
+        { item, itemsMeta: items.meta, onset: d.onset.data, onsetMeta: d.onset.meta },
+        { variant: 'band', period },
+      );
+      const html = renderToStaticMarkup(<SeasonalityCalendar {...props} />);
+      const all = cells(html);
+      if (props.price !== null || !html.includes('fa-season--band') || all.some((x) => x['data-ym'] || x['data-row'])) bad.push(`${d.id} price row`);
+      if (all.length !== 12 || all.map((x) => Number(x['data-month'])).join() !== '1,2,3,4,5,6,7,8,9,10,11,12') bad.push(`${d.id} cells`);
+      n += all.length;
+
+      const s = item.shipping_season;
+      const want = new Set<number>();
+      if (s && s.status === 'available') {
+        if (s.season_type === 'year_round') for (let k = 1; k <= 12; k++) want.add(k);
+        else for (let k = s.season_start_month!; ; k = (k % 12) + 1) {
+          want.add(k);
+          if (k === s.season_end_month) break;
+        }
+      }
+      const got = new Set(all.filter((x) => x['data-shipping'] === 'true').map((x) => Number(x['data-month'])));
+      if (got.size !== want.size || [...want].some((k) => !got.has(k))) bad.push(`${d.id} shipping`);
+      shipping += got.size;
+
+      // Interest start: the API week as is, in the month of that week's Thursday; none when MK02 is na.
+      const o = d.onset.data;
+      const starts = all.filter((x) => x['data-onset'] === 'true');
+      if (o.status === 'na') {
+        if (starts.length !== 0) bad.push(`${d.id} onset na`);
+        else onsetNa++;
+      } else {
+        const year = Number(props.meta.asOf!.slice(0, 4));
+        const jan4 = Date.UTC(year, 0, 4);
+        const thursday = new Date(jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86_400_000 + ((o.onset_week! - 1) * 7 + 3) * 86_400_000);
+        const c = starts[0];
+        const cls = c?.['class'] ?? '';
+        const colour = c?.['data-shipping'] === 'true' ? cls.includes('fa-sb-both') : cls.includes('fa-sb-onset');
+        if (starts.length !== 1 || Number(c!['data-month']) !== thursday.getUTCMonth() + 1 || !(c!['title'] ?? '').includes(`ISO ${o.onset_week}주`) || !colour) {
+          bad.push(`${d.id} onset ${o.onset_week}`);
+        } else onset++;
+      }
+    }
+    expect(bad).toEqual([]);
+    expect({ cells: n, shipping, onset, onsetNa }).toEqual(EXPECT.c5band);
+  });
+
+  it('후보 비교 P1: 4 candidates keep chip order and 4 palette colours in C3 and C4', () => {
+    const dots = (html: string) => [...html.matchAll(/class="fa-dot" style="background:([^"]+)"/g)].map((m) => m[1]);
+    const colours = PALETTE.slice(0, 4);
+    let groups = 0;
+    let heatRows = 0;
+    let bars = 0;
+    const bad: string[] = [];
+    expect(new Set(colours).size).toBe(4);
+    for (let g = 0; g < data.length; g += 4) {
+      const group = data.slice(g, g + 4);
+      const ids = group.map((d) => d.id).join();
+      const heat = toPriceIndexHeatmap(group.map((d) => d.index));
+      if (heat.rows.map((r) => r.itemId).join() !== ids || heat.rows.map((r) => r.slot).join() !== '0,1,2,3') bad.push(`C3 ${ids}`);
+      if (dots(renderToStaticMarkup(<PriceIndexHeatmap {...heat} />)).join() !== colours.join()) bad.push(`C3 ${ids} colours`);
+      heatRows += heat.rows.length;
+      for (const [metric, resp] of [
+        ['growth_pct', (d: Item) => d.market],
+        ['interest_growth_yoy_rel_pct', (d: Item) => d.interest],
+        ['cv_pct', (d: Item) => d.volatility],
+      ] as const) {
+        const props = toCompareBar(
+          group.map((d) => ({ resp: resp(d), evidenceRows: d.evidence.data.rows })) as Parameters<typeof toCompareBar>[0],
+          metric,
+        );
+        if (props.bars.map((b) => b.itemId).join() !== ids || props.bars.map((b) => b.slot).join() !== '0,1,2,3') bad.push(`C4 ${metric} ${ids}`);
+        if (dots(renderToStaticMarkup(<CompareBar {...props} />)).join() !== colours.join()) bad.push(`C4 ${metric} ${ids} colours`);
+        bars += props.bars.length;
+      }
+      groups++;
+    }
+    expect(bad).toEqual([]);
+    expect({ groups, heatRows, bars }).toEqual(EXPECT.compare4);
   });
 
   it('evidence badge on C1 (bs01) and C2 (bs02) follows /evidence', () => {
