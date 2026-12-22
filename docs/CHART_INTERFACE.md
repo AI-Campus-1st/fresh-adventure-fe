@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Document | CHART_INTERFACE |
-| Version | 0.6 |
+| Version | 0.7 |
 | Status | DRAFT |
 | Document Owner | 김민지 |
 | Reviewer | 지혜인 (페이지 통합, J08b) |
 | Repository | `fresh-adventure-fe` |
 | Path | `docs/CHART_INTERFACE.md` |
-| Last Updated | 2026-12-16 |
+| Last Updated | 2026-12-22 |
 
 차트 컴포넌트(김민지)와 페이지(지혜인) 사이의 props 약속입니다(TEAM_ROLES §7.4, ROADMAP V02). 모양 규칙(색·축·툴팁·결측 표시 모양)은 [DESIGN](DESIGN.md) §7·§8을 따르고 여기서 다시 정하지 않습니다. 필드 이름은 API_SPEC v0.2(main #94)와 DATA_SPEC §5·§7(data)을 그대로 씁니다.
 
@@ -240,7 +240,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 
 - C3와 다른 차트로 둡니다(fe #19, 김민지 결정): C3는 품목 × 24개월 값 칸, C5는 1–12월 구간 표시라 props와 BI04 기준이 다릅니다. **가격 줄 `가격 (최근 12개월)`**: `/price-index/monthly` 24칸 중 최근 12개월(`ym` 마지막 12개)을 어댑터가 `month`대로 1–12월 칸에 놓습니다. 평균 내지 않고, 색 단계·빗금은 C3와 같으며(`breaks`, §5), 툴팁에 연·월을 보여 줍니다. 24개월 전체는 같은 화면 비즈니스 분석의 C3로 링크합니다. 히트맵을 통째로 두 번 그리지 않습니다(DESIGN §8.5, fe #27; 지혜인, fe #23).
 - 색(DESIGN v0.6 §8.5): 관심 시작 달 칸 = 두더지 갈색(`--onset` `#48413f`, 흰 글자) + 칸 안에 `weekLabel`, 툴팁에 `onsetDate`·ISO 주·기준. 출하 월 칸 = 연한 초록(`--fill-green`). 기호(▲ 등)만으로 표시하지 않습니다. 범례: `예년에 관심이 오르기 시작하는 주`, `출하되는 달`.
-- `variant: 'band'`(리포트 시즌 띠): 품목마다 12칸 한 줄. 초록 = 출하 월, 갈색 = 관심 시작 달, 겹치면 반반. 범례 3개. 칸 안 글자는 넣지 않고 툴팁만. **가격 줄은 넣지 않습니다**(`price = null`).
+- `variant: 'band'`(리포트 시즌 띠): 품목마다 12칸 한 줄. 초록 = 출하 월, 갈색 = 관심 시작 달, 겹치면 반반. 범례 3개. 칸 안 글자는 넣지 않고 툴팁만. **가격 줄은 넣지 않습니다**(`price = null`). 관심 시작 주가 없는 품목(무·양파, MK02 `na`)은 띠 바로 아래에 작은 회색 글자로 `관심 시작: 해마다 시작하는 때가 달라요` 한 줄(달력과 같은 문장, 빗금·경고 없음). 툴팁이 아니라 글자로 둬서 내려받은 리포트에도 남게 합니다(fe #64, 지혜인 결정). 이 품목은 범례에 관심 시작 항목이 없습니다.
 - 출하 줄: `/items`의 `shipping_season`(`season_type`, `season_start_month`, `season_end_month`)을 어댑터가 `months`로 펼칩니다. 해를 넘기는 시즌(딸기 12–5월, 감귤·단감 10–2월)도 1–12월 띠에 그대로 칠합니다. 연중 품목은 12칸 모두. 값 없음(고추)은 `-`와 `naReason`.
 - 관심 줄: MK02 `mk02_onset`(data #59 마트 표)의 `onset_week`, `GET /v1/items/{id}/onset`(be #22, API_SPEC v0.4 §2)으로 받습니다. `na` 행에도 `basis`가 오지만 어댑터는 쓰지 않습니다. `onsetMonth`·`onsetDate`·`weekLabel`은 어댑터가 정합니다: 기준 연도(`meta.as_of`의 연도)에서 그 ISO 주의 목요일 = `onsetDate`, 그 날짜가 든 달 = `onsetMonth`, 그 날짜의 일(day)로 `첫째`–`다섯째 주`(⌈일 ÷ 7⌉). 지수·곡선·높낮이는 그리지 않고 시작 시점 하나만(DESIGN §8.5).
 - 관심·출하 두 줄을 잇는 화살표나 문장은 넣지 않습니다(MARKETING_ANALYTICS §3).
@@ -317,3 +317,4 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
 | 0.4 | 2026-12-15 | DRAFT | §6 실제 API 대사 테스트(`tests/integration/bi04_reconcile.test.tsx`, data #81 지혜인 요청)와 차트별 기대값 표 (zip v4 마트: C1 1,120칸, C2 951값, C3 384/90, C4 48/1, C5 192/46·출하 128, 근거 32). 기본 주소는 Compose 백엔드 기본 포트 `8000`(지혜인 리뷰), 다른 포트는 `BI04_API_URL` |
 | 0.5 | 2026-12-15 | DRAFT | C2 월별 도매 가격 표시 규칙(fe #38, DESIGN §7 v0.7.1 fe #42): 1개월 빈칸을 같은 단위의 다른 품종 실제 값으로 점선 연결(`Point.filledFrom`, 툴팁·각주, 값을 모두 내준 품종 선은 그리지 않음; 평균으로 채우지 않음), 품종을 합쳐도 빈 달이 있으면 차트 대신 회색 문장(`sparseMonthlyPrice`, `SparsePriceNotice`, 배지 없음). §5 두 줄, §6 `data-filled-from`과 C2 기대값(이은 칸 6, 화면 24개월 조회 불가 6품목·이은 칸 2), §7 결정 2개 |
 | 0.6 | 2026-12-16 | DRAFT | C5 관심 시작 줄 연결: MK02 `GET /v1/items/{id}/onset`(be #22, API_SPEC v0.4). 페이지는 `/onset`을 기다렸다가 그리고, 실패하면 관심 줄 없이 한 줄 안내(§4 C5). §6 C5 기대값에 관심 시작 칸 14개·문장 줄 2개(무·양파) |
+| 0.7 | 2026-12-22 | DRAFT | C5 `variant: 'band'`: 관심 시작 주가 없는 품목(무·양파)은 띠 아래 회색 한 줄 `관심 시작: 해마다 시작하는 때가 달라요`(fe #64, 지혜인 결정 A안). BI04 띠 테스트(fe #65)에 이 문장 확인 추가 |

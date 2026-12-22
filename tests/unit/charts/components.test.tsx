@@ -403,6 +403,17 @@ describe('C5 SeasonalityCalendar', () => {
     expect(html).toContain('fa-season__cell fa-sb-both');
     expect(html).not.toContain('data-row="price"');
     expect(html).toContain('관심이 오르기 시작하는 달');
+    expect(html).not.toContain('fa-season__note');
+  });
+
+  it('band, interest na (무·양파): one grey line under the band, no interest-start cell (fe #64)', () => {
+    const html = renderToStaticMarkup(
+      <SeasonalityCalendar {...season} variant="band" price={null} interest={{ status: 'na', naReason: '예년 시작 주가 일정하지 않음' }} />,
+    );
+    expect(html).toContain('<p class="fa-season__note" title="예년 시작 주가 일정하지 않음" data-status="na">관심 시작: 해마다 시작하는 때가 달라요</p>');
+    expect(html).not.toContain('data-onset="true"');
+    expect(count(html, /data-shipping="true"/g)).toBe(6);
+    expect(html).not.toContain('관심이 오르기 시작하는 달');
   });
 });
 

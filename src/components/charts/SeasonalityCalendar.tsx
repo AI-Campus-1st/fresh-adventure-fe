@@ -1,6 +1,7 @@
 // C5 SeasonalityCalendar — 1–12 month calendar (CHART_INTERFACE §4 C5, DESIGN v0.6 §8.5).
 // calendar: rows 관심 시작 (when MK02 is connected) · 출하 · 가격 (최근 12개월, same cells and colours as C3).
-// band (sourcing report): one row of 12, lime = shipping month, brown = interest start month, half and half when both.
+// band (sourcing report): one row of 12, lime = shipping month, brown = interest start month, half and half when both;
+// no interest start (MK02 na) = one grey line under the band.
 // Only values already fixed are shown; nothing is computed here. No arrow or sentence links interest and shipping.
 
 import { DEFAULT_HEATMAP_BREAKS, INTEREST_NA_LABEL } from './adapters';
@@ -58,6 +59,13 @@ function Band(props: SeasonalityCalendarProps) {
           </tr>
         </tbody>
       </table>
+      {props.interest.status === 'na' && (
+        // No interest start (무·양파): one grey line under the band, same sentence as the calendar; no hatching or
+        // warning. Visible text, not a tooltip, so it stays in the downloaded report (fe #64, 지혜인).
+        <p className="fa-season__note" title={props.interest.naReason} data-status="na">
+          {`관심 시작: ${INTEREST_NA_LABEL}`}
+        </p>
+      )}
     </div>
   );
 }
