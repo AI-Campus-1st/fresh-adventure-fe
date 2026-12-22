@@ -19,7 +19,7 @@ import { costStart } from './labels';
 export interface DraftInput {
   /** Digits as typed, without commas; may hold other text, which the server rejects with a reason. */
   value: string;
-  /** Source text as shown in the select (for example 공급사 견적, 내 추정). */
+  /** Source text as shown in the select (for example 공급사 견적, 내 추정); '' until the MD picks one. */
   source: string;
   /** YYYY-MM-DD or ''. */
   checkedOn: string;
@@ -29,11 +29,13 @@ export interface DraftInput {
 
 export type Draft = Record<AssumptionName, DraftInput>;
 
+// Prices and fixed cost start with no source ("출처 선택"), so a guessed value is not kept as a surveyed one (fe #59,
+// 이선진). 예상 판매량 starts as 내 추정, the safe side (P1).
 const DEFAULT_SOURCE: Record<AssumptionName, string> = {
-  selling_price: '경쟁몰 조사',
-  purchase_price: '공급사 견적',
+  selling_price: '',
+  purchase_price: '',
   quantity: '내 추정',
-  fixed_cost: '견적',
+  fixed_cost: '',
   // Costs carry no source on screen (§5.1: recorded, not used by P1 or P7).
   commission_pct: '',
   shipping_cost: '',

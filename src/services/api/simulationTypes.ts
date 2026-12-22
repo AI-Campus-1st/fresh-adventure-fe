@@ -94,16 +94,18 @@ export interface SimNote {
 }
 
 /**
- * 판매가 참고값 (main issue #164, KAMIS 유통업체 소매가격). **Proposed, not served yet**: field names are 김민지's
- * proposal on #164 (2026-12-21) and wait for the data PR and API_SPEC §3.1. Kept optional so the screen shows "-"
- * until the backend sends them; if the names change, change them here only.
+ * 판매가 참고값 (main issue #164, KAMIS 유통업체 소매가격). **Not served yet**: names agreed in BUSINESS_ANALYTICS
+ * v0.13 §5.8 (main #169, 김한승); be adds them with API_SPEC §3.1 (12/28–12/29). Kept optional so the screen shows
+ * 준비 중 until the backend sends them.
  * Shown beside the selling-price input as a reference; never fills the input (CLAUDE.md, PTS §11.2).
  */
 export interface RetailReference {
   kamis_retail_reference_price?: number | null;
-  /** "kg" for g·kg items; KAMIS retail unit as is for 수박·사과·감귤·단감·배추·무 (for example "1포기", "10개"). */
+  /** "kg" for g·kg items; the KAMIS unit for 수박 and the seven piece or head items (for example "1개", "1포기", "10개"). */
   kamis_retail_reference_unit?: string | null;
   kamis_retail_reference_ym?: string | null;
+  /** Per kg from the weight the MD entered, for the seven piece or head items (BUSINESS_ANALYTICS v0.15 §5.5.1); null when not calculated. */
+  kamis_retail_reference_price_per_kg?: number | null;
 }
 
 export interface Simulation extends RetailReference {

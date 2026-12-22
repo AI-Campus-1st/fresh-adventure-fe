@@ -260,24 +260,51 @@ describe('SimInputs reference lines', () => {
   });
 
   it('says the retail reference is not ready while the API has no such field', () => {
-    expect(inputs(base)).toContain('KAMIS 소매가 참고 · 준비 중');
+    expect(inputs(base)).toContain('대형마트 등 유통업체 판매가 · 준비 중');
   });
 
-  it('shows "-" when the retail reference is null, and the value with the KAMIS unit when present', () => {
-    expect(inputs({ ...base, kamis_retail_reference_price: null })).toContain('KAMIS 소매가 참고 -');
-    const html = inputs({
-      ...base,
-      kamis_retail_reference_price: 2057,
-      kamis_retail_reference_unit: '1포기',
-      kamis_retail_reference_ym: '2026-11',
-    });
-    expect(html).toContain('KAMIS 소매가 참고 2,057원 (1포기) (2026-11)');
+  it('shows "-" when the retail reference is null', () => {
+    const html = inputs({ ...base, kamis_retail_reference_price: null });
+    expect(html).toContain('대형마트 등 유통업체 판매가 -');
+    expect(html).not.toContain('매장 판매가예요');
+  });
+
+  it('uses the BUSINESS_ANALYTICS §5.7 wording with the unit rules of §5.5.1', () => {
+    const r = { kamis_retail_reference_price: 2057, kamis_retail_reference_ym: '2026-11' };
+    const kg = inputs({ ...base, ...r, kamis_retail_reference_unit: 'kg' });
+    expect(kg).toContain('대형마트 등 유통업체 판매가 (KAMIS, 2026년 11월) 2,057원/kg');
+    expect(kg).toContain('매장 판매가예요. 온라인 판매가와 다를 수 있어요.');
+    expect(kg).not.toContain('1kg 판매가와 바로 비교할 수 없어요');
+
+    const cabbage = inputs({ ...base, ...r, item_name_ko: '배추', kamis_retail_reference_unit: '1포기' });
+    expect(cabbage).toContain('(KAMIS, 2026년 11월) 1포기 2,057원');
+    expect(cabbage).toContain('개·포기 단위 가격이라 1kg 판매가와 바로 비교할 수 없어요.');
+
+    const weighed = inputs({ ...base, ...r, item_name_ko: '배추', kamis_retail_reference_unit: '1포기', kamis_retail_reference_price_per_kg: 822.8 });
+    expect(weighed).toContain('1포기 2,057원 · 822.8원/kg');
+    expect(weighed).toContain('내가 넣은 무게로 계산한 1kg 가격이에요.');
+    expect(weighed).not.toContain('바로 비교할 수 없어요');
+
+    const melon = inputs({ ...base, ...r, item_name_ko: '수박', base_unit: 'count', kamis_retail_reference_unit: '1개' });
+    expect(melon).toContain('2,057원/개');
+    expect(melon).not.toContain('1kg 판매가와 바로 비교할 수 없어요');
+
+    const garlic = inputs({ ...base, ...r, item_name_ko: '마늘', kamis_retail_reference_unit: 'kg' });
+    expect(garlic).toContain('대형마트 판매가는 품종을 나누지 않아요.');
   });
 
   it('never fills the selling-price input from the reference price', () => {
     const empty: Draft = { ...draft, selling_price: { value: '', source: '경쟁몰 조사', checkedOn: '' } };
     const html = inputs({ ...base, kamis_retail_reference_price: 2057, kamis_retail_reference_unit: 'kg' }, empty);
     expect(html).toMatch(/id="in-selling_price"[^>]*value=""/);
+  });
+});
+
+describe('SimInputs source', () => {
+  it('starts with "출처 선택" until the MD picks a source (fe #59)', () => {
+    const html = inputs(base, { ...draft, selling_price: { value: '3000', source: '', checkedOn: '' } });
+    expect(html).toContain('<summary>출처 선택 · 확인 날짜 없음</summary>');
+    expect(html).toMatch(/<option value="" disabled="" selected="">출처 선택<\/option><option>경쟁몰 조사<\/option>/);
   });
 });
 
