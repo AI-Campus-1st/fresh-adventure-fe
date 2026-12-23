@@ -1,7 +1,7 @@
 // 후보 비교 (DESIGN §14.4): before two candidates are chosen the page asks for them and draws no table.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ComparePage, GRADE_PENDING, MAX_CANDIDATES, missingPriceMonths, ROWS, rowComparable } from '../../../src/pages/ComparePage';
+import { ComparePage, GRADE_PENDING, gradeShown, MAX_CANDIDATES, missingPriceMonths, ROWS, rowComparable } from '../../../src/pages/ComparePage';
 
 describe('후보 비교', () => {
   it('asks for at least two candidates and offers + 후보 추가 before any is chosen', () => {
@@ -55,5 +55,17 @@ describe('BI02 rules on the comparison table', () => {
     expect(GRADE_PENDING).toBe('명세 승인 전 · 경계 미확정');
     const graded = { ...(cand('2025-11') as object), grade: ok({ meta: { notes: ['API 문구'] } }) } as never;
     expect(tag([graded])).toEqual(['API 문구']);
+  });
+
+  it('after V4 inputs_only the grade row goes and its cells carry no badge (main #159 §6 (b), be #37)', () => {
+    const cohort = { display: 'inputs_only', display_reason: '등급과 종합점수는 표시하지 않아요' };
+    const hidden = {
+      ...(cand('2025-11') as object),
+      grade: ok({ data: { status: 'available', grade: null, score: null, na_reason: null, cohort }, meta: { notes: [] } }),
+    } as never;
+    expect(gradeShown([undefined])).toBeNull();
+    expect(gradeShown([undefined, hidden])).toEqual({ grade: false, score: false, reason: '등급과 종합점수는 표시하지 않아요' });
+    const cell = ROWS.find((r) => r.label === '소싱 등급')!.cell(hidden, undefined);
+    expect(renderToStaticMarkup(<>{cell.text}</>)).not.toContain('grade-');
   });
 });

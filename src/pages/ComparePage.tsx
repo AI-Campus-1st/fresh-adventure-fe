@@ -16,7 +16,7 @@ import {
 } from '../components/charts';
 import { PALETTE, PALETTE_SOFT } from '../components/charts/theme';
 import { useCandidates, type CandidateData } from '../features/compare/useCandidates';
-import { GradeBadge } from '../features/intel/GradeSection';
+import { GradeBadge, gradeView } from '../features/intel/GradeSection';
 import { EVIDENCE_LABEL, INDICATOR_LABEL, pct, shippingText, signedPct, tonnes } from '../features/intel/format';
 import { Pending, Section } from '../features/intel/Section';
 import { useApi } from '../hooks/useApi';
@@ -43,10 +43,22 @@ export function gradeNotes(cands: (CandidateData | undefined)[]): string[] {
 const dash = (note?: string | null): Cell => ({ text: '-', note: note ?? null });
 const wait: Cell = { text: '…' };
 
+/**
+ * The grade row's verdict once a candidate's grade has loaded (main #159 §6, be #37): `inputs_only` drops the row,
+ * `score_only` keeps it with the composite score and no badge. null while nothing has loaded (the row stays as before).
+ */
+export function gradeShown(cands: (CandidateData | undefined)[]): ReturnType<typeof gradeView> | null {
+  for (const c of cands) if (c?.grade.state === 'ok') return gradeView(c.grade.body.data.cohort);
+  return null;
+}
+
+const NF1 = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 function gradeCell(c: CandidateData | undefined): Cell {
   if (!c || c.grade.state === 'loading') return wait;
   if (c.grade.state === 'error') return dash('등급을 불러오지 못했어요');
   const g = c.grade.body.data;
+  if (!gradeView(g.cohort).grade) return g.score === null ? dash(g.na_reason) : { text: `종합 ${NF1.format(g.score)}` };
   if (g.status === 'na' || !g.grade) return { text: <GradeBadge grade={null} />, note: g.na_reason };
   return { text: <GradeBadge grade={g.grade} /> };
 }
@@ -77,8 +89,10 @@ interface Row {
 const marketPeriod: PeriodOf = (c) =>
   c.market.state === 'ok' ? `${c.market.body.data.recent_from}~${c.market.body.data.recent_to}` : null;
 
+const GRADE_ROW = '소싱 등급';
+
 export const ROWS: Row[] = [
-  { label: '소싱 등급', tag: gradeNotes, cell: (c) => gradeCell(c) },
+  { label: GRADE_ROW, tag: gradeNotes, cell: (c) => gradeCell(c) },
   {
     label: '거래 성장률 (12개월)',
     evidenceId: 'bs01',
@@ -160,7 +174,8 @@ const colStyle = (i: number) => ({ ['--c' as string]: PALETTE[i], ['--c-soft' as
 function naNotes(name: string, c: CandidateData | undefined): string[] {
   if (!c) return [];
   const out: string[] = [];
-  if (c.grade.state === 'ok' && c.grade.body.data.status === 'na') out.push(`${name} 소싱 등급 N/A: ${c.grade.body.data.na_reason ?? ''}`);
+  const gradeNa = c.grade.state === 'ok' && c.grade.body.data.status === 'na' && gradeView(c.grade.body.data.cohort).grade;
+  if (gradeNa && c.grade.state === 'ok') out.push(`${name} 소싱 등급 N/A: ${c.grade.body.data.na_reason ?? ''}`);
   else if (c.market.state === 'ok' && c.market.body.data.status === 'na') out.push(`${name} 거래 지표 N/A: ${c.market.body.data.na_reason ?? ''}`);
   if (c.interest.state === 'ok' && c.interest.body.data.rel_status === 'na') out.push(`${name} 지속 관심 N/A: ${c.interest.body.data.rel_na_reason ?? ''}`);
   if (c.vol.state === 'ok' && c.vol.body.data.status === 'na') out.push(`${name} 가격 변동성 N/A: ${c.vol.body.data.na_reason ?? ''}`);
@@ -236,7 +251,10 @@ export function ComparePage() {
     [ids, data],
   );
 
-  const notComparable = ROWS.filter((r) => !rowComparable(r, cands));
+  const shown = gradeShown(cands);
+  // inputs_only: no grade row at all (main #159 §6 (b)); the reason goes under the table.
+  const rows = shown && !shown.grade && !shown.score ? ROWS.filter((r) => r.label !== GRADE_ROW) : ROWS;
+  const notComparable = rows.filter((r) => !rowComparable(r, cands));
   const warns = [
     ...ids.flatMap((id) => naNotes(name(id), data[id])),
     ...notComparable.map((r) => `${r.label}: 후보끼리 기간이 달라 이 행은 비교할 수 없어요`),
@@ -322,7 +340,7 @@ export function ComparePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ROWS.map((r) => {
+                  {rows.map((r) => {
                     const ok = rowComparable(r, cands);
                     return (
                       <tr key={r.label} className={ok ? undefined : 'cmp-row--na'}>
@@ -356,8 +374,10 @@ export function ComparePage() {
               </table>
             </div>
             <p className="small muted">
-              급상승 관심 (2주)은 품목별 값이 준비 중이에요. 이번 주 급상승 품목은 AI 소싱 브리핑에서 볼 수 있어요. 소싱 등급은 등급을 받은 품목 안의
-              상대 위치이고, 명세 승인 전·경계 미확정 값이에요.
+              급상승 관심 (2주)은 품목별 값이 준비 중이에요. 이번 주 급상승 품목은 AI 소싱 브리핑에서 볼 수 있어요.{' '}
+              {shown && !shown.grade
+                ? `소싱 등급: ${shown.reason}.`
+                : '소싱 등급은 등급을 받은 품목 안의 상대 위치이고, 명세 승인 전·경계 미확정 값이에요.'}
             </p>
           </Section>
 

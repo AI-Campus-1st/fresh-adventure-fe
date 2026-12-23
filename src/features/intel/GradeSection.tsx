@@ -3,8 +3,10 @@
 // sits above the table. MK01 `rel_caution` is not shown here, only in 근거 보기 (main #119 D2), so flag reasons are
 // left out. Grade meaning belongs to PTS §8; the backend's notes ("명세 승인 전 · 경계 미확정") stay visible.
 // Shown before spec approval with the team's verbal OK (지혜인, 2026-12-16).
+// After V4 (main #159 §6 (b), be #37) `cohort.display` is `inputs_only`: no badge, no meaning, no composite score; the
+// reason (`display_reason`) takes the badge's place and the per-input table stays (DESIGN v0.7.14 §2.5).
 import type { Loaded } from '../../hooks/useApi';
-import type { GradeBody, GradeComponent, GradeDirection, GradeLevel } from '../../services/api/gradeTypes';
+import type { GradeBody, GradeCohort, GradeComponent, GradeDirection, GradeLevel } from '../../services/api/gradeTypes';
 import { EVIDENCE_LABEL, pct, period, signedPct } from './format';
 import { Pending } from './Section';
 
@@ -33,13 +35,31 @@ export const INPUT_NAME: Record<string, string> = {
   mk01_rel: '지속 관심 (3개월)',
 };
 
+/** Said when the backend hides the grade without sending a reason. */
+export const GRADE_HIDDEN = '등급과 종합점수는 표시하지 않아요';
+
+/** What the screen may show for a cohort (`display`, main #159 §6); an older backend without `display` means full. */
+export function gradeView(cohort: GradeCohort): { grade: boolean; score: boolean; reason: string | null } {
+  const d = cohort.display ?? 'full';
+  if (d === 'full') return { grade: true, score: true, reason: null };
+  return { grade: false, score: d === 'score_only', reason: cohort.display_reason || GRADE_HIDDEN };
+}
+
+/** Where the percentiles are read from: graded items before V4, compared items once the grade is hidden. */
+export function cohortLine(cohort: GradeCohort): string {
+  const n = cohort.cohort_size;
+  return gradeView(cohort).grade
+    ? `백분위 = 등급을 받은 품목 ${n}개 안의 위치 · 세 지표를 같은 비중으로 더해요 (${cohort.method_version})`
+    : `백분위 = 비교한 품목 ${n}개 안의 위치 · 지표마다 따로 본 위치예요 (${cohort.method_version})`;
+}
+
 export const DIRECTION_TEXT: Record<GradeDirection, string> = {
   higher_is_preferred: '높을수록 우선',
   lower_is_preferred: '낮을수록 우선',
 };
 
 /** Value as delivered: growth and relative interest with a sign, CV as a level. */
-function valueText(c: GradeComponent): string {
+export function valueText(c: GradeComponent): string {
   if (c.value === null) return '-';
   return c.input_id === 'bs02' ? pct(c.value) : signedPct(c.value);
 }
@@ -53,33 +73,37 @@ export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
   }
   const g = grade.body.data;
   const notes = grade.body.meta.notes;
-  const n = g.cohort.cohort_size;
+  const view = gradeView(g.cohort);
   const level = g.status === 'available' && g.grade ? g.grade : null;
 
   return (
     <div className="grade-sec">
-      <div className="grade__head">
-        <GradeBadge grade={level} large />
-        <div className="grade__meaning">
-          <b>{level ? GRADE_MEANING[level] : '근거 부족 — 등급 미발급'}</b>
-          {level && g.score !== null ? (
-            <span className="small muted">
-              종합 점수 {NF1.format(g.score)} / 100 · 세 지표 백분위의 평균
+      {view.grade ? (
+        <div className="grade__head">
+          <GradeBadge grade={level} large />
+          <div className="grade__meaning">
+            <b>{level ? GRADE_MEANING[level] : '근거 부족 — 등급 미발급'}</b>
+            {level && g.score !== null ? (
+              <span className="small muted">종합 점수 {NF1.format(g.score)} / 100 · 세 지표 백분위의 평균</span>
+            ) : (
+              <span className="small">{g.na_reason ?? '등급을 매길 근거가 부족해요.'}</span>
+            )}
+          </div>
+          {notes.map((t) => (
+            <span key={t} className="sim-label">
+              {t}
             </span>
-          ) : (
-            <span className="small">{g.na_reason ?? '등급을 매길 근거가 부족해요.'}</span>
-          )}
+          ))}
         </div>
-        {notes.map((t) => (
-          <span key={t} className="sim-label">
-            {t}
-          </span>
-        ))}
-      </div>
+      ) : (
+        <div className="grade__head grade__head--hidden" data-display={g.cohort.display}>
+          <span className="sim-label">{view.reason}</span>
+          {view.score && g.score !== null ? <span className="small muted">종합 점수 {NF1.format(g.score)} / 100</span> : null}
+          {g.status === 'na' ? <span className="small">{g.na_reason ?? '입력 지표가 모자라요.'}</span> : null}
+        </div>
+      )}
 
-      <p className="grade__cohort small muted">
-        백분위 = 등급을 받은 품목 {n}개 안의 위치 · 세 지표를 같은 비중으로 더해요 ({g.cohort.method_version})
-      </p>
+      <p className="grade__cohort small muted">{cohortLine(g.cohort)}</p>
       <div className="table-wrap">
         <table className="data-table grade-table">
           <thead>
@@ -112,7 +136,9 @@ export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
         </table>
       </div>
       <p className="small muted">
-        가격 변동성은 낮을수록 백분위가 높아요. 등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.
+        {view.grade
+          ? '가격 변동성은 낮을수록 백분위가 높아요. 등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.'
+          : '가격 변동성은 낮을수록 백분위가 높아요. 백분위는 점수나 순위가 아니고, 구매 추천도 아니에요.'}
       </p>
     </div>
   );

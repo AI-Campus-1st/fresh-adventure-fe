@@ -8,6 +8,12 @@ export type GradeInputId = 'bs01' | 'bs02' | 'mk01_rel';
 export type GradeDirection = 'higher_is_preferred' | 'lower_is_preferred';
 /** PTS §8.2 presentation scheme (be #32). No grade → `status: 'na'`. */
 export type GradeLevel = 'S' | 'A' | 'B' | 'C' | 'D';
+/**
+ * What the API may show after V4 (main #159 §6, be #37): `inputs_only` = (b), no grade and no composite score, the input
+ * metrics and per-input percentiles stay; `score_only` = (a), no grade; `full` = everything. Missing on older backends
+ * (before be #37), which means `full`.
+ */
+export type GradeDisplay = 'inputs_only' | 'score_only' | 'full';
 
 export interface GradeComponent {
   input_id: GradeInputId;
@@ -33,6 +39,9 @@ export interface GradeFlag {
 
 export interface GradeCohort {
   method_version: string;
+  display?: GradeDisplay;
+  /** Plain Korean for screens when something is hidden; null when `full`. */
+  display_reason?: string | null;
   status: 'graded' | 'insufficient_cohort';
   cohort_size: number;
   min_cohort: number;
