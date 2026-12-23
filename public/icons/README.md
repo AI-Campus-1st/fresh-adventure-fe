@@ -9,6 +9,7 @@
 | `abacus.png` | 도입 검토 |
 | `package.png` | 즐겨찾기 · 리포트 |
 | `spiral_notepad.png` | 기록 |
+| `speech_balloon.png` | 기록 › 대화 |
 | `gem_stone.png` | 구역: 소싱 등급 |
 | `bar_chart.png` | 구역: 비즈니스 분석 |
 | `megaphone.png` | 구역: 마케팅 분석 |

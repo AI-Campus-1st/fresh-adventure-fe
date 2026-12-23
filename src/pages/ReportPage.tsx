@@ -4,10 +4,12 @@
 // - 마케팅 분석: a season band per item from today's /items and /onset, one legend and caption under them;
 // - `근거 상태` column from each item's GET /evidence.
 // Both use today's data, so when it is newer than the report (`meta.as_of`), the page says so (REFRESHED_NOTE).
-// AI02 records (fe #64, [Proposed] shape, 김한승 07:04): `mode: "draft"` → 초안 (구성안) + 리포트 생성하기,
+// AI02 records (API_SPEC 0.7 §3.4, be #35; shape agreed on fe #64): `mode: "draft"` → 초안 (구성안) + 리포트 생성하기,
 // `mode: "report"` → the 10 numbered sections (ReportDoc). AI01 records (`question`) keep the answer layout.
 // A record still queued or running is polled every 1.5 s, so a report opened right after 리포트 생성하기 fills in.
-import { useEffect, useMemo, useState } from 'react';
+// On a completed draft or report: 수정 메모 — drag a sentence or write a memo on the whole document, collect them in the
+// basket, and send them as 메모 반영 (API_SPEC 0.7 §3.4) → a new draft or report of the same mode, opened at once.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toHash } from '../app/router';
 import type { EvidenceResponse, ItemsResponse } from '../components/charts';
 import { useApi, useApiMany, type Loaded } from '../hooks/useApi';
@@ -24,6 +26,12 @@ import {
   reportTitle,
 } from '../features/report/reportLogic';
 import { AI_LABEL, Answer, Exploring } from '../features/research/ResearchView';
+import { GemButton } from '../features/favorites/GemButton';
+import { useFavorites } from '../features/favorites/favorites';
+import { MemoLayer } from '../features/memo/MemoLayer';
+import { saveMemos } from '../features/memo/memoLogic';
+import { PARENT_MISSING } from '../features/research/runResearch';
+import { startRevision } from '../features/research/startDraft';
 import type { ResearchRequest, ResearchResponse, ResearchStartResponse } from '../services/api/researchTypes';
 import '../features/intel/intel.css';
 import '../features/research/research.css';
@@ -68,9 +76,15 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
   const report = useReport(researchId);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const [revising, setRevising] = useState(false);
+  const [reviseError, setReviseError] = useState<string | null>(null);
+  const docRef = useRef<HTMLDivElement>(null);
+  const favorites = useFavorites();
   useEffect(() => {
     setGenerating(false);
     setGenerateError(null);
+    setRevising(false);
+    setReviseError(null);
   }, [researchId]);
   const items = useApi<ItemsResponse>('/items');
   const data = report.state === 'ok' ? report.body.data : null;
@@ -97,7 +111,7 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
 
   const d = report.body.data;
   const generate = () => {
-    // [Proposed] request body (fe #64 question 1): changes with 김한승's answer.
+    // API_SPEC 0.7 §3.4 (be #35): `question` and `item_ids` come from the parent draft.
     const body: ResearchRequest = { mode: 'report', parent_research_id: d.research_id };
     setGenerating(true);
     setGenerateError(null);
@@ -110,6 +124,25 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
         setGenerateError(`리포트를 만들지 못했어요. (${e instanceof Error ? e.message : String(e)})`);
       });
   };
+  const revise = (notes: string[]) => {
+    setRevising(true);
+    setReviseError(null);
+    startRevision(d.research_id, notes)
+      .then((id) => {
+        saveMemos(d.research_id, []);
+        window.location.hash = toHash('report', id);
+      })
+      .catch((e: unknown) => {
+        setRevising(false);
+        setReviseError(
+          e instanceof ApiError && e.code === 'research_not_found'
+            ? PARENT_MISSING
+            : `메모를 반영하지 못했어요. (${e instanceof Error ? e.message : String(e)})`,
+        );
+      });
+  };
+  const canFavorite = d.state === 'completed' && d.mode === 'report' && !!d.result?.report;
+  const canRevise = d.state === 'completed' && !!d.result && (d.mode === 'draft' || d.mode === 'report');
   const reportAsOf = report.body.meta.as_of;
   const currentAsOf = items.state === 'ok' ? items.body.meta.as_of : null;
   const refreshed = refreshedSince(reportAsOf, currentAsOf);
@@ -119,6 +152,7 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
     </p>
   ) : null;
   const itemName = (id: string) => (items.state === 'ok' ? items.body.data.find((x) => x.item_id === id)?.item_name_ko : undefined);
+  const title = reportTitle({ ...d, reportTitle: d.result?.report?.title }, d.item_ids[0] ? itemName(d.item_ids[0]) : undefined);
   const evOf = (id: string | null) => {
     if (!id) return null;
     const r = evidence.get(`/items/${encodeURIComponent(id)}/evidence`);
@@ -133,7 +167,15 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
       <header className="rp-head">
         <div>
           <h1 className="rp-title">
-            {reportTitle({ ...d, reportTitle: d.result?.report?.title }, d.item_ids[0] ? itemName(d.item_ids[0]) : undefined)}
+            {title}
+            {/* 즐겨찾기: completed reports only, never drafts (DESIGN §6). */}
+            {canFavorite && (
+              <GemButton
+                className="title-star"
+                on={favorites.has(d.research_id)}
+                onToggle={() => favorites.toggle({ research_id: d.research_id, title, question: d.question })}
+              />
+            )}
           </h1>
           <p className="sub">
             <span className="sim-label">{AI_LABEL}</span> 작성 {dateTimeText(d.created_at)}
@@ -145,7 +187,8 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
           </p>
         )}
       </header>
-      {d.notes && d.notes.length > 0 && (
+      {/* Drafts and reports show their memos in the cream box (ReportIntro); AI01 answers keep this block. */}
+      {d.notes && d.notes.length > 0 && d.mode !== 'draft' && d.mode !== 'report' && (
         <section className="rs-block rp-notes">
           <h3>반영한 메모</h3>
           <ul>
@@ -155,34 +198,52 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
           </ul>
         </section>
       )}
-      {d.state === 'queued' || d.state === 'running' ? (
-        d.mode === 'report' ? (
-          <Exploring trace={d.trace} title="리포트를 작성하고 있어요…" note="초안 구성대로 10개 섹션의 내용을 채우고 있어요." />
+      <div ref={docRef}>
+        {d.state === 'queued' || d.state === 'running' ? (
+          d.mode === 'report' ? (
+            <Exploring trace={d.trace} title="리포트를 작성하고 있어요…" note="초안 구성대로 10개 섹션의 내용을 채우고 있어요." />
+          ) : d.mode === 'draft' ? (
+            <Exploring
+              trace={d.trace}
+              title="리포트 초안을 만들고 있어요…"
+              note="질문에 맞는 지표를 찾고 10개 섹션 구성을 짜고 있어요. 30초쯤 걸려요."
+            />
+          ) : (
+            <Exploring trace={d.trace} note="질문을 해석하고 있어요. 끝나면 여기에 바로 보여요." />
+          )
+        ) : d.state === 'completed' && d.mode === 'draft' && d.result?.outline ? (
+          <OutlineView data={d} onGenerate={generate} generating={generating} generateError={generateError} />
+        ) : d.state === 'completed' && d.mode === 'report' && d.result?.report ? (
+          <ReportDoc
+            data={d}
+            items={items}
+            status={(e) => evidenceStatusCell(e, evOf(e.item_id))}
+            evidenceFooter={<p className="muted small">{STATUS_NOW_NOTE}</p>}
+            refreshedLine={refreshedLine}
+          />
         ) : (
-          <Exploring trace={d.trace} note="질문을 해석하고 있어요. 끝나면 여기에 바로 보여요." />
-        )
-      ) : d.state === 'completed' && d.mode === 'draft' && d.result?.outline ? (
-        <OutlineView data={d} onGenerate={generate} generating={generating} generateError={generateError} />
-      ) : d.state === 'completed' && d.mode === 'report' && d.result?.report ? (
-        <ReportDoc
-          data={d}
-          items={items}
-          status={(e) => evidenceStatusCell(e, evOf(e.item_id))}
-          evidenceFooter={<p className="muted small">{STATUS_NOW_NOTE}</p>}
-          refreshedLine={refreshedLine}
-        />
-      ) : (
-        <Answer
-          data={d}
-          afterCandidates={<ReportBands itemIds={itemIds} items={items} asOfLine={refreshedLine} />}
-          status={(e) => evidenceStatusCell(e, evOf(e.item_id))}
-          evidenceFooter={
-            <>
-              <p className="muted small">{STATUS_NOW_NOTE}</p>
-              {/* The refreshed line goes under the season bands (DESIGN §14.6); here only when there are no bands. */}
-              {itemIds.length === 0 && refreshedLine}
-            </>
-          }
+          <Answer
+            data={d}
+            afterCandidates={<ReportBands itemIds={itemIds} items={items} asOfLine={refreshedLine} />}
+            status={(e) => evidenceStatusCell(e, evOf(e.item_id))}
+            evidenceFooter={
+              <>
+                <p className="muted small">{STATUS_NOW_NOTE}</p>
+                {/* The refreshed line goes under the season bands (DESIGN §14.6); here only when there are no bands. */}
+                {itemIds.length === 0 && refreshedLine}
+              </>
+            }
+          />
+        )}
+      </div>
+      {canRevise && (
+        <MemoLayer
+          scope={docRef}
+          researchId={d.research_id}
+          kind={d.mode === 'draft' ? '초안' : '리포트'}
+          onSend={revise}
+          busy={revising}
+          error={reviseError}
         />
       )}
     </article>

@@ -1,0 +1,25 @@
+/* 수정 메모 (DESIGN §6 `.memo-float`; prototype-v2 v2.css). v0.7: memo button and chips in mole brown, quotes in yellow,
+   the basket button like the primary button (lime-300 + mole-700 text + 2px shadow, §2). */
+.memo-fab { position: fixed; z-index: 75; border: 0; background: var(--mole-700); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: var(--radius-pill); cursor: pointer; box-shadow: 0 4px 14px rgba(15, 23, 42, .25); }
+.memo-pop { position: fixed; z-index: 76; width: 320px; background: #fff; border: 1px solid var(--border-strong); border-radius: 14px; padding: 12px; box-shadow: 0 10px 30px rgba(15, 23, 42, .2); display: flex; flex-direction: column; gap: 8px; }
+.mq { display: block; font-size: 12.5px; color: var(--text-2); background: #fefce8; border-left: 3px solid #fcd34d; padding: 4px 8px; border-radius: 4px; overflow-wrap: anywhere; }
+.mq-all { background: var(--cream-50); border-left-color: var(--mole-700); color: var(--mole-700); font-weight: 600; }
+.memo-pop textarea, .basket-panel textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; background: #fff; box-sizing: border-box; }
+.mp-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.memo-basket { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.basket-btn { border: 0; background: var(--lime-300); color: var(--mole-700); font: inherit; font-weight: 700; padding: 10px 18px; border-radius: var(--radius-pill); cursor: pointer; box-shadow: 0 2px 0 #93c38b, 0 6px 18px rgba(15, 23, 42, .12); }
+.basket-btn:hover { background: #aed9a2; }
+.basket-btn b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: #fff; color: var(--mole-700); margin-left: 4px; font-size: 12px; }
+.basket-panel { width: min(380px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 14px; box-shadow: 0 12px 34px rgba(15, 23, 42, .18); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.bp-head { display: flex; flex-direction: column; gap: 2px; }
+.bp-general { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--cream-50); border-radius: 10px; }
+.bp-general .btn { align-self: flex-end; }
+.bp-list { margin: 0; padding-left: 18px; display: grid; gap: 10px; }
+.bp-list li { display: flex; flex-direction: column; gap: 4px; }
+.bp-list .link-x { align-self: flex-end; border: 0; background: none; color: #b91c1c; font-size: 12px; cursor: pointer; }
+.bp-actions { display: flex; gap: 8px; align-items: stretch; }
+.bp-send { flex: 1; justify-content: center; }
+.btn.sm { padding: 5px 12px; font-size: 12.5px; }
+@media print { .memo-float { display: none !important; } }
+.memo-applied { margin: 0; padding-left: 16px; display: grid; gap: 6px; }
+.memo-applied .mq { display: inline; padding: 0 4px; }

@@ -8,6 +8,7 @@ import { IntelPage } from '../pages/IntelPage';
 import { ComparePage } from '../pages/ComparePage';
 import { ReviewPage } from '../pages/ReviewPage';
 import { FavoritesPage } from '../pages/FavoritesPage';
+import { ChatPage } from '../pages/ChatPage';
 import { HistoryPage } from '../pages/HistoryPage';
 import { ReportPage } from '../pages/ReportPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
@@ -26,6 +27,8 @@ function Screen({ route }: { route: Route }) {
       return <FavoritesPage />;
     case 'history':
       return <HistoryPage />;
+    case 'chat':
+      return <ChatPage convId={route.itemId} />;
     case 'report':
       return <ReportPage researchId={route.itemId} />;
     default:

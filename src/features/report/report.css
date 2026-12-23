@@ -44,3 +44,41 @@
 .rp-grades li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 @media (max-width: 600px) { .rp-intro > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 .rp-sec[data-section="risks"] .caution:last-of-type { margin-bottom: 14px; }
+
+/* 기록 › 대화 (DESIGN §6 `.rep-row`, prototype-v2 v2.css·mascot.css): report rows as cards, drafts dashed, the gem on the
+   right of finished reports. Done = lime, draft = the amber of `.demo-tag`, busy = neutral. */
+.crumb { margin: 0 0 6px; font-size: 13px; color: var(--text-2); }
+.crumb a { color: var(--text-2); text-decoration: none; }
+.crumb a:hover { text-decoration: underline; }
+.chat-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
+.dotsep { color: var(--text-3); }
+.stat-chip, .rep-state { font-size: 12px; font-weight: 700; border-radius: var(--radius-pill); border: 1px solid; white-space: nowrap; }
+.stat-chip { padding: 1px 9px; font-weight: 600; }
+.stat-chip.done, .rep-state.done { color: var(--mole-700); background: var(--lime-100); border-color: var(--lime-300); }
+.stat-chip.draft, .rep-state.draft { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+.rep-rows { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; gap: 10px; }
+.rep-row { position: relative; }
+.rep-link { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 14px; padding: 14px 16px 14px 20px; border-radius: 16px; text-decoration: none; color: var(--text); background: #fff; border: 1px solid var(--border); transition: border-color .15s, box-shadow .15s; }
+.rep-link:hover { border-color: var(--lime-500); box-shadow: 0 4px 14px rgba(72, 65, 63, .08); }
+.st-draft .rep-link { border-style: dashed; border-color: var(--border-strong); background: #fcfcfa; }
+.rep-row.has-star .rep-link { padding-right: 54px; }
+.rep-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rep-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rep-name { font-size: 15px; color: var(--mole-700); }
+.rep-sub { font-size: 15px; color: var(--text); }
+.rep-q { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-3); }
+.rep-thread { color: var(--mole-700); font-weight: 600; }
+.rep-thread.first { color: var(--text-3); font-weight: 500; }
+.rep-state { padding: 3px 10px; display: inline-flex; align-items: center; gap: 6px; }
+.rep-state.busy, .rep-state.failed { color: var(--text-2); background: var(--cream-50); border-color: var(--border); }
+.rep-go { color: var(--text-3); font-size: 20px; }
+.row-star { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+@media (max-width: 640px) { .rep-link { grid-template-columns: minmax(0, 1fr); } .rep-go { display: none; } .row-star { top: 14px; transform: none; } }
+
+/* 기록 전체 보기: conversations table (prototype-v2 screenHistory). */
+.hist-search { display: block; max-width: 420px; margin: 0 0 12px; }
+.hist-search input { width: 100%; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: 10px; font: inherit; box-sizing: border-box; }
+.hist-conv a { font-weight: 700; color: var(--mole-700); text-decoration: none; overflow-wrap: anywhere; }
+.hist-conv a:hover { text-decoration: underline; }
+.hist-conv .small { margin-top: 2px; color: var(--text-2); }
