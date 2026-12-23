@@ -124,3 +124,47 @@ export interface EvidenceRow {
   evidence_note: string | null; // the backend always sends a string
 }
 export type EvidenceResponse = ApiEnvelope<ItemRef & { rows: EvidenceRow[]; units: ApiUnits }>;
+
+// SG01 sourcing grade (C6 GradeRadar): GET /v1/items/{id}/grade and GET /v1/grades. [Proposed] in be
+// (app/schemas/grade.py, main `6d68cbf`); not in API_SPEC yet (CHART_INTERFACE §7, fe #72). Only the fields the
+// adapter reads; the backend also sends grade, score, na_codes, field, direction and the cohort settings.
+export type GradeInputId = 'bs01' | 'bs02' | 'mk01_rel';
+
+export interface ApiRange {
+  from: string; // 'YYYY-MM' for these three inputs
+  to: string;
+}
+
+export interface GradeComponentApi {
+  input_id: GradeInputId;
+  value: number | null;
+  status: ApiStatus;
+  na_reason: string | null;
+  percentile: number | null; // 0–100, one decimal, already turned so that higher = preferred (be grade.py 3)
+  period: ApiRange | null;
+  compared_with: ApiRange | null;
+  evidence_status: string | null;
+  source: string | null;
+  fetched_at: string | null;
+}
+
+export interface GradeFlagApi {
+  input_id: GradeInputId;
+  kind: 'partial_evidence' | 'caution';
+  reason: string | null;
+}
+
+export interface ItemGradeApi extends ItemRef {
+  status: ApiStatus;
+  na_reason: string | null; // reasons joined with ' · '
+  components: GradeComponentApi[];
+  flags: GradeFlagApi[];
+}
+
+export interface GradeCohortApi {
+  status: 'graded' | 'insufficient_cohort';
+  cohort_size: number;
+}
+
+export type ItemGradeResponse = ApiEnvelope<ItemGradeApi & { cohort: GradeCohortApi; units: ApiUnits }>;
+export type GradesResponse = ApiEnvelope<{ cohort: GradeCohortApi; items: ItemGradeApi[]; units: ApiUnits }>;
