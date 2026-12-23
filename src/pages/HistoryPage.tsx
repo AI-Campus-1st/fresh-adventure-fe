@@ -1,49 +1,70 @@
-// 기록 (DESIGN §13.1): AI 소싱 runs saved by the backend (GET /v1/reports, AI02 be #34), newest first. Each row opens
-// the report (#/report/{research_id}). `더 보기` asks for the next page with the opaque `next_cursor`.
-import { useEffect, useState } from 'react';
+// 기록 전체 보기 (DESIGN §13.1·§14.6; prototype-v2 `screenHistory`): the conversations, latest change first, as a table —
+// the question (opens the 대화 screen), the newest report in it, how many reports (drafts), and the latest date — with a
+// search box over the questions. Conversations are grouped from GET /v1/reports (layouts/conversations.ts, the latest 100
+// records) until there is a conversation API. Not here yet: 이름 바꾸기 and 삭제.
+import { useState } from 'react';
 import { EmptyScene } from '../components/common/EmptyScene';
 import { PageHead } from '../components/common/PageHead';
 import { toHash } from '../app/router';
-import type { ItemsResponse } from '../components/charts';
-import { useApi } from '../hooks/useApi';
-import { apiGet } from '../services/api/client';
-import { MODE_TAG, dateTimeText, reportTitle, summaryState } from '../features/report/reportLogic';
-import type { ReportListResponse, ReportSummary } from '../services/api/researchTypes';
+import { dateTimeText } from '../features/report/reportLogic';
+import type { Conversation } from '../layouts/conversations';
+import { useConversations } from '../layouts/useConversations';
 import '../features/intel/intel.css';
 import '../features/report/report.css';
 
-export const PAGE_SIZE = 20;
+/** Conversations whose question contains the search text (spaces ignored at the ends). */
+export function filterConvs(convs: Conversation[], q: string): Conversation[] {
+  const t = q.trim();
+  return t ? convs.filter((c) => c.title.includes(t) || c.entries.some((e) => e.question?.includes(t))) : convs;
+}
+
+export function HistoryTable({ convs }: { convs: Conversation[] }) {
+  return (
+    <div className="table-wrap">
+      <table className="data-table" data-testid="history-list">
+        <thead>
+          <tr>
+            <th scope="col">대화</th>
+            <th scope="col" className="num">
+              리포트
+            </th>
+            <th scope="col">최근</th>
+          </tr>
+        </thead>
+        <tbody>
+          {convs.map((c) => {
+            const newest = c.entries[0];
+            const drafts = c.entries.filter((e) => e.draft).length;
+            return (
+              <tr key={c.id}>
+                <td className="hist-conv">
+                  <a href={toHash('chat', c.id)}>{c.title}</a>
+                  {newest && (
+                    <div className="small">
+                      최근 {newest.draft ? '[초안] ' : ''}
+                      {newest.name}
+                      {newest.busy ? ' · 만드는 중' : ''}
+                    </div>
+                  )}
+                </td>
+                <td className="num">
+                  {c.entries.length}개 (초안 {drafts})
+                </td>
+                <td className="nowrap">{dateTimeText(c.updated)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export function HistoryPage() {
-  const first = useApi<ReportListResponse>(`/reports?limit=${PAGE_SIZE}`);
-  const items = useApi<ItemsResponse>('/items');
-  const [more, setMore] = useState<ReportSummary[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (first.state === 'ok') {
-      setMore([]);
-      setCursor(first.body.data.next_cursor);
-    }
-  }, [first]);
-
-  const loadMore = () => {
-    if (!cursor) return;
-    setLoadingMore(true);
-    setMoreError(null);
-    apiGet<ReportListResponse>(`/reports?limit=${PAGE_SIZE}&cursor=${encodeURIComponent(cursor)}`)
-      .then((b) => {
-        setMore((m) => [...m, ...b.data.items]);
-        setCursor(b.data.next_cursor);
-      })
-      .catch((e: unknown) => setMoreError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setLoadingMore(false));
-  };
-
+  const { convs, error } = useConversations('history');
+  const [q, setQ] = useState('');
   const head = <PageHead icon="spiral_notepad.png" title="기록" description="AI 소싱에서 시작한 대화와 그 대화에서 만든 리포트예요." />;
-  if (first.state === 'loading' || first.state === 'idle') {
+  if (convs === null) {
     return (
       <>
         {head}
@@ -51,18 +72,17 @@ export function HistoryPage() {
       </>
     );
   }
-  if (first.state === 'error') {
+  if (error && convs.length === 0) {
     return (
       <>
         {head}
         <p className="load-error" role="alert">
-          기록을 불러오지 못했어요. ({first.message})
+          기록을 불러오지 못했어요. ({error})
         </p>
       </>
     );
   }
-  const rows = [...first.body.data.items, ...more];
-  if (!rows.length) {
+  if (convs.length === 0) {
     return (
       <>
         {head}
@@ -72,42 +92,15 @@ export function HistoryPage() {
       </>
     );
   }
-  const name = (id: string) => (items.state === 'ok' ? (items.body.data.find((x) => x.item_id === id)?.item_name_ko ?? id) : id);
+  const shown = filterConvs(convs, q);
   return (
     <>
       {head}
-      <ul className="hist-list" data-testid="history-list">
-        {rows.map((r) => (
-          <li key={r.research_id} className="hist-row">
-            <span className="hist-head">
-              {MODE_TAG[r.mode] && (
-                <span className="hist-tag" data-mode={r.mode}>
-                  {MODE_TAG[r.mode]}
-                </span>
-              )}
-              <a className="hist-title" href={toHash('report', r.research_id)}>
-                {reportTitle(r, r.item_ids[0] ? name(r.item_ids[0]) : undefined)}
-              </a>
-            </span>
-            <span className="hist-meta">
-              {dateTimeText(r.created_at)} · {summaryState(r)}
-              {/* A report's parent is its draft (리포트 생성하기), not a memo revision. */}
-              {r.parent_research_id && (r.mode === 'question' || r.mode === 'draft') ? ' · 메모 반영' : ''}
-              {r.item_ids.length > 0 ? ` · ${r.item_ids.map(name).join(', ')}` : ''}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {cursor && (
-        <button type="button" className="btn hist-more" onClick={loadMore} disabled={loadingMore}>
-          {loadingMore ? '불러오는 중…' : '더 보기'}
-        </button>
-      )}
-      {moreError && (
-        <p className="load-error" role="alert">
-          다음 기록을 불러오지 못했어요. ({moreError})
-        </p>
-      )}
+      <label className="hist-search">
+        <span className="sr-only">대화 검색</span>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="질문으로 찾기" />
+      </label>
+      {shown.length ? <HistoryTable convs={shown} /> : <p className="rs-msg">찾는 대화가 없어요.</p>}
     </>
   );
 }

@@ -44,7 +44,10 @@ describe('groupConversations', () => {
       ['r2', '리포트 2', []],
       ['r1', '리포트 1', ['d1']],
     ]);
-    expect(b!.entries).toEqual([{ id: 'd3', name: '리포트 1', draft: true, busy: true, merged: [], done: false }]);
+    expect(b!.entries).toMatchObject([{ id: 'd3', name: '리포트 1', draft: true, busy: true, merged: [], done: false, revisedFrom: null }]);
+    // `↳ 리포트 k에서 수정`: r2 from r1's row, d2 from d1 (shown as 리포트 1).
+    expect(a!.entries.map((e) => [e.name, e.revisedFrom])).toEqual([['리포트 3', '리포트 1'], ['리포트 2', '리포트 1'], ['리포트 1', null]]);
+    expect(a!.started).toBe('2026-12-23T01:00:00Z');
   });
 
   it('starts a new conversation when the parent is not in the list, and names AI01 answers 답변 n', () => {
@@ -75,9 +78,9 @@ describe('SideHistoryList', () => {
     expect(html).not.toContain('#/report/d3"><span');
   });
 
-  it('follows the folded state the user chose, links the title to the newest record, and spins while one is made', () => {
+  it('follows the folded state the user chose, links the title to the 대화 screen, and spins while one is made', () => {
     const html = render(null, { d3: true });
-    expect(html).toContain('href="#/report/d2" title="봄 과일"');
+    expect(html).toContain('href="#/chat/d1" title="봄 과일"');
     expect(html).toContain('<span class="spin" aria-label="만드는 중"></span><span>[초안] 리포트 1</span>');
     expect(html).not.toContain('#/report/r1');
   });

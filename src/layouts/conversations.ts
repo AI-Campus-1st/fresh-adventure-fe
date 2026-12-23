@@ -15,6 +15,11 @@ export interface ConvEntry {
   merged: string[];
   /** completed: the record can give a subtitle. */
   done: boolean;
+  question: string | null;
+  createdAt: string;
+  state: ReportSummary['state'];
+  /** The row this one was revised from with memos (`↳ 리포트 k에서 수정`); null for the first question's row. */
+  revisedFrom: string | null;
 }
 
 export interface Conversation {
@@ -25,6 +30,8 @@ export interface Conversation {
   updated: string;
   /** Newest first, like prototype-v2. */
   entries: ConvEntry[];
+  /** When the first record was made (ISO). */
+  started: string;
 }
 
 /** True when the row stands for the record `id` (itself, or the draft it was made from). */
@@ -71,6 +78,9 @@ export function groupConversations(rows: readonly ReportSummary[]): Conversation
       no.set(r.research_id, k);
       const word = r.mode === 'draft' || r.mode === 'report' ? '리포트' : r.mode === 'item_interpretation' ? 'AI 해석' : '답변';
       const merged = r.mode === 'report' && parent && madeFrom.get(parent.research_id) === r.research_id ? [parent.research_id] : [];
+      // A memo revision points at its parent; a report made from a draft takes the draft's origin.
+      const origin = merged.length ? parent?.parent_research_id : r.parent_research_id;
+      const from = origin && byId.has(origin) ? origin : null;
       return {
         id: r.research_id,
         name: `${word} ${k}`,
@@ -78,14 +88,22 @@ export function groupConversations(rows: readonly ReportSummary[]): Conversation
         busy: r.state === 'queued' || r.state === 'running',
         merged,
         done: r.state === 'completed',
+        question: r.question,
+        createdAt: r.created_at,
+        state: r.state,
+        revisedFrom: from,
       };
     });
+    // Point `revisedFrom` at the row name (a hidden draft is its report's row).
+    const rowOf = (id: string) => all.find((e) => e.id === id && !madeFrom.has(e.id)) ?? all.find((e) => e.merged.includes(id));
+    for (const e of all) e.revisedFrom = e.revisedFrom ? (rowOf(e.revisedFrom)?.name ?? null) : null;
     const entries = all.filter((e) => !madeFrom.has(e.id));
     convs.push({
       id: rootId,
       title: root.question || (root.mode === 'item_interpretation' ? 'AI 해석' : '질문 없음'),
       updated: asc.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), root.updated_at),
       entries: entries.reverse(),
+      started: root.created_at,
     });
   }
   return convs.sort((a, b) => b.updated.localeCompare(a.updated));

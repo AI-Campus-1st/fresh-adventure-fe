@@ -68,6 +68,8 @@
 .conv-list, .rep-list { list-style: none; margin: 0; padding: 0; }
 .conv-row { display: flex; align-items: center; border-radius: var(--radius-pill); }
 .conv-row:hover { background: var(--lime-50); }
+.conv-row.active { background: var(--lime-100); }
+.conv-row.active .conv-link { color: var(--mole-700); font-weight: 700; }
 .nav .caret { width: 26px; height: 26px; flex: none; margin-left: 1px; border: 0; background: transparent; color: var(--text-3); font-size: 11px; cursor: pointer; border-radius: 50%; padding: 0; }
 .nav .caret:hover { background: var(--border); color: var(--text); }
 .nav a.conv-link { flex: 1; min-width: 0; gap: 6px; padding: 7px 10px 7px 1px; font-size: 13px; background: none; }
