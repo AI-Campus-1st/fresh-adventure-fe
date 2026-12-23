@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Document | CHART_INTERFACE |
-| Version | 0.10 |
+| Version | 0.11 |
 | Status | DRAFT |
 | Document Owner | 김민지 |
 | Reviewer | 지혜인 (페이지 통합, J08b) |
 | Repository | `fresh-adventure-fe` |
 | Path | `docs/CHART_INTERFACE.md` |
-| Last Updated | 2026-12-22 |
+| Last Updated | 2026-12-23 |
 
 차트 컴포넌트(김민지)와 페이지(지혜인) 사이의 props 약속입니다(TEAM_ROLES §7.4, ROADMAP V02). 모양 규칙(색·축·툴팁·결측 표시 모양)은 [DESIGN](DESIGN.md) §7·§8을 따르고 여기서 다시 정하지 않습니다. 필드 이름은 API_SPEC v0.2(main #94)와 DATA_SPEC §5·§7(data)을 그대로 씁니다.
 
@@ -259,8 +259,17 @@ export const RADAR_AXIS_LABEL: Record<RadarAxisId, string> = {
   bs02: '가격 안정성',
   mk01_rel: '지속 관심 (3개월)',
 };
+/** 툴팁·표의 원래 값 이름. 가격 축의 원래 값(CV)은 변동성이라 `가격 변동성` (DESIGN §8.6 축 이름 줄) */
+export const RADAR_VALUE_LABEL: Record<RadarAxisId, string> = {
+  bs01: '거래 성장률',
+  bs02: '가격 변동성',
+  mk01_rel: '지속 관심 (3개월)',
+};
 
 export type RadarMark = 'partial_evidence' | 'caution';   // /grade flags[].kind
+export const RADAR_MARK_LABEL: Record<RadarMark, string> = { partial_evidence: '근거 일부', caution: '주의' };
+/** 안내 두 줄 (DESIGN §8.6 문구 그대로). cohortSize가 null이면 n 없이 */
+export function radarGuide(cohortSize: number | null): [string, string];
 
 export interface RadarAxisValue {
   axis: RadarAxisId;
@@ -275,6 +284,7 @@ export interface RadarAxisValue {
   fetchedAt: string | null;
   evidenceStatus: EvidenceStatus | null;
   marks: RadarMark[];          // flags 중 이 축(input_id) 것만. mk01_rel의 caution, 저검색량만의 mk01_rel partial_evidence는 넣지 않음(DESIGN §8.6)
+  markReasons: string[];       // 남긴 marks의 사유(API flags[].reason, marks와 같은 순서). 툴팁에 보임
 }
 
 export interface RadarSeries {
@@ -289,22 +299,22 @@ export interface RadarSeries {
 export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   variant: 'single' | 'compare';
   series: RadarSeries[];       // single 1개, compare 2–4개 (칩 순서, 값으로 정렬하지 않음)
-  hiddenReason: 'stage_b' | null;  // DESIGN §2.5 (b) 단계면 'stage_b' → 아무것도 그리지 않음
   cohortSize: number | null;   // 안내 ①의 n = 응답 cohort.cohort_size
 }
 ```
 
 - 백분위 방향은 be가 이미 맞춰서 보냅니다. 0 = 가장 덜 선호, 100 = 가장 선호(be `app/services/grade.py` 3번). 그래서 가격 안정성 축도 바깥쪽이 더 안정적입니다. 어댑터와 차트는 뒤집지 않습니다.
 - 축: 위에서 시작해 시계 방향으로 거래 성장률 → 가격 안정성 → 지속 관심 (3개월). 격자 25·50·75·100, 축 최댓값 100 고정(fe #72, 지혜인 결정).
-- **면적 값 없음**: 다각형 넓이·합계·평균을 계산하거나 보이지 않습니다(fe #72). 축 끝 값 글자는 넣지 않고 툴팁(후보·축·백분위·원래 값·단위·기간, 부분 근거·주의면 사유)과 `표로 보기` 표에만 둡니다(DESIGN §8.6, 지혜인 fe #73 리뷰).
+- **면적 값 없음**: 다각형 넓이·합계·평균을 계산하거나 보이지 않습니다(fe #72). 축 끝 값 글자는 넣지 않고 툴팁(후보·축·백분위·원래 값·단위·기간, 부분 근거·주의면 사유)과 `표로 보기` 표에만 둡니다(DESIGN §8.6, 지혜인 fe #73 리뷰). ECharts radar는 꼭짓점이 아니라 다각형 단위로 툴팁이 떠서, 툴팁 하나에 그 후보의 세 축을 모두 보입니다: 줄마다 `축 · 백분위 · 원래 값 이름(RADAR_VALUE_LABEL) 값 단위 · 기간`, 표시가 있으면 `· 근거 일부: 사유`.
 - 색: DESIGN §8.1 계열 색 `PALETTE[slot]`. 4-1 한 품목은 slot 0(연두), 후보 비교는 칩 순서(fe #72). 면 채움은 같은 색으로 4-1 18%, 후보 비교는 평소 10%·강조한 후보 22%·흐려진 후보는 채움 없음, 선 2px(강조 3px), 꼭짓점 점 반지름 5px + 카드 색 테두리 2px, 격자 숫자는 50·100에만(DESIGN §8.6).
-- 후보 비교 겹침: 범례에 마우스를 올리면 그 품목만 진하게, 나머지는 흐리게. 터치는 범례를 눌러 켜고 끄고, 키보드 포커스는 마우스와 같게 움직입니다(fe #72).
+- 후보 비교 겹침: 범례에 마우스를 올리면 그 품목만 진하게, 나머지는 흐리게. 터치는 범례를 눌러 켜고 끄고, 키보드 포커스는 마우스와 같게 움직입니다(fe #72). 범례 항목은 HTML 버튼이고, 누르면 강조가 고정되며(`aria-pressed="true"`) 다시 누르면 풀립니다.
 - **N/A**: 축 하나라도 N/A인 품목은 다각형을 그리지 않고 사유(`na_reason`)를 보입니다(fe #72). 4-1은 차트 자리에 사유, 후보 비교는 그 품목만 빼고 범례 자리에 회색 글자 `후보 이름 · 사유`(`데이터 없음` 같은 말 없이 사유 그대로), 다른 품목은 그대로 그립니다. N/A 배지는 쓰지 않습니다(DESIGN §8.6, v0.7.8 §7; 지혜인 fe #73 리뷰).
 - 부분 근거·주의(`flags`): 다각형은 그대로 그리고, 축 이름 뒤에 작은 회색 글자 `· 근거 일부`·`· 주의`를 붙이고 툴팁에 사유를 보입니다. 새 배지는 없습니다(fe #72, DESIGN §8.6). **MK01 `caution`(저검색량)은 레이더에 표시하지 않고** [근거 보기]에만 둡니다(DESIGN §8.6, §5 MK01 줄과 같음). **MK01이 저검색량 때문에만 `partial`인 경우**(관측은 다 있음, `coverage_pct = 100`)도 `· 근거 일부`를 붙이지 않습니다(DESIGN v0.7.10 §8.6, fe #75). `/grade` `flags`로는 이 경우를 가려낼 수 없어서(김한승 fe #74) `/evidence`의 `mk01_rel` 행으로 판정하고, 판정은 C1·C2 캡션과 같은 `isCautionOnlyMk01Partial`(`adapters.ts`)을 씁니다.
-- **(b) 단계**: 두 화면 모두 레이더를 그리지 않습니다(fe #72). 단계는 페이지가 DESIGN §2.5대로 알고 있으므로 `hiddenReason: 'stage_b'`로 넘기고, 차트는 보이지 않는 빈 `<figure data-hidden="stage_b">`만 남깁니다(BI04에서 숨김을 확인하려고).
-- 안내 두 줄: 레이더 옆에 ① 백분위는 등급 받은 품목 n개 안의 위치이고 절대 성장률이 아니라는 문장 ② 가격 안정성은 가격이 싸다는 뜻이 아니라는 문장(가격 방향, 이선진·김한승, fe #72). 문구는 DESIGN §8.6 그대로이고, 차트 옆에 늘 보입니다.
+- **V4 (b) (`cohort.display = 'inputs_only'`)에서도 그립니다.** 레이더는 입력별 백분위만 쓰고 등급(`grade`)·종합점수(`score`)는 읽지 않으므로, `display` 값(`inputs_only`·`score_only`·`full`, be #37)과 상관없이 같게 그립니다. **2026-12-23 V4 결과를 본 뒤 바꾼 규칙**입니다: 12/21 합의 표(main #159 §6)에서 입력별 백분위는 (a) 줄에만 있었고, v0.9–0.10은 (b)면 숨겼습니다(`hiddenReason: 'stage_b'`, 김민지 fe #72). 결과 뒤 지혜인·김한승 제안, 네 명 동의(main #159, 2026-12-23). DESIGN §2.5·§8.6(v0.7.14, fe #81), ANALYTICS §2.7(main #188)과 같은 기준입니다. `hiddenReason`과 빈 `<figure data-hidden="stage_b">`는 없앴습니다.
+- 안내 두 줄: 레이더 옆에 ① 백분위는 등급 받은 품목 n개 안의 위치이고 절대 성장률이 아니라는 문장 ② 가격 안정성은 가격이 싸다는 뜻이 아니라는 문장(가격 방향, 이선진·김한승, fe #72). 문구는 DESIGN §8.6 그대로이고, 차트 옆에 늘 보입니다. (b)에서 바뀌는 첫 줄 문구(`비교한 품목 n개 안의 위치`, `점수나 순위가 아니에요`)는 DESIGN §8.6 확정(fe #81) 뒤 `radarGuide`와 함께 고칩니다(§7).
 - 백분위 숫자는 4-1과 후보 비교 레이더에만 보이고, 비교표·칩은 등급 배지만(D8 변경, fe #72 네 명 동의 2026-12-22. ANALYTICS §2.7·§4는 김한승 PR).
-- 구현: 김민지(fe #72, 김한승 제안). 4-1(한 품목)을 먼저 12/28–29, 후보 비교 겹쳐 보기를 12/30–31. 리뷰는 김한승(등급 규칙)·지혜인(페이지).
+- 구현: 김민지(fe #72, 김한승 제안). 4-1(한 품목)과 후보 비교 겹쳐 보기를 한 PR로(12/28). 리뷰는 김한승(등급 규칙)·지혜인(페이지).
+- 캡션 기간: 모든 후보·축의 `period`를 합친 범위(가장 이른 시작 – 가장 늦은 끝). 세 입력의 기간이 서로 달라서이고, 축마다 기간은 툴팁과 `표로 보기`에 있습니다.
 - 그리는 방식: ECharts radar(SVG 렌더러). 두 화면 모두 레이더 아래 접힌 `표로 보기` 표(후보 × 3축 백분위·원래 값)에 값을 같이 두고, BI04 `data-*`도 이 표에 답니다(DESIGN §8.6). 4-1은 옆 입력별 표와 같은 값입니다.
 - 어댑터 `toGradeRadar(resp, { variant, itemIds, evidence })`:
   - `evidence`: 품목별 `/v1/items/{id}/evidence`의 `mk01_rel` 행(`Partial<Record<ItemId, EvidenceRow>>`, `evidenceRowOf(resp, 'mk01_rel')`로 고름). 4-1은 C1·C2가 이미 받는 `/evidence` 응답을 같이 쓰고, 후보 비교는 후보마다 받습니다(최대 4번). 없으면 `partial_evidence` 표시를 그대로 둡니다(근거를 확인 못 했을 때 표시를 빼지 않음).
@@ -314,6 +324,8 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   - `flags`를 `input_id`별로 나눠 `marks`. `mk01_rel`의 `caution`은 뺍니다. `mk01_rel`의 `partial_evidence`는 그 품목 `evidence` 행이 `isCautionOnlyMk01Partial`이면 뺍니다.
   - `meta.as_of`·`meta.sources` → `ChartSourceMeta` (C1–C5와 같음).
   - 안내 ①의 n은 응답 `cohort.cohort_size`를 `cohortSize`로 넘깁니다(`/grade`·`/grades` 모두 `cohort`가 옴, 김한승 fe #73 리뷰).
+  - `cohort.display`·`display_reason`(be #37, API_SPEC 0.8)은 타입에만 있고 어댑터는 읽지 않습니다. 등급·종합점수 자리의 `display_reason`은 페이지가 보입니다(DESIGN §14.3·§14.4, fe #81).
+  - 잘못된 입력이면 그리지 않고 오류를 냅니다(페이지가 오류 문장을 보임): compare가 2–4개가 아님, 같은 품목이 두 번, `/grades`에 없는 품목, 단위 `units.bs01`·`units.bs02`·`units.mk01_rel`이 `pct`가 아님.
 
 ## 5. 상태별 표시 (BI03)
 
@@ -331,7 +343,7 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | MK01 `*_caution = true` | 차트에 표시 안 함 | [근거 보기]에만 저검색량 문구 (DESIGN §7) |
 | C6 축 하나라도 `percentile = null` | 그 품목 다각형 없음 + `na_reason` (§4 C6) | — |
 | C6 `flags` (`partial_evidence`·`caution`) | 그 축 이름 옆 표시, 다각형은 그림. MK01 `caution`과 저검색량만의 MK01 `partial`(`/evidence`로 판정)은 표시 안 함 | [근거 보기] |
-| DESIGN §2.5 (b) 단계 | C6 그리지 않음 (`hiddenReason: 'stage_b'`) | 입력 지표만 (DESIGN §2.5) |
+| C6 `cohort.display = 'inputs_only'` (V4 (b), DESIGN §2.5) | 그대로 그림 (백분위만 씀, 2026-12-23 V4 결과 뒤 변경, §4 C6) | 등급 배지·종합점수 대신 `display_reason` 한 줄 (DESIGN §14.3·§14.4, fe #81) |
 
 ## 6. 검증 (BI04 연결)
 
@@ -341,7 +353,7 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   - 공통: `<figure data-testid data-evidence>` (`data-evidence` = `chart` | `partial` | `insufficient` | `not_applicable`).
   - C1·C2 표 칸: `data-item`·`data-series`·`data-ym`·`data-status`·`data-value`(null이면 빈 값). C2에서 다른 품종 가격으로 이은 칸은 `data-filled-from`(그 품종)이 붙고, 대사는 그 품종의 API 행과 맞춥니다. C4: 바깥 `data-comparable`, 표 칸 `data-item`·`data-metric`·`data-status`·`data-value`.
   - C3 칸: `data-item`·`data-ym`·`data-status`·`data-value`. C5: 줄 `data-row`(`interest`·`shipping`·`price`), 출하 칸 `data-month`·`data-shipping`, 가격 칸 `data-month`·`data-ym`·`data-status`·`data-value`, 관심 시작 칸 `data-onset`.
-  - C6: 바깥 `data-variant`(`single`·`compare`)·`data-hidden`(`stage_b`면). 표 칸 `data-item`·`data-slot`·`data-axis`·`data-status`·`data-percentile`(null이면 빈 값)·`data-value`·`data-marks`(`partial_evidence`·`caution`, 공백으로 구분). 그리지 않은 품목은 `data-item`·`data-drawable="false"`·`data-na-reason`.
+  - C6: 바깥 `data-variant`(`single`·`compare`). 표 행 `data-item`, 표 칸 `data-item`·`data-slot`·`data-axis`·`data-status`·`data-percentile`(null이면 빈 값)·`data-value`(null이면 빈 값)·`data-marks`(`partial_evidence`·`caution`, 공백으로 구분). 그리지 않은 품목의 행은 `data-drawable="false"`·`data-na-reason`, 후보 비교 범례 자리는 `li.fa-radar__skip[data-item]`. 범례 버튼 `data-slot`. v0.11에서 `data-hidden` 없앰((b)에서도 그림).
 - C5 가격 줄: 16품목 × 12칸 = 192칸(2025-12 ~ 2026-11), `na` 46칸(출하 기간 아님 43 + 조사 가격 없음 3)이 마트 `bs02_price_index_monthly`와 같아야 함 (2026-12-10 마트 기준).
 - **실제 API 대사 테스트** `tests/integration/bi04_reconcile.test.tsx` (data #81, 지혜인 요청): 로컬 Compose API(`BI04_API_URL`, 기본 `http://127.0.0.1:8000` = data `compose.yaml` 백엔드 기본 포트. `BACKEND_PORT`를 바꿨으면 `BI04_API_URL=http://127.0.0.1:18000`처럼 지정) → 어댑터 → 컴포넌트 `data-*`가 API 값 그대로인지 칸마다 보고, 개수는 아래 마트 숫자와 맞춥니다. API가 없으면 건너뜁니다. 마트 CSV는 읽지도 레포에 두지도 않습니다. 품목을 하나씩 불러요(로컬 백엔드 DB 연결 15개).
 
@@ -354,7 +366,7 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | C5 계절성 달력 | 가격 192칸, `na` 46칸 (위 줄, DESIGN §16.4), 출하 칸 128개, 관심 시작 칸 14개(칸 툴팁에 API의 ISO 주, 칸 = 그 주 목요일이 든 달, 기준 연도 2026), 관심 문장 줄 2개(무·양파, `na_reason` 그대로) |
 | 근거 상태 | C1(`bs01`)·C2(`bs02`) 차트 32개의 `data-evidence` = `/evidence` |
 
-- C6는 `/grade`·`/grades`가 API_SPEC에 올라오고 컴포넌트가 병합된 뒤 대사합니다(4-1 12/29, 후보 비교 12/31까지). `data-percentile`이 API `components[].percentile` 그대로인지 칸마다 보고, 개수는 16품목 × 3축 = 48칸입니다. `na` 칸 수는 그때 마트로 세서 위 표에 넣습니다. 품목별 값·등급은 이 문서에 쓰지 않습니다(ANALYTICS §2.8).
+- C6는 `/grade`·`/grades`가 API_SPEC에 병합되고(0.8, main #188) 컴포넌트가 병합된 뒤 대사합니다(12/31까지). `data-percentile`이 API `components[].percentile` 그대로인지 칸마다 보고, 개수는 16품목 × 3축 = 48칸입니다. `display = 'inputs_only'`에서도 같은 48칸입니다. `na` 칸 수는 그때 마트로 세서 위 표에 넣습니다. 품목별 값·등급은 이 문서에 쓰지 않습니다(ANALYTICS §2.8).
 - 마트가 바뀌면(zip 갱신) 이 표와 테스트의 `EXPECT`를 같이 고칩니다.
 
 ## 7. 결정과 열린 질문
@@ -379,9 +391,12 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | fe #55 | 히트맵 경계값을 70·85·115·130으로 바꿈 (A안, 평년 ±15% = 비슷), 범례를 평년 대비 % 문구로 — 이선진·김민지·지혜인 동의 (2026-12-17) | 팀이 정한 표시 기준 |
 | fe #22 | 앱 골격(Vite·React·TS·ECharts) 일정. V03 차트 구현의 선행 조건 — fe #25로 올라옴 (12/10) | 지혜인 |
 | — | 백엔드와 맞출 것 (어댑터 초안에서 확인, be main `85252f3`): ① ~~`/evidence` 미구현이라 어댑터는 DQ01 행 배열을 직접 받음~~ → be #15로 구현됨, `evidenceRowOf(resp, indicatorId)`로 한 행을 고름 (2026-12-11) ② `meta.as_of`가 null일 수 있음 → Caption 기준일을 빼고 그림 ③ `meta.sources`가 가나다순이라 Caption 출처 순서도 그 순서 ④ `volume_kg`는 null이 오지 않음(타입은 null 허용 유지) | 김한승 |
-| fe #72 | `/grade`·`/grades` 경로와 필드가 API_SPEC v0.5에 없음(be 코드는 `[Proposed]`). 올라와야 C6 BI04 대사 기준이 생김 — 12/28–29 API_SPEC 작업 때 올림 (김한승, 2026-12-22) | 김한승 |
+| fe #72 | `/grade`·`/grades` 경로와 필드가 API_SPEC v0.5에 없음(be 코드는 `[Proposed]`). 올라와야 C6 BI04 대사 기준이 생김 — API_SPEC 0.8(main #188, 2026-12-23, 리뷰 중) §3에 `display`와 함께 올라옴. 병합되면 닫음 | 김한승 |
 | fe #72 | D8 변경: 백분위는 4-1과 후보 비교 레이더에만, 비교표·칩은 등급 배지만 — **네 명 동의** (2026-12-22). ANALYTICS §2.7·§4 D8 행은 김한승 PR, DESIGN은 지혜인 | 팀이 정한 표시 기준 |
 | fe #72 | 레이더 N/A가 DESIGN v0.7.8 §7 N/A 배지 쓰는 곳 세 곳에 없음. 사유만 보일지 배지도 붙일지 — **배지 없이 사유**: 4-1은 차트 자리에 `na_reason`, 후보 비교는 범례 자리에 회색 `후보 이름 · 사유` (DESIGN v0.7.9 §8.6, fe #74) | 지혜인 확인 |
+| main #159 | V4 (b)에서 레이더 — **보임** (2026-12-23, V4 결과를 본 뒤 변경. 12/21 합의 표에서 백분위는 (a)에만 있었음; 지혜인·김한승 제안, 네 명 동의 main #159). §4 C6, §5 | 팀이 정한 표시 기준 |
+| fe #81 | (b) 안내 첫 줄 문구: DESIGN v0.7.14 §8.6 "등급 단계" 행은 `백분위 = 비교한 품목 n개 안의 위치` + `점수나 순위가 아니에요`, "안내 두 줄" 행은 아직 `등급을 받은 품목 n개`. 최종 문구와 줄 나눔이 정해지면 `radarGuide`를 같게 고침 (김민지 fe #81 댓글, 2026-12-23) | 지혜인 |
+| fe #72 | 부분 근거·주의 표시 위치: DESIGN §8.6은 축 이름 **뒤**, 구현은 축 이름 **아래 줄**(같은 줄이면 4-1 카드 폭에서 글자가 카드 밖으로 넘침). 아래 줄이면 DESIGN §8.6도 고침, 아니면 구현을 같은 줄로 되돌리고 반지름을 줄임 | 지혜인 |
 | fe #72 | 채움 투명도, 부분 근거·주의 표시 모양, 안내 두 줄 문구 — **확인**: 채움 4-1 18%·후보 비교 10%/강조 22%/흐림 없음, 축 이름 뒤 회색 `· 근거 일부`·`· 주의` + 툴팁 사유(MK01 `caution`은 [근거 보기]에만), 문구는 §8.6 (DESIGN v0.7.9, fe #74) | 지혜인 확인 |
 
 ## 개정 이력
@@ -399,3 +414,4 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | 0.8 | 2026-12-22 | DRAFT | C5 band `bare`(범례·캡션·API 안내 없이 칸만)와 `SeasonBandLegend`(쌓인 띠 아래 범례 3개 + 캡션 한 번) 추가 — 리포트 시즌 띠(fe #64, 지혜인 부탁). BI04 띠 테스트에 `bare` 칸이 같은지 확인 추가 |
 | 0.9 | 2026-12-22 | DRAFT | C6 `GradeRadar` 추가(fe #72, 지혜인 결정): 축 3개(거래 성장률·가격 안정성·지속 관심 (3개월), 시계 방향)·격자 25–100·면적 값 없음·계열 색·후보 비교 겹침(범례 강조, 터치·키보드)·N/A면 다각형 없음·부분 근거·주의는 축 이름 옆·(b) 단계 숨김(`hiddenReason`)·안내 두 줄. 어댑터 `toGradeRadar`(be main `8d3eba7` `/grade` 필드), §5 세 줄, §6 `data-*`와 BI04 대사 계획, §7 열린 질문 4개. 리뷰 중 반영(fe #72, 김한승): D8 네 명 동의, 컴포넌트 구현 김민지(4-1 먼저), 안내 ① 기준을 '등급 받은 품목 n개 안의 위치'로 고침, n = `cohort.cohort_size`(`cohortSize` prop, fe #73 리뷰). DESIGN v0.7.9 §8.6(fe #74 `8113b5b`)과 지혜인 리뷰에 맞춤: 후보 비교 N/A는 범례 자리 회색 `후보 이름 · 사유`(배지 없음), 툴팁에 기간, 채움 18%·10%·22%, 부분 근거·주의는 축 이름 뒤 회색 글자, MK01 `caution`은 레이더에 표시 안 함, 두 화면 모두 접힌 `표로 보기`에 `data-*`, 선·점 크기, §7 두 줄 확인 |
 | 0.10 | 2026-12-22 | DRAFT | C6: MK01이 저검색량 `caution` 때문에만 `partial`이면(`coverage_pct = 100`) 레이더 축 이름 뒤에 `· 근거 일부`를 붙이지 않음 — C1·C2 캡션과 같은 기준(§5), DESIGN v0.7.10(fe #75). `/grade` `flags`로는 가려낼 수 없어(김한승 fe #74) 어댑터 옵션 `evidence`(품목별 `/evidence`의 `mk01_rel` 행)를 받아 `isCautionOnlyMk01Partial`로 판정, 행이 없으면 표시를 그대로 둠. §5 C6 줄 |
+| 0.11 | 2026-12-23 | DRAFT | C6 V4 (b) 뒤 (main #159): **(b)에서도 레이더를 그림** — 2026-12-23 V4 결과를 본 뒤 바꾼 규칙(12/21 합의 표에서 백분위는 (a)에만), 네 명 동의. `hiddenReason`·`data-hidden` 없앰, `cohort.display`·`display_reason`(be #37, API_SPEC 0.8 main #188)은 어댑터가 읽지 않음, §5 행 바꿈. C6 구현과 맞춤: `RadarAxisValue.markReasons`, `RADAR_VALUE_LABEL`(가격 축 원래 값 `가격 변동성`)·`RADAR_MARK_LABEL`·`radarGuide`, 툴팁은 후보 하나에 세 축(ECharts radar), 캡션 기간은 모든 축 기간을 합친 범위, 어댑터 오류 조건 4개, 범례 버튼 고정(`aria-pressed`), §6 `data-*` 추가(표 행 `data-item`, `fa-radar__skip`, 범례 `data-slot`). §7 열린 질문 2개(안내 첫 줄 문구 fe #81, 표시 위치 — 지혜인) |
