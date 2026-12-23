@@ -108,7 +108,8 @@ export function pointText(p: ReviewPoint): string {
     case 'P2':
       return '손익분기 판매율이 70% 이상이에요';
     case 'P3':
-      return '판매가가 매입가 이하예요';
+      // BUSINESS_ANALYTICS v0.14 §5.4: P3 compares what 1 kg brings in after fees and delivery·packing (이선진 fe #61, 12/23).
+      return '수수료와 배송·포장비를 빼고 받는 돈이 매입가 이하예요';
     case 'P4':
       return '모두 팔아도 손익분기에 못 미쳐요';
     case 'P5':
