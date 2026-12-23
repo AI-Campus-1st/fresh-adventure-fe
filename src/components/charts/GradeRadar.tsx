@@ -101,11 +101,6 @@ export function GradeRadar(props: GradeRadarProps) {
   const highlight = props.variant === 'compare' ? (active ?? pinned) : null;
   const option = useMemo(() => gradeRadarOption(props, highlight), [props, highlight]);
 
-  if (props.hiddenReason === 'stage_b') {
-    // DESIGN §2.5 (b): nothing drawn; the empty figure lets BI04 check that the radar is hidden.
-    return <figure className="fa-chart" data-testid={props.testId} data-variant={props.variant} data-hidden="stage_b" hidden />;
-  }
-
   const single = props.variant === 'single' ? props.series[0] : undefined;
   const singleNa = single !== undefined && !single.drawable;
   const [guide1, guide2] = radarGuide(props.cohortSize);

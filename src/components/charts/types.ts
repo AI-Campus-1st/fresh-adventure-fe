@@ -202,6 +202,5 @@ export interface RadarSeries {
 export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   variant: 'single' | 'compare';
   series: RadarSeries[]; // single: 1; compare: 2–4 in chip order (never sorted by value)
-  hiddenReason: 'stage_b' | null; // DESIGN §2.5 stage (b): draw nothing
   cohortSize: number | null; // n in guide line ① = response cohort.cohort_size
 }

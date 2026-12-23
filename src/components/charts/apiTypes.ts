@@ -164,6 +164,11 @@ export interface ItemGradeApi extends ItemRef {
 export interface GradeCohortApi {
   status: 'graded' | 'insufficient_cohort';
   cohort_size: number;
+  // What the screens may show after V4 (be #37, main #159 §6): `inputs_only` = (b), `score_only` = (a), `full`.
+  // Missing before be #37, which means `full`. The radar is drawn under every value: it uses only the per-input
+  // percentiles, never grade or score (DESIGN §2.5·§8.6, changed 2026-12-23 after the V4 result, main #159).
+  display?: 'inputs_only' | 'score_only' | 'full';
+  display_reason?: string | null;
 }
 
 export type ItemGradeResponse = ApiEnvelope<ItemGradeApi & { cohort: GradeCohortApi; units: ApiUnits }>;

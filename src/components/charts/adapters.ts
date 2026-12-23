@@ -803,8 +803,6 @@ const EVIDENCE_STATUSES: readonly EvidenceStatus[] = ['sufficient', 'partial', '
 export interface GradeRadarOptions extends Omit<ChartOptions, 'evidence'> {
   /** Per item, the /evidence row of mk01_rel (`evidenceRowOf(resp, 'mk01_rel')`). Missing = keep the partial mark. */
   evidence?: Partial<Record<ItemId, EvidenceRow>>;
-  /** DESIGN §2.5 stage (b): the page knows the stage and hides the radar. */
-  hiddenReason?: 'stage_b' | null;
 }
 
 function radarAxis(c: GradeComponentApi | undefined, axis: RadarAxisId, item: ItemGradeApi, units: ApiUnits, mk01Row: EvidenceRow | undefined): RadarAxisValue {
@@ -889,7 +887,6 @@ export function toGradeRadar(
     ariaLabel: opts.ariaLabel ?? `소싱 등급 입력 지표 백분위 레이더: ${names}`,
     variant: opts.variant,
     series,
-    hiddenReason: opts.hiddenReason ?? null,
     cohortSize: cohort ? cohort.cohort_size : null,
   };
   if (opts.testId !== undefined) props.testId = opts.testId;

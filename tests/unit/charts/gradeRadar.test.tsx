@@ -57,6 +57,9 @@ function item(id: string, name: string, p: [number | null, number | null, number
 
 const COHORT = { status: 'graded' as const, cohort_size: 12 };
 const one = (it: ItemGradeApi): ItemGradeResponse => ({ data: { ...it, cohort: COHORT, units: UNITS }, meta: META });
+// V4 option (b) (be #37): grade and score are null, the per-input percentiles stay. Reason text invented for the test.
+const COHORT_B = { ...COHORT, display: 'inputs_only' as const, display_reason: '표시 안 하는 이유' };
+const oneB = (it: ItemGradeApi): ItemGradeResponse => ({ data: { ...it, cohort: COHORT_B, units: UNITS }, meta: META });
 const many = (items: ItemGradeApi[]): GradesResponse => ({ data: { cohort: COHORT, items, units: UNITS }, meta: META });
 
 const A = item('F01', '품목가', [50, 25, 75]);
@@ -86,7 +89,6 @@ describe('C6 toGradeRadar', () => {
     expect(s.axes.map((a) => a.value)).toEqual([-2.5, 12.25, 3.5]);
     expect(s.axes.every((a) => a.unitLabel === '%')).toBe(true);
     expect(props.cohortSize).toBe(12);
-    expect(props.hiddenReason).toBeNull();
     expect(props.testId).toBe('grade-radar');
     // caption: sources joined, period spans the three windows, API note kept
     expect(props.meta.source).toBe('aT 정산정보 · KAMIS · NAVER DataLab');
@@ -151,8 +153,13 @@ describe('C6 toGradeRadar', () => {
     expect(() => toGradeRadar(bad, { variant: 'single' })).toThrow(/bs02/);
   });
 
-  it('stage (b) is passed through for the page', () => {
-    expect(toGradeRadar(one(A), { variant: 'single', hiddenReason: 'stage_b' }).hiddenReason).toBe('stage_b');
+  it('display inputs_only (V4 b): grade and score null, the same series as full', () => {
+    const b = { ...A, grade: null, score: null }; // fields the adapter does not read
+    const props = toGradeRadar(oneB(b), { variant: 'single' });
+    expect(props.series[0]!.drawable).toBe(true);
+    expect(props.series[0]!.axes.map((a) => a.percentile)).toEqual([50, 25, 75]);
+    expect(props.series).toEqual(toGradeRadar(one(A), { variant: 'single' }).series);
+    expect(props.cohortSize).toBe(12);
   });
 });
 
@@ -242,9 +249,14 @@ describe('C6 GradeRadar component', () => {
     expect(html).toContain('data-percentile=""');
   });
 
-  it('stage (b): only an empty hidden figure', () => {
-    const html = renderToStaticMarkup(<GradeRadar {...toGradeRadar(one(A), { variant: 'single', hiddenReason: 'stage_b', testId: 'r' })} />);
-    expect(html).toBe('<figure class="fa-chart" data-testid="r" data-variant="single" data-hidden="stage_b" hidden=""></figure>');
+  it('display inputs_only (V4 b): still drawn with the guide lines, nothing hidden', () => {
+    const b = { ...A, grade: null, score: null };
+    const html = renderToStaticMarkup(<GradeRadar {...toGradeRadar(oneB(b), { variant: 'single', testId: 'r' })} />);
+    expect(html).toContain('fa-chart__canvas');
+    expect(html).toContain('백분위 = 등급을 받은 품목 12개 안의 위치'); // guide text follows DESIGN §8.6 once fixed (fe #81)
+    expect(html).not.toContain('data-hidden');
+    expect(html).not.toContain('hidden=""');
+    expect(html.match(/data-axis="/g)).toHaveLength(3);
   });
 
   it('compare: legend buttons in chip order; an item that cannot be drawn shows as grey `name · reason`', () => {
