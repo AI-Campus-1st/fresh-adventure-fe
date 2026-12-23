@@ -1,7 +1,8 @@
 // C6 GradeRadar — percentiles of the three sourcing-grade inputs (CHART_INTERFACE §4 C6, DESIGN §8.6, fe #72).
 // 4-1 (single): one item in slot 0; an item with any N/A input is not drawn, its reason takes the chart's place.
 // Compare: 2–4 candidates in chip order; the HTML legend highlights one on hover, keyboard focus or touch, and an
-// item that cannot be drawn sits in the legend as grey `name · reason`. Stage (b) draws nothing but an empty figure.
+// item that cannot be drawn sits in the legend as grey `name · reason`.
+// Draws the same at every V4 stage; `cohort.display` is not read.
 // The table behind '표로 보기' carries the values and the BI04 data-* attributes (CHART_INTERFACE §6).
 
 import { useMemo, useState } from 'react';

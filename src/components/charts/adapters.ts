@@ -888,7 +888,7 @@ export function toGradeRadar(
   const names = series.map((s) => s.name).join(', ');
   const props: GradeRadarProps = {
     meta: toSourceMeta(resp.meta, radarPeriod(series)),
-    ariaLabel: opts.ariaLabel ?? `소싱 등급 입력 지표 백분위 레이더: ${names}`,
+    ariaLabel: opts.ariaLabel ?? `소싱 지표 백분위 레이더: ${names}`,
     variant: opts.variant,
     series,
     cohortSize: cohort ? cohort.cohort_size : null,

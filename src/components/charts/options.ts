@@ -300,7 +300,7 @@ export function radarValueText(a: RadarAxisValue): string {
   return formatValue(a.value, a.unitLabel, a.axis !== 'bs02');
 }
 
-/** Marks shown after each axis name: the drawn items' marks (DESIGN §8.6), in RADAR_AXES order. */
+/** Marks shown on a line below each axis name: the drawn items' marks (DESIGN §8.6), in RADAR_AXES order. */
 export function radarAxisMarks(series: RadarSeries[]): Record<RadarAxisId, RadarMark[]> {
   const out = { bs01: [], bs02: [], mk01_rel: [] } as Record<RadarAxisId, RadarMark[]>;
   for (const s of series.filter((x) => x.drawable)) {
