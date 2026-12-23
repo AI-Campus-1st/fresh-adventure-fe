@@ -178,3 +178,34 @@
 }
 @media (prefers-reduced-motion: reduce) { .sim-useg, .sim-pline__me, .sim-pline__meLabel, .sim-tr i { transition: none; } .sim-hop, .sim-twinkle, .sim-shiver { animation: none; } }
 @media print { .sim-in { position: static; } .sim-page { grid-template-columns: 260px minmax(0, 1fr); } }
+
+/* 도입 검토 기록 (DESIGN v0.7.16 §14.5·§14.6) */
+.rv-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.rv-head-row > :first-child { flex: 1; }
+.rv-save { flex: none; margin-top: 4px; }
+.rv-loaded, .rv-toast { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; font-size: 14px; }
+.rv-loaded { background: var(--cream-50); border: 1px solid var(--border); }
+.rv-toast { background: #eef6ea; color: var(--mole-700); }
+.rv-modal-backdrop { position: fixed; inset: 0; background: rgba(40, 30, 20, .35); display: grid; place-items: center; z-index: 50; }
+.rv-modal { width: min(440px, 92vw); background: #fff; border-radius: 20px; padding: 22px 24px; display: grid; gap: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+.rv-modal h2 { margin: 0 0 4px; font-size: 18px; color: var(--mole-700); }
+.rv-modal textarea, .rv-modal select { width: 100%; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 12px; padding: 8px 10px; font: inherit; }
+.rv-modal__row { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 8px; }
+.rv-modal__err { margin: 0; color: #b91c1c; font-size: 13px; }
+.rv-modal__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.rv-st { display: inline-block; padding: 1px 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; vertical-align: middle; }
+.rv-st--draft { background: #f1f5f9; color: #475569; border: 1px dashed #cbd5e1; }
+.rv-st--doing { background: #fef3c7; color: #92400e; }
+.rv-st--hold { background: #ede7e3; color: #6b5a4e; }
+.rv-st--ask { background: var(--lime-100); color: var(--mole-700); }
+.rv-rec-head h1 { margin: 6px 0 2px; font-size: 24px; color: var(--mole-700); }
+.rv-rec-head__v { font-size: 18px; color: var(--text-2); }
+.rv-rec-note { margin: 12px 0 18px; padding: 14px 18px; background: var(--cream-50); border-radius: 20px; font-size: 14px; }
+.rv-rec-note p { margin: 0; }
+.rv-rec-note__op { margin-top: 6px !important; }
+.rv-saved-in__title { margin: 0 0 8px; font-size: 15px; }
+.rv-saved-in dl { margin: 0; display: grid; gap: 8px; }
+.rv-saved-in__row { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
+.rv-saved-in dt { color: var(--text-2); font-size: 13px; }
+.rv-saved-in dd { margin: 0; display: grid; }
+.rv-kind { display: inline-block; padding: 0 6px; margin-right: 2px; border-radius: 6px; background: var(--cream-50); border: 1px solid var(--border); color: var(--text-2); font-size: 11px; font-weight: 600; vertical-align: 1px; }

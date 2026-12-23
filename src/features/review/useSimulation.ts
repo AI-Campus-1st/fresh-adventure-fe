@@ -82,7 +82,7 @@ function toValue(raw: string): number | string | null {
   return /^\d+(\.\d+)?$/.test(s) ? Number(s) : s;
 }
 
-function toAssumptions(d: Draft): Assumptions {
+export function toAssumptions(d: Draft): Assumptions {
   return Object.fromEntries(
     ASSUMPTION_NAMES.map((k) => [
       k,
@@ -164,5 +164,5 @@ export function useSimulation(itemId: string | null) {
   const update = (k: AssumptionName, patch: Partial<DraftInput>) =>
     setDraft((d) => ({ ...d, [k]: { ...d[k], ...patch, ...(isCost(k) && patch.value !== undefined ? { start: false } : {}) } }));
 
-  return { draft, update, result, last, busy, retry: () => setRetry((n) => n + 1) };
+  return { draft, update, result, last, busy, retry: () => setRetry((n) => n + 1), assumptions: toAssumptions(draft) };
 }

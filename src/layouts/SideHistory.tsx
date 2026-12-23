@@ -5,11 +5,12 @@
 // `rowTag`: the memo it reflects, or its candidates); the list API has neither, so only the records of unfolded
 // conversations are read for it. The conversation holding the open record starts unfolded; the title opens the 대화
 // screen (#/chat/{id}). Reloaded on every screen change and every 3 s while a record is being made (useConversations).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Route } from '../app/router';
 import { toHash } from '../app/router';
 import { convOpen, entryHolds, type Conversation } from './conversations';
 import { useConversations, useRowDetails } from './useConversations';
+import { REVIEWS_CHANGED, byNewest, reviewGroups, type ReviewGroup } from '../features/review/reviewStore';
 
 export const SIDE_CONVS = 5;
 export const SIDE_EMPTY = 'AI 소싱에서 질문하면 여기에 기록돼요.';
@@ -30,14 +31,65 @@ interface ListProps {
   subtitles?: ReadonlyMap<string, string>;
   /** The conversation open on the 대화 screen (`#/chat/{id}`): its row is marked. */
   activeConv?: string | null;
+  /** 도입 검토 기록, one row per item, mixed with the conversations by latest change (DESIGN v0.7.16). */
+  reviews?: ReviewGroup[];
+  /** The review record open on screen (`#/reviews/{id}`). */
+  activeReview?: string | null;
 }
 
-export function SideHistoryList({ convs, activeId, open, onToggle, subtitles, activeConv = null }: ListProps) {
+function ReviewRow({ g, isOpen, onToggle, activeReview }: { g: ReviewGroup; isOpen: boolean; onToggle: (o: boolean) => void; activeReview: string | null }) {
+  const title = `${g.itemName} 도입 검토`;
+  return (
+    <li className={isOpen ? 'conv open' : 'conv'}>
+      <div className="conv-row">
+        <button type="button" className="caret" aria-expanded={isOpen} aria-label={`${title} 버전 ${isOpen ? '접기' : '펼치기'}`} onClick={() => onToggle(!isOpen)}>
+          {isOpen ? '▾' : '▸'}
+        </button>
+        <a className="conv-link" href={toHash('reviews', g.versions[0]?.review_id)} title={title}>
+          <span className="conv-title">
+            <span className="rv-kind">도입 검토</span> {g.itemName}
+          </span>
+          <span className="conv-date">{shortDate(g.updated)}</span>
+        </a>
+      </div>
+      {isOpen && (
+        <ul className="rep-list">
+          {g.versions.map((v) => {
+            const on = v.review_id === activeReview;
+            return (
+              <li key={v.review_id} className={on ? 'rep active' : 'rep'}>
+                <a href={toHash('reviews', v.review_id)} aria-current={on ? 'page' : undefined}>
+                  <span>
+                    v{v.version} · {v.status}
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+export function SideHistoryList({ convs, activeId, open, onToggle, subtitles, activeConv = null, reviews = [], activeReview = null }: ListProps) {
   if (convs === null) return null;
-  if (convs.length === 0) return <p className="nav-empty">{SIDE_EMPTY}</p>;
+  if (convs.length === 0 && reviews.length === 0) return <p className="nav-empty">{SIDE_EMPTY}</p>;
+  const rows = [
+    ...convs.map((c) => ({ kind: 'conv' as const, updated: c.updated, c })),
+    ...reviews.map((g) => ({ kind: 'review' as const, updated: g.updated, g })),
+  ]
+    .sort(byNewest)
+    .slice(0, SIDE_CONVS);
   return (
     <ul className="conv-list" data-testid="side-history">
-      {convs.slice(0, SIDE_CONVS).map((c) => {
+      {rows.map((row) => {
+        if (row.kind === 'review') {
+          const key = `rv:${row.g.itemId}`;
+          const isOpen = open[key] ?? row.g.versions.some((v) => v.review_id === activeReview);
+          return <ReviewRow key={key} g={row.g} isOpen={isOpen} onToggle={(o) => onToggle(key, o)} activeReview={activeReview} />;
+        }
+        const c = row.c;
         const isOpen = convOpen(c, open, activeId);
         return (
           <li key={c.id} className={isOpen ? 'conv open' : 'conv'}>
@@ -83,6 +135,12 @@ export function SideHistoryList({ convs, activeId, open, onToggle, subtitles, ac
 export function SideHistory({ route }: { route: Route }) {
   const { convs } = useConversations(`${route.name}/${route.itemId ?? ''}`);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const redraw = () => setTick((n) => n + 1);
+    window.addEventListener(REVIEWS_CHANGED, redraw);
+    return () => window.removeEventListener(REVIEWS_CHANGED, redraw);
+  }, []);
   const activeId = route.name === 'report' ? route.itemId : null;
   // 부제: read the finished records of the unfolded conversations among the 5 shown.
   const shown = useMemo(
@@ -101,6 +159,8 @@ export function SideHistory({ route }: { route: Route }) {
       convs={convs}
       activeId={activeId}
       activeConv={route.name === 'chat' ? route.itemId : null}
+      reviews={reviewGroups()}
+      activeReview={route.name === 'reviews' ? route.itemId : null}
       open={open}
       onToggle={(id, o) => setOpen((m) => ({ ...m, [id]: o }))}
       subtitles={subtitles}

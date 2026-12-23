@@ -11,6 +11,7 @@ import { FavoritesPage } from '../pages/FavoritesPage';
 import { ChatPage } from '../pages/ChatPage';
 import { HistoryPage } from '../pages/HistoryPage';
 import { ReportPage } from '../pages/ReportPage';
+import { ReviewRecordPage } from '../pages/ReviewsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 function Screen({ route }: { route: Route }) {
@@ -31,6 +32,8 @@ function Screen({ route }: { route: Route }) {
       return <ChatPage convId={route.itemId} />;
     case 'report':
       return <ReportPage researchId={route.itemId} />;
+    case 'reviews':
+      return route.itemId ? <ReviewRecordPage reviewId={route.itemId} /> : <HistoryPage />;
     default:
       return <NotFoundPage />;
   }

@@ -2,7 +2,11 @@
 // One screen: left '내 가정', right the conclusion, bar, four KPIs and 매입가 변동. Results are calculations under the
 // MD's own assumptions, computed by the server; inputs are never filled from market prices (CLAUDE.md, PTS §11.2).
 // Not in this step: 검토 기록 저장 (의견·상태·버전), 1장 내보내기, 이 기록으로 질문하기 — no records API yet.
+import { useState } from 'react';
 import { toHash } from '../app/router';
+import { SaveReviewModal } from '../features/review/ReviewRecordParts';
+import { nextVersion } from '../features/review/reviewStore';
+import type { ReviewRecord } from '../services/api/reviewTypes';
 import { PageHead } from '../components/common/PageHead';
 import { ItemPicker } from '../features/intel/ItemPicker';
 import { Pending } from '../features/intel/Section';
@@ -40,7 +44,14 @@ function Points({ sim }: { sim: Simulation }) {
 export function ReviewPage({ itemId }: { itemId: string | null }) {
   const items = useApi<ItemsBody>('/items');
   const list = items.state === 'ok' ? items.body.data : [];
-  const { draft, update, result, last, busy, retry } = useSimulation(itemId);
+  const { draft, update, result, last, busy, retry, assumptions } = useSimulation(itemId);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<ReviewRecord | null>(null);
+  const [loaded] = useState<{ item: string; version: number } | null>(() => {
+    const raw = sessionStorage.getItem('fa.review.loaded');
+    sessionStorage.removeItem('fa.review.loaded');
+    return raw ? (JSON.parse(raw) as { item: string; version: number }) : null;
+  });
   const sim = result.state === 'ok' ? result.data : null;
   const ready = sim?.status === 'available';
   const marketNote = (sim ?? last)?.notes.find((n) => n.key === 'market_price')?.text ?? null;
@@ -73,6 +84,26 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
   return (
     <>
       {head}
+      {loaded && loaded.item === itemId && (
+        <p className="rv-loaded">v{loaded.version} 입력값을 불러왔어요. 지금 데이터로 다시 계산한 결과예요.</p>
+      )}
+      {saved && (
+        <p className="rv-toast" role="status">
+          도입 검토 기록을 저장했어요 (v{saved.version}). <a href={toHash('reviews', saved.review_id)}>기록 보기 ›</a>
+        </p>
+      )}
+      {saving && (
+        <SaveReviewModal
+          itemId={itemId}
+          assumptions={assumptions}
+          version={nextVersion(itemId)}
+          onClose={() => setSaving(false)}
+          onSaved={(rec) => {
+            setSaving(false);
+            setSaved(rec);
+          }}
+        />
+      )}
       <div className="sim-page">
         <SimInputs
           draft={draft}
@@ -113,8 +144,20 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
           <a className="btn" href={toHash('intel', itemId)}>
             상품 인텔리전스
           </a>
+          <a className="btn" href={toHash('history')}>
+            기록
+          </a>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => setSaving(true)}
+            disabled={!ready}
+            title={ready ? undefined : '계산이 끝나면 저장할 수 있어요'}
+          >
+            의견 쓰고 저장
+          </button>
         </div>
-        <Pending>검토 기록 저장(의견·상태·버전), 1장 내보내기, 이 기록으로 질문하기는 다음 단계에서 열려요. 지금 넣은 가정은 이 브라우저에만 남아요.</Pending>
+        <Pending>1장 내보내기, 이 기록으로 질문하기는 다음 단계에서 열려요.</Pending>
         <p className="sim-foot">시뮬레이션 결과와 검토 상태는 소싱 등급·브리핑·정렬에 쓰지 않아요. AI는 입력값을 대신 만들거나 추정하지 않아요.</p>
       </section>
     </>
