@@ -7,6 +7,9 @@ import { RESEARCH_UNAVAILABLE } from './runResearch';
 
 export type Post = (path: string, body: unknown) => Promise<unknown>;
 
+/** The API takes questions of 1–500 characters (API_SPEC 0.7 §3.4); the question box stops there. */
+export const MAX_QUESTION = 500;
+
 /** POST /v1/research in draft mode; resolves with the new draft's research_id. */
 export async function startDraft(question: string, post: Post = apiPost): Promise<string> {
   const body: ResearchRequest = { mode: 'draft', question: question.trim() };

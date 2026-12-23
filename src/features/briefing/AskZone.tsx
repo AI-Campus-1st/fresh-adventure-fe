@@ -3,6 +3,7 @@
 // No keyword buttons (main #65). `리서치 시작` (or Ctrl/⌘+Enter) sends the question through `onSend` (AI 소싱 page: a report
 // draft, AI02, then the report page); without `onSend` the button stays disabled.
 import { useId, useState } from 'react';
+import { MAX_QUESTION } from '../research/startDraft';
 
 interface AskZoneProps {
   /** Chip label (`이번 주 브리핑으로 질문하기` or `'관심 급상승' 브리핑으로 질문하기`). */
@@ -46,6 +47,7 @@ export function AskZone({ chipsLabel, questions, onSend, busy = false, error = n
         <textarea
           id={fieldId}
           rows={3}
+          maxLength={MAX_QUESTION}
           value={draft}
           placeholder="찾고 싶은 품목이나 조건을 적어 주세요. 예: 봄에 새로 들여올 만한 과일 뭐 있어?"
           onChange={(e) => setDraft(e.target.value)}

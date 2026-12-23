@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoLayer } from '../../../src/features/memo/MemoLayer';
 import {
   cleanQuote,
+  parseMemoEntry,
   loadMemos,
   MAX_ENTRY,
   MAX_MEMOS,
@@ -24,6 +25,12 @@ describe('memo entries', () => {
     expect(cleanQuote('  딸기는\n  거래가 늘어요 ')).toBe('딸기는 거래가 늘어요');
     const long = cleanQuote('가'.repeat(MAX_QUOTE + 10));
     expect(long).toBe(`${'가'.repeat(MAX_QUOTE)}…`);
+  });
+
+  it('turns curly quotes inside a quote into straight ones, so the entry still splits right', () => {
+    const q = cleanQuote('참외는 “고당도” 상품으로 소개해요');
+    expect(q).toBe('참외는 "고당도" 상품으로 소개해요');
+    expect(parseMemoEntry(memoEntry(m(q, '더 짧게 해 줘')))).toEqual({ quote: q, note: '더 짧게 해 줘' });
   });
 
   it('joins a quote and its note into one entry, a whole-document memo is the note alone', () => {

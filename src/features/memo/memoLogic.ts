@@ -17,7 +17,8 @@ export const MAX_QUOTE = 120;
 
 /** Collapse whitespace and cut a dragged selection to MAX_QUOTE characters (with `…`). */
 export function cleanQuote(text: string): string {
-  const t = text.replace(/\s+/g, ' ').trim();
+  // Curly quotes inside the quote become straight ones, so `parseMemoEntry` splits at the closing ” we add (민지 fe #78 review).
+  const t = text.replace(/\s+/g, ' ').replace(/[“”]/g, '"').trim();
   return t.length > MAX_QUOTE ? `${t.slice(0, MAX_QUOTE)}…` : t;
 }
 

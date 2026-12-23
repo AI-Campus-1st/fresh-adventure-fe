@@ -38,6 +38,13 @@ describe('startErrorText', () => {
   });
 });
 
+describe('AskZone question length', () => {
+  it('stops the question box at 500 characters', () => {
+    const html = renderToStaticMarkup(<AskZone chipsLabel="x" questions={[]} onSend={() => {}} />);
+    expect(html).toContain('maxLength="500"');
+  });
+});
+
 describe('AskZone while sending', () => {
   it('waits while sending and shows the last error', () => {
     const busy = renderToStaticMarkup(<AskZone chipsLabel="x" questions={[]} onSend={() => {}} busy />);
