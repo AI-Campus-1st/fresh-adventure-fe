@@ -32,7 +32,7 @@ function Points({ sim }: { sim: Simulation }) {
       ) : (
         <p>해당하는 검토 포인트가 없어요. 도입해도 된다는 뜻은 아니에요.</p>
       )}
-      {!sim.grade_checked && <p className="sim-pts__off">소싱 등급(P6)은 아직 확인하지 않아요.</p>}
+      {!sim.grade_checked && <p className="sim-pts__off">소싱 등급은 아직 확인하지 않아요.</p>}
     </div>
   );
 }
