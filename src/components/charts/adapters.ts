@@ -790,10 +790,14 @@ export const RADAR_VALUE_LABEL: Record<RadarAxisId, string> = {
 /** Small grey text after the axis name (DESIGN §8.6); no badge. */
 export const RADAR_MARK_LABEL: Record<RadarMark, string> = { partial_evidence: '근거 일부', caution: '주의' };
 
-/** The two guide lines next to the radar, always shown (DESIGN §8.6, text as written there). */
+/**
+ * The two guide lines next to the radar, always shown (DESIGN v0.7.14 §8.6 '안내 두 줄', text as written there; fe #81).
+ * Without a cohort size the count is left out (DESIGN gives no wording for that case).
+ */
 export function radarGuide(cohortSize: number | null): [string, string] {
+  const notScore = '점수나 순위가 아니에요';
   return [
-    cohortSize === null ? '백분위 = 등급을 받은 품목 안의 위치' : `백분위 = 등급을 받은 품목 ${cohortSize}개 안의 위치`,
+    cohortSize === null ? `백분위 = 비교한 품목 안의 위치. ${notScore}` : `백분위 = 비교한 품목 ${cohortSize}개 안의 위치. ${notScore}`,
     '가격 안정성 = 가격 변동성(CV)이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요',
   ];
 }

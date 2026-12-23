@@ -232,7 +232,7 @@ describe('C6 GradeRadar component', () => {
     const html = renderToStaticMarkup(<GradeRadar {...toGradeRadar(one(A), { variant: 'single', testId: 'r' })} />);
     expect(html).toContain('data-variant="single"');
     expect(html).toContain('data-testid="r"');
-    expect(html).toContain('백분위 = 등급을 받은 품목 12개 안의 위치');
+    expect(html).toContain('백분위 = 비교한 품목 12개 안의 위치. 점수나 순위가 아니에요');
     expect(html).toContain('가격 안정성 = 가격 변동성(CV)이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요');
     expect(html.match(/data-axis="/g)).toHaveLength(3);
     expect(html).toContain('data-item="F01" data-slot="0" data-axis="bs02" data-status="available" data-percentile="25" data-value="12.25" data-marks=""');
@@ -253,7 +253,7 @@ describe('C6 GradeRadar component', () => {
     const b = { ...A, grade: null, score: null };
     const html = renderToStaticMarkup(<GradeRadar {...toGradeRadar(oneB(b), { variant: 'single', testId: 'r' })} />);
     expect(html).toContain('fa-chart__canvas');
-    expect(html).toContain('백분위 = 등급을 받은 품목 12개 안의 위치'); // guide text follows DESIGN §8.6 once fixed (fe #81)
+    expect(html).toContain('백분위 = 비교한 품목 12개 안의 위치. 점수나 순위가 아니에요'); // DESIGN v0.7.14 §8.6 (fe #81)
     expect(html).not.toContain('data-hidden');
     expect(html).not.toContain('hidden=""');
     expect(html.match(/data-axis="/g)).toHaveLength(3);
@@ -272,6 +272,6 @@ describe('C6 GradeRadar component', () => {
   });
 
   it('guide without a cohort size', () => {
-    expect(radarGuide(null)[0]).toBe('백분위 = 등급을 받은 품목 안의 위치');
+    expect(radarGuide(null)[0]).toBe('백분위 = 비교한 품목 안의 위치. 점수나 순위가 아니에요');
   });
 });
