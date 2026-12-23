@@ -66,6 +66,11 @@ export function valueText(c: GradeComponent): string {
 
 const NF1 = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+/** 4-1 section title: `소싱 지표` under display inputs_only (as be #37 titles the report section `소싱 지표 설명`), else `소싱 등급`. */
+export function gradeTitle(grade: Loaded<GradeBody>): string {
+  return grade.state === 'ok' && grade.body.data.cohort.display === 'inputs_only' ? '소싱 지표' : '소싱 등급';
+}
+
 export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
   if (grade.state === 'loading' || grade.state === 'idle') return <p className="muted">소싱 등급을 불러오는 중이에요.</p>;
   if (grade.state === 'error') {

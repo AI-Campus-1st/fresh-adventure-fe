@@ -48,7 +48,7 @@ export interface GradeCohort {
   cut_method: 'quantile' | 'fixed';
   levels: string[];
   constant_inputs: string[];
-  inputs: { input_id: GradeInputId; field: string; direction: GradeDirection; weight: number }[];
+  inputs: { input_id: GradeInputId; field: string; direction: GradeDirection; weight: number | null }[]; // null under display inputs_only (be #37)
 }
 
 export interface ItemGrade {

@@ -1,7 +1,7 @@
 // 소싱 등급 구역 (DESIGN §14.3 4-1, SG01 v0.1 be #28). Fake values only: item-level grades are not published in tests.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GRADE_HIDDEN, GRADE_MEANING, GradeSection, gradeView } from '../../../src/features/intel/GradeSection';
+import { GRADE_HIDDEN, GRADE_MEANING, GradeSection, gradeTitle, gradeView } from '../../../src/features/intel/GradeSection';
 import { inputsLine } from '../../../src/features/report/ReportDoc';
 import type { GradeBody, ItemGrade } from '../../../src/services/api/gradeTypes';
 
@@ -132,5 +132,11 @@ describe('소싱 등급 구역 after V4 (main #159 §6 (b), be #37)', () => {
   it('writes one item as its input values with percentiles for the report', () => {
     const line = inputsLine(hidden().data.components);
     expect(line).toBe('거래 성장률 +10.0% (백분위 50) · 가격 변동성 12.5% (백분위 50) · 지속 관심 (3개월) +10.0% (백분위 50)');
+  });
+  it('titles the 4-1 section 소싱 지표 only under inputs_only, like be #37', () => {
+    expect(gradeTitle({ state: 'ok', body: hidden() })).toBe('소싱 지표');
+    expect(gradeTitle({ state: 'ok', body: body() })).toBe('소싱 등급');
+    expect(gradeTitle({ state: 'ok', body: body({ cohort: { ...cohort, display: 'score_only' } }) })).toBe('소싱 등급');
+    expect(gradeTitle({ state: 'loading' })).toBe('소싱 등급');
   });
 });

@@ -8,7 +8,7 @@ import { PageHead } from '../components/common/PageHead';
 import { EvidenceTable } from '../features/intel/EvidenceTable';
 import { BusinessCharts, SeasonCalendar } from '../features/intel/IntelCharts';
 import { pct, period, shippingText, signedPct, tonnes } from '../features/intel/format';
-import { GradeSection } from '../features/intel/GradeSection';
+import { GradeSection, gradeTitle } from '../features/intel/GradeSection';
 import { ItemPicker } from '../features/intel/ItemPicker';
 import { KpiBoard } from '../features/intel/Kpi';
 import { Pending, Section } from '../features/intel/Section';
@@ -131,7 +131,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
         </p>
       </div>
 
-      <Section id="sec-grade" title="소싱 등급" icon="gem_stone.png">
+      <Section id="sec-grade" title={gradeTitle(grade)} icon="gem_stone.png">
         <GradeSection grade={grade} />
       </Section>
 
