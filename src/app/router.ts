@@ -8,7 +8,7 @@ export interface Route {
   name: RouteName;
   /**
    * Item ID for `#/intel/{itemId}` and `#/review/{itemId}`, research ID for `#/report/{researchId}`, and for
-   * `#/chat/{researchId}` the conversation's first record (DESIGN v0.7.12); null when none.
+   * `#/chat/{researchId}` the conversation's first record (DESIGN v0.7.13); null when none.
    */
   itemId: string | null;
 }

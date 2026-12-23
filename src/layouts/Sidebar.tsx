@@ -11,7 +11,7 @@ const Sparkle = () => (
   </svg>
 );
 
-/** Menu items that cannot be opened yet (DESIGN v0.7.12 §13.1: `준비 중`, the word for features not built yet). */
+/** Menu items that cannot be opened yet (DESIGN v0.7.13 §13.1: `준비 중`, the word for features not built yet). */
 const NotYet = () => <span className="nav-tag">준비 중</span>;
 
 export function Sidebar({ route }: { route: Route }) {
