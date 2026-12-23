@@ -62,3 +62,25 @@
   .mole-say::before, .mole-say::after { display: none; }
   .mole-say h1 { font-size: 20px; }
 }
+
+/* 사이드바 기록 (prototype-v2 conv-list): conversations with ▸, their reports indented, the open one in light green.
+   The caret sits in the 14px item padding so the titles keep the 28px text edge. */
+.conv-list, .rep-list { list-style: none; margin: 0; padding: 0; }
+.conv-row { display: flex; align-items: center; border-radius: var(--radius-pill); }
+.conv-row:hover { background: var(--lime-50); }
+.nav .caret { width: 26px; height: 26px; flex: none; margin-left: 1px; border: 0; background: transparent; color: var(--text-3); font-size: 11px; cursor: pointer; border-radius: 50%; padding: 0; }
+.nav .caret:hover { background: var(--border); color: var(--text); }
+.nav a.conv-link { flex: 1; min-width: 0; gap: 6px; padding: 7px 10px 7px 1px; font-size: 13px; background: none; }
+.conv.open .conv-link { font-weight: 600; }
+.conv-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-date { flex: none; font-size: 11px; color: var(--text-3); font-weight: 400; }
+.rep-list { margin: 2px 0 6px; }
+.rep { border-radius: var(--radius-pill); }
+.rep:hover { background: var(--lime-50); }
+.rep.active { background: var(--lime-100); }
+.nav .rep a { gap: 6px; padding: 6px 8px 6px 40px; font-size: 12.5px; color: var(--text-2); background: none; }
+.nav .rep a span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav .rep.active a { color: var(--mole-700); font-weight: 700; }
+.spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--lime-100); border-top-color: var(--mole-700); animation: fa-spin .8s linear infinite; flex: none; display: inline-block; }
+@keyframes fa-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

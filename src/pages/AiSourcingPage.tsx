@@ -1,16 +1,17 @@
 // AI 소싱 (DESIGN v0.7 §14.1): a big mole waits behind the weekly briefing card and asks the page question in a
 // speech bubble. Only its head and shoulders show above the card; its paws are drawn in front, resting on the edge.
 // The briefing comes from GET /v1/briefing (MK04). Until the backend serves it, the recorded example is shown with a
-// "예시 데이터" tag (features/briefing/briefingExample.ts). Questions go to the AI sourcing API (AI01, POST /v1/research)
-// and the answers appear under the question box, with memo revisions in the same thread (features/research).
+// "예시 데이터" tag (features/briefing/briefingExample.ts). A question starts a report draft (AI02, POST /v1/research
+// `mode: "draft"`, be #35) and the screen moves to the report page, which shows `탐험 중`, the outline (구성안) and
+// `리포트 생성하기` (DESIGN §13.2·§14.6; 12/23 혜인 decision). The AI01 answer thread under the box is no longer used here.
 import { useState } from 'react';
+import { toHash } from '../app/router';
 import { Mole } from '../components/common/Mole';
 import { AskZone } from '../features/briefing/AskZone';
 import { BriefingZone } from '../features/briefing/BriefingZone';
 import { chipQuestions, SIGNAL_TITLE, type SignalKey } from '../features/briefing/signals';
 import { useBriefing } from '../features/briefing/useBriefing';
-import { ResearchView } from '../features/research/ResearchView';
-import { useResearchThread } from '../features/research/useResearch';
+import { startDraft, startErrorText } from '../features/research/startDraft';
 import '../features/intel/intel.css';
 import '../features/briefing/briefing.css';
 import '../features/research/research.css';
@@ -32,7 +33,20 @@ function Paws() {
 export function AiSourcingPage() {
   const load = useBriefing();
   const [open, setOpen] = useState<SignalKey | null>(null);
-  const research = useResearchThread();
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const send = (question: string) => {
+    setSending(true);
+    setSendError(null);
+    startDraft(question)
+      .then((id) => {
+        window.location.hash = toHash('report', id);
+      })
+      .catch((e: unknown) => {
+        setSending(false);
+        setSendError(startErrorText(e));
+      });
+  };
   const briefing = load.state === 'ok' ? load.body.data : null;
   return (
     <div className="ai-page">
@@ -59,10 +73,10 @@ export function AiSourcingPage() {
       <AskZone
         chipsLabel={open ? `'${SIGNAL_TITLE[open]}' 브리핑으로 질문하기` : '이번 주 브리핑으로 질문하기'}
         questions={briefing ? chipQuestions(open, briefing) : []}
-        onSend={research.ask}
-        busy={research.busy}
+        onSend={send}
+        busy={sending}
+        error={sendError}
       />
-      <ResearchView turns={research.turns} onRevise={research.revise} busy={research.busy} />
     </div>
   );
 }

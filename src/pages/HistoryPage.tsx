@@ -92,7 +92,7 @@ export function HistoryPage() {
             <span className="hist-meta">
               {dateTimeText(r.created_at)} · {summaryState(r)}
               {/* A report's parent is its draft (리포트 생성하기), not a memo revision. */}
-              {r.parent_research_id && r.mode === 'question' ? ' · 메모 반영' : ''}
+              {r.parent_research_id && (r.mode === 'question' || r.mode === 'draft') ? ' · 메모 반영' : ''}
               {r.item_ids.length > 0 ? ` · ${r.item_ids.map(name).join(', ')}` : ''}
             </span>
           </li>

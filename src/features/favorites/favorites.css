@@ -1,0 +1,18 @@
+/* 즐겨찾기 보석 (prototype-v2 mascot.css). */
+.star-btn { border: 0; background: transparent; cursor: pointer; line-height: 1; padding: 4px; border-radius: var(--radius-pill); vertical-align: middle; }
+.star-btn:hover { background: var(--cream-50); }
+.star-btn:focus-visible { outline: 2px solid var(--mole-700); outline-offset: 1px; }
+.fav-gem { width: 28px; height: 28px; display: block; transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+.star-btn:hover .fav-gem { transform: scale(1.08) rotate(-4deg); }
+.title-star .fav-gem { width: 32px; height: 32px; }
+.fav-gem.pop { animation: fa-gem-pop .55s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes fa-gem-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25) rotate(-6deg); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .fav-gem.pop, .star-btn .fav-gem { animation: none; transition: none; } }
+.rp-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* 즐겨찾기 › 리포트 목록 */
+.fav-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.fav-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--border); }
+.fav-row__main { flex: 1; min-width: 0; display: grid; gap: 2px; text-decoration: none; color: var(--text); }
+.fav-row__name { font-weight: 700; color: var(--mole-700); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-row__sub { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-sep { margin: 0 4px; color: var(--text-3); }

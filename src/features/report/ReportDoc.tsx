@@ -1,5 +1,5 @@
-// 리포트 본문과 초안 (AI02, DESIGN §14.6). [Proposed] shape: 김한승 fe #64 (2026-12-22 07:02, corrected 07:04), not
-// implemented yet (be `feat/ai02-report-draft`, PR by 12/23 12:00) — this file follows that proposal and changes with it.
+// 리포트 본문과 초안 (AI02, DESIGN §14.6). Shape: 김한승 fe #64 (2026-12-22 07:02, corrected 07:04), implemented in be #35
+// (API_SPEC 0.7 §3.4).
 // - 초안 (`mode: "draft"`, `result.outline`): 10 numbered sections with what each will cover (`plan`) and the main facts
 //   (`points`), then `리포트 생성하기`.
 // - 리포트 (`mode: "report"`, `result.report`): the same 10 sections. AI sections are paragraphs, each with its [n] marks;
@@ -22,9 +22,24 @@ import { GRADE_MEANING, GradeBadge } from '../intel/GradeSection';
 import { EvidenceTable, NOT_ADVICE, NOT_VALIDATED, Refs, evidenceNumbers, type EvidenceStatusCell } from '../research/ResearchView';
 import { ReportBands } from './ReportBands';
 import { orderSections, periodText } from './reportLogic';
+import { parseMemoEntry } from '../memo/memoLogic';
+import '../memo/memo.css';
 
-/** 맨 위 크림 상자: 질문, 이렇게 이해했어요, 관찰 기간 (DESIGN §14.6 v0.7). */
-export function ReportIntro({ question, understood, period }: { question: string | null; understood: string; period: { from: string; to: string } | null }) {
+interface IntroProps {
+  question: string | null;
+  understood: string;
+  period: { from: string; to: string } | null;
+  /** 메모 반영 records: the memos this draft or report reflects (`data.notes`). */
+  notes?: string[];
+  /** `초안` or `리포트`, for a memo on the whole document. */
+  kind?: string;
+}
+
+/**
+ * 맨 위 크림 상자: 질문, 이렇게 이해했어요, 반영한 수정 메모, 관찰 기간 (DESIGN §14.6 v0.7; prototype-v2 q-table: each memo
+ * is its quote chip, or `리포트 전체`, then → the note).
+ */
+export function ReportIntro({ question, understood, period, notes = [], kind = '리포트' }: IntroProps) {
   return (
     <dl className="rp-intro" data-testid="report-intro">
       {question && (
@@ -39,6 +54,23 @@ export function ReportIntro({ question, understood, period }: { question: string
           <b>{understood || '-'}</b>
         </dd>
       </div>
+      {notes.length > 0 && (
+        <div>
+          <dt>반영한 수정 메모</dt>
+          <dd>
+            <ul className="memo-applied" data-testid="memo-applied">
+              {notes.map((n, i) => {
+                const m = parseMemoEntry(n);
+                return (
+                  <li key={i}>
+                    <span className={m.quote ? 'mq' : 'mq mq-all'}>{m.quote ? `“${m.quote}”` : `${kind} 전체`}</span> → {m.note}
+                  </li>
+                );
+              })}
+            </ul>
+          </dd>
+        </div>
+      )}
       <div>
         <dt>관찰 기간</dt>
         <dd>{periodText(period)}</dd>
@@ -84,7 +116,7 @@ export function OutlineView({ data, onGenerate, generating, generateError }: Out
   const canGenerate = data.state === 'completed' && r.outcome === 'answered';
   return (
     <article className="rp-outline" data-testid="report-outline">
-      <ReportIntro question={data.question} understood={outline.understood} period={outline.period} />
+      <ReportIntro question={data.question} understood={outline.understood} period={outline.period} notes={data.notes} kind="초안" />
       <div className="rp-outline__head">
         <b>리포트 초안</b>
         <span className="small muted">{DRAFT_INTRO}</span>
@@ -151,7 +183,7 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
   const hasBands = report.sections.some((sec) => sec.key === 'marketing' && sec.item_ids.length > 0);
   return (
     <article className="rp-doc" data-testid="report-doc">
-      <ReportIntro question={data.question} understood={report.understood} period={report.period} />
+      <ReportIntro question={data.question} understood={report.understood} period={report.period} notes={data.notes} kind="리포트" />
       {!r.validated ? (
         <p className="rs-note">
           {NOT_VALIDATED}
@@ -163,7 +195,7 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
           <SectionTitle no={i + 1} title={sec.title} />
           {sec.key === 'risks' &&
             r.limitations.map((l) => (
-              // `limitations` as 주의 rows first, the AI paragraphs under them ([Proposed] fe #64 question 2).
+              // `limitations` as 주의 rows first, the AI paragraphs under them ([Proposed] fe #64 question 2, no answer yet).
               <p key={l} className="caution">
                 <span className="caution__badge">주의</span>
                 <span>{l}</span>

@@ -2,6 +2,7 @@
 import type { Route } from '../app/router';
 import { toHash } from '../app/router';
 import { Mole } from '../components/common/Mole';
+import { SideHistory } from './SideHistory';
 
 const Sparkle = () => (
   <svg className="nav-spark" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -10,7 +11,8 @@ const Sparkle = () => (
   </svg>
 );
 
-const SecondDemo = () => <span className="nav-tag">2차 시연</span>;
+/** Menu items that cannot be opened yet (DESIGN v0.7.12 §13.1: `준비 중`, the word for features not built yet). */
+const NotYet = () => <span className="nav-tag">준비 중</span>;
 
 export function Sidebar({ route }: { route: Route }) {
   const on = (name: Route['name']) => (route.name === name ? 'active' : undefined);
@@ -44,7 +46,7 @@ export function Sidebar({ route }: { route: Route }) {
             후보 비교
           </a>
           <a href={toHash('review')} className={on('review')} aria-current={current('review')}>
-            도입 검토 <SecondDemo />
+            도입 검토
           </a>
         </div>
         <div className="nav-group" role="group" aria-labelledby="ng-keep">
@@ -54,16 +56,15 @@ export function Sidebar({ route }: { route: Route }) {
           <a href={toHash('favorites')} className={on('favorites')} aria-current={current('favorites')}>
             리포트
           </a>
-          <span className="nav-later" aria-disabled="true" title="2차 시연에서 보여 줘요">
-            도입 검토 기록 <SecondDemo />
+          <span className="nav-later" aria-disabled="true" title="도입 검토 기록 저장은 준비 중이에요">
+            도입 검토 기록 <NotYet />
           </span>
         </div>
         <div className="nav-group" role="group" aria-labelledby="ng-history">
           <span className="nav-label" id="ng-history">
             기록
           </span>
-          {/* Conversation list comes with the reports API (GET /v1/reports, not implemented yet). */}
-          <p className="nav-empty">AI 소싱에서 질문하면 여기에 기록돼요.</p>
+          <SideHistory route={route} />
           <a href={toHash('history')} className={['nav-all', on('history')].filter(Boolean).join(' ')} aria-current={current('history')}>
             전체 보기 ›
           </a>

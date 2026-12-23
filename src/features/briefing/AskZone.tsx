@@ -1,20 +1,22 @@
 // 질문하기 (DESIGN v0.7.1 §14.1 row 5): question box, `리서치 시작`, and briefing question chips. A chip only fills the
 // box, never sends; if the box already has text, the chip is offered as a `제안:` line instead of overwriting.
-// No keyword buttons (main #65). `리서치 시작` (or Ctrl/⌘+Enter) sends the question to the AI sourcing API (AI01) through
-// `onSend`; without `onSend` the button stays disabled.
+// No keyword buttons (main #65). `리서치 시작` (or Ctrl/⌘+Enter) sends the question through `onSend` (AI 소싱 page: a report
+// draft, AI02, then the report page); without `onSend` the button stays disabled.
 import { useId, useState } from 'react';
 
 interface AskZoneProps {
   /** Chip label (`이번 주 브리핑으로 질문하기` or `'관심 급상승' 브리핑으로 질문하기`). */
   chipsLabel: string;
   questions: string[];
-  /** Send the question (AI01 research). */
+  /** Send the question (AI02 report draft). */
   onSend?: (question: string) => void;
-  /** A research is running: the button waits. */
+  /** The question is being sent: the button waits. */
   busy?: boolean;
+  /** Why the last question could not be sent. */
+  error?: string | null;
 }
 
-export function AskZone({ chipsLabel, questions, onSend, busy = false }: AskZoneProps) {
+export function AskZone({ chipsLabel, questions, onSend, busy = false, error = null }: AskZoneProps) {
   const fieldId = useId();
   const [draft, setDraft] = useState('');
   const [suggest, setSuggest] = useState<string | null>(null);
@@ -72,11 +74,16 @@ export function AskZone({ chipsLabel, questions, onSend, busy = false }: AskZone
           </div>
         ) : null}
         <div className="ask-row">
-          <span className="small">{onSend ? (busy ? '탐험 중이에요. 끝나면 다시 질문할 수 있어요.' : 'AI 응답은 검증 전이에요. 숫자는 서버 분석 값을 그대로 써요.') : 'AI 소싱 질문은 연결 준비 중이에요.'}</span>
+          <span className="small">{onSend ? (busy ? '질문을 보내고 있어요.' : 'AI 응답은 검증 전이에요. 숫자는 서버 분석 값을 그대로 써요.') : 'AI 소싱 질문은 연결 준비 중이에요.'}</span>
           <button type="button" className="send-btn" disabled={!canSend} onClick={send}>
             리서치 시작 ↑
           </button>
         </div>
+        {error ? (
+          <p className="load-error" role="alert" data-testid="ask-error">
+            {error}
+          </p>
+        ) : null}
       </div>
       {questions.length ? (
         <div className="ask-qs">

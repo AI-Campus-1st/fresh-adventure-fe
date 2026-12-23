@@ -28,9 +28,11 @@ export type ResearchRequest =
       notes?: string[];
     }
   | { mode: 'item_interpretation'; item_ids: [string] }
-  /** [Proposed] fe #64 question 1 (지혜인, 2026-12-22): awaiting 김한승's answer. */
+  /** AI02 (API_SPEC 0.7 §3.4, be #35): the AI 소싱 question starts a draft; a report needs a completed draft or report. */
   | { mode: 'draft'; question: string; item_ids?: string[] }
-  | { mode: 'report'; parent_research_id: string };
+  | { mode: 'report'; parent_research_id: string }
+  /** 메모 반영 on a draft or report (API_SPEC 0.7 §3.4): `mode`, `question` and `item_ids` come from the parent. */
+  | { parent_research_id: string; notes: string[] };
 
 export interface TraceStep {
   step: number;
@@ -39,6 +41,8 @@ export interface TraceStep {
   item_ids: string[];
   status: 'ok' | 'error';
   duration_ms: number;
+  /** Tool steps with status `error`: `too_many_calls`, `invalid_arguments`, `unknown_tool`, or an API code (be #36). */
+  error_code?: string | null;
 }
 
 export interface ResearchCandidate {
