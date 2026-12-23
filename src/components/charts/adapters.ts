@@ -1,4 +1,4 @@
-// API response -> chart props (CHART_INTERFACE v0.1 §1, §4, §5; C1–C5). Pure functions: no React, no fetch.
+// API response -> chart props (CHART_INTERFACE v0.1 §1, §4, §5; C1–C6). Pure functions: no React, no fetch.
 // The only value change is the display unit (kg -> tonnes, C1); everything else is passed through from the marts.
 // Worked examples with mart values: adapters.examples.md.
 
@@ -7,7 +7,11 @@ import type {
   ApiUnits,
   EvidenceResponse,
   EvidenceRow,
+  GradeComponentApi,
+  GradesResponse,
   InterestResponse,
+  ItemGradeApi,
+  ItemGradeResponse,
   ItemApi,
   MarketMonthlyResponse,
   MarketResponse,
@@ -22,13 +26,20 @@ import type {
   CompareBarProps,
   CompareMetric,
   EvidenceBadge,
+  EvidenceStatus,
+  GradeRadarProps,
   HeatmapCell,
+  ItemId,
   MonthlyPriceLineProps,
   MonthlyVolumeLineProps,
   NaCode,
   Point,
   PriceIndexHeatmapProps,
   PriceIndexHeatmapRow,
+  RadarAxisId,
+  RadarAxisValue,
+  RadarMark,
+  RadarSeries,
   SeasonalityCalendarProps,
   SeasonalityInterest,
   SeasonalityShipping,
@@ -758,5 +769,130 @@ export function toSeasonalityCalendar(
     price: price ? price.cells : null,
   };
   if (variant === 'calendar') props.breaks = opts.breaks ?? DEFAULT_HEATMAP_BREAKS;
+  return props;
+}
+
+// ---- C6 GradeRadar ----
+
+/** Axes from the top, clockwise; fixed on every screen (DESIGN §8.6). */
+export const RADAR_AXES: readonly RadarAxisId[] = ['bs01', 'bs02', 'mk01_rel'];
+export const RADAR_AXIS_LABEL: Record<RadarAxisId, string> = {
+  bs01: '거래 성장률',
+  bs02: '가격 안정성', // outside = preferred on every axis, so the price axis is named for stability (DESIGN §8.6)
+  mk01_rel: '지속 관심 (3개월)',
+};
+/** Name of the original value in the tooltip and table: the CV itself is volatility (DESIGN §8.6 축 이름). */
+export const RADAR_VALUE_LABEL: Record<RadarAxisId, string> = {
+  bs01: COMPARE_METRIC_LABEL.growth_pct,
+  bs02: COMPARE_METRIC_LABEL.cv_pct,
+  mk01_rel: COMPARE_METRIC_LABEL.interest_growth_yoy_rel_pct,
+};
+/** Small grey text after the axis name (DESIGN §8.6); no badge. */
+export const RADAR_MARK_LABEL: Record<RadarMark, string> = { partial_evidence: '근거 일부', caution: '주의' };
+
+/**
+ * The two guide lines next to the radar, always shown (DESIGN v0.7.14 §8.6 '안내 두 줄', text as written there; fe #81).
+ * Without a cohort size the count is left out (DESIGN gives no wording for that case).
+ */
+export function radarGuide(cohortSize: number | null): [string, string] {
+  const notScore = '점수나 순위가 아니에요';
+  return [
+    cohortSize === null ? `백분위 = 비교한 품목 안의 위치. ${notScore}` : `백분위 = 비교한 품목 ${cohortSize}개 안의 위치. ${notScore}`,
+    '가격 안정성 = 가격 변동성(CV)이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요',
+  ];
+}
+
+const EVIDENCE_STATUSES: readonly EvidenceStatus[] = ['sufficient', 'partial', 'insufficient', 'not_applicable'];
+
+export interface GradeRadarOptions extends Omit<ChartOptions, 'evidence'> {
+  /** Per item, the /evidence row of mk01_rel (`evidenceRowOf(resp, 'mk01_rel')`). Missing = keep the partial mark. */
+  evidence?: Partial<Record<ItemId, EvidenceRow>>;
+}
+
+function radarAxis(c: GradeComponentApi | undefined, axis: RadarAxisId, item: ItemGradeApi, units: ApiUnits, mk01Row: EvidenceRow | undefined): RadarAxisValue {
+  if (!c) {
+    return {
+      axis, percentile: null, value: null, unitLabel: '%', status: 'na', naReason: null, period: null, comparedWith: null,
+      source: null, fetchedAt: null, evidenceStatus: null, marks: [], markReasons: [],
+    };
+  }
+  assertUnit(units, axis, 'pct');
+  const marks: RadarMark[] = [];
+  const markReasons: string[] = [];
+  for (const f of item.flags) {
+    if (f.input_id !== axis) continue;
+    if (axis === 'mk01_rel' && f.kind === 'caution') continue; // MK01 caution: [근거 보기] only
+    if (axis === 'mk01_rel' && f.kind === 'partial_evidence' && mk01Row && isCautionOnlyMk01Partial(mk01Row)) continue;
+    if (!marks.includes(f.kind)) marks.push(f.kind);
+    if (f.reason) markReasons.push(f.reason);
+  }
+  const ev = c.evidence_status as EvidenceStatus | null;
+  return {
+    axis,
+    percentile: c.percentile,
+    value: c.value,
+    unitLabel: '%',
+    status: c.status,
+    naReason: c.na_reason,
+    period: c.period ? { from: c.period.from, to: c.period.to } : null,
+    comparedWith: c.compared_with ? { from: c.compared_with.from, to: c.compared_with.to } : null,
+    source: c.source,
+    fetchedAt: c.fetched_at,
+    evidenceStatus: ev !== null && EVIDENCE_STATUSES.includes(ev) ? ev : null,
+    marks,
+    markReasons,
+  };
+}
+
+function radarSeries(item: ItemGradeApi, slot: SlotIndex, units: ApiUnits, evidence: GradeRadarOptions['evidence']): RadarSeries {
+  const axes = RADAR_AXES.map((axis) =>
+    radarAxis(item.components.find((c) => c.input_id === axis), axis, item, units, evidence?.[item.item_id]),
+  ) as RadarSeries['axes'];
+  // Draw only a whole triangle: an item with any N/A input is not drawn from the other axes (fe #72).
+  const drawable = item.status === 'available' && axes.every((a) => a.percentile !== null);
+  const naReason = drawable ? null : (item.na_reason ?? axes.find((a) => a.naReason)?.naReason ?? null);
+  return { itemId: item.item_id, name: item.item_name_ko, slot, drawable, naReason, axes };
+}
+
+/** Caption period: every axis period of every series (the axes have different windows, as C4 with differing periods). */
+function radarPeriod(series: RadarSeries[]): YmPeriod {
+  const ps = series.flatMap((s) => s.axes.map((a) => a.period)).filter((p): p is YmPeriod => p !== null);
+  if (ps.length === 0) return { from: '', to: '' };
+  return { from: ps.map((p) => p.from).sort()[0]!, to: ps.map((p) => p.to).sort().at(-1)! };
+}
+
+/**
+ * /items/{id}/grade (single, slot 0) or /grades + chip item IDs (compare, slots 0–3 in chip order) -> C6.
+ * Percentiles are passed through (already 'higher = preferred'); no area, sum or mean is computed (fe #72).
+ */
+export function toGradeRadar(
+  resp: ItemGradeResponse | GradesResponse,
+  opts: GradeRadarOptions & { variant: 'single' } | GradeRadarOptions & { variant: 'compare'; itemIds: ItemId[] },
+): GradeRadarProps {
+  let series: RadarSeries[];
+  if (opts.variant === 'single') {
+    const d = (resp as ItemGradeResponse).data;
+    series = [radarSeries(d, 0, d.units, opts.evidence)];
+  } else {
+    const d = (resp as GradesResponse).data;
+    const ids = opts.itemIds;
+    if (ids.length < 2 || ids.length > 4) throw new Error(`GradeRadar compare takes 2–4 items, got ${ids.length}`);
+    if (new Set(ids).size !== ids.length) throw new Error(`GradeRadar: duplicate items ${ids.join(', ')}`);
+    series = ids.map((id, i) => {
+      const item = d.items.find((x) => x.item_id === id);
+      if (!item) throw new Error(`GradeRadar: ${id} not in /grades`);
+      return radarSeries(item, slotAt(i), d.units, opts.evidence);
+    });
+  }
+  const cohort = (resp.data as { cohort: { cohort_size: number } }).cohort;
+  const names = series.map((s) => s.name).join(', ');
+  const props: GradeRadarProps = {
+    meta: toSourceMeta(resp.meta, radarPeriod(series)),
+    ariaLabel: opts.ariaLabel ?? `소싱 지표 백분위 레이더: ${names}`,
+    variant: opts.variant,
+    series,
+    cohortSize: cohort ? cohort.cohort_size : null,
+  };
+  if (opts.testId !== undefined) props.testId = opts.testId;
   return props;
 }

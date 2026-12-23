@@ -1,19 +1,36 @@
-// ECharts options for the drawn charts C1, C2 (lines) and C4 (bars). Pure functions over the props, so they are unit
+// ECharts options for the drawn charts C1, C2 (lines), C4 (bars) and C6 (radar). Pure functions over the props, so they are unit
 // tested without a browser. The look comes from the theme (theme.ts, DESIGN §8); only per-series values are set here.
 // C3 and C5 are HTML tables (PriceIndexHeatmap.tsx, SeasonalityCalendar.tsx): one cell per month needs its own
 // screen-reader text and data-* attributes (DESIGN §8.4 접근성, CHART_INTERFACE §6).
 
-import type { BarSeriesOption, LineSeriesOption } from 'echarts/charts';
-import type { GridComponentOption, LegendComponentOption, TooltipComponentOption } from 'echarts/components';
+import type { BarSeriesOption, LineSeriesOption, RadarSeriesOption } from 'echarts/charts';
+import type { GridComponentOption, LegendComponentOption, RadarComponentOption, TooltipComponentOption } from 'echarts/components';
 import type { ComposeOption } from 'echarts/core';
 
-import { COMPARE_METRIC_LABEL, NO_DATA_LABEL } from './adapters';
+import { COMPARE_METRIC_LABEL, NO_DATA_LABEL, RADAR_AXES, RADAR_AXIS_LABEL, RADAR_MARK_LABEL, RADAR_VALUE_LABEL } from './adapters';
 import { evidenceView, formatValue, withSign } from './display';
 import { CHART, PALETTE } from './theme';
-import type { CompareBarItem, CompareBarProps, MonthlyPriceLineProps, MonthlyVolumeLineProps, Series } from './types';
+import type {
+  CompareBarItem,
+  CompareBarProps,
+  GradeRadarProps,
+  MonthlyPriceLineProps,
+  MonthlyVolumeLineProps,
+  RadarAxisId,
+  RadarAxisValue,
+  RadarMark,
+  RadarSeries,
+  Series,
+} from './types';
 
 export type ChartOption = ComposeOption<
-  LineSeriesOption | BarSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption
+  | LineSeriesOption
+  | BarSeriesOption
+  | RadarSeriesOption
+  | GridComponentOption
+  | LegendComponentOption
+  | RadarComponentOption
+  | TooltipComponentOption
 >;
 
 /** Text from the API goes into tooltip HTML, so escape it. */
@@ -260,5 +277,119 @@ export function compareBarOption(props: CompareBarProps): ChartOption {
       axisLabel: { color: CHART.text, fontSize: 12 },
     },
     series: [{ type: 'bar', name: COMPARE_METRIC_LABEL[metric], data, barMaxWidth: 18 }],
+  };
+}
+
+// ---- C6 GradeRadar ----
+
+/** DESIGN §8.6 fills: 4-1 18%; compare 10%, the highlighted candidate 22%, faded candidates none. */
+export const RADAR_FILL = { single: 0.18, compare: 0.1, highlighted: 0.22 } as const;
+/** Faded candidates while one is highlighted: the secondary text colour at 30% (DESIGN §8.6). */
+const RADAR_FADED = 'rgba(71, 85, 105, 0.3)';
+const CARD = '#ffffff'; // point ring = card colour (DESIGN §8.6); charts sit on white only (§9)
+
+const PCTL = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+/** Percentile as sent (one decimal), no unit: a position within the cohort, not a percent value (be UNITS). */
+export function formatPercentile(p: number): string {
+  return PCTL.format(p);
+}
+
+/** Growth and interest are changes (+/−); the CV is a level (as C4, isSignedMetric). */
+export function radarValueText(a: RadarAxisValue): string {
+  if (a.value === null) return NO_DATA_LABEL;
+  return formatValue(a.value, a.unitLabel, a.axis !== 'bs02');
+}
+
+/** Marks shown on a line below each axis name: the drawn items' marks (DESIGN §8.6), in RADAR_AXES order. */
+export function radarAxisMarks(series: RadarSeries[]): Record<RadarAxisId, RadarMark[]> {
+  const out = { bs01: [], bs02: [], mk01_rel: [] } as Record<RadarAxisId, RadarMark[]>;
+  for (const s of series.filter((x) => x.drawable)) {
+    for (const a of s.axes) for (const m of a.marks) if (!out[a.axis].includes(m)) out[a.axis].push(m);
+  }
+  return out;
+}
+
+function radarTooltip(s: RadarSeries): string {
+  const lines = s.axes.map((a) => {
+    const marks = a.marks.length > 0 ? ` · ${a.marks.map((m) => RADAR_MARK_LABEL[m]).join(' · ')}` : '';
+    const period = a.period ? ` · ${a.period.from} ~ ${a.period.to}` : '';
+    const reasons = a.markReasons.length > 0 ? `<br/><i>${escapeHtml(a.markReasons.join(' · '))}</i>` : '';
+    return (
+      `${escapeHtml(RADAR_AXIS_LABEL[a.axis] + marks)}: 백분위 <b>${a.percentile === null ? '-' : formatPercentile(a.percentile)}</b><br/>` +
+      `<span style="opacity:.8">${escapeHtml(`${RADAR_VALUE_LABEL[a.axis]} ${radarValueText(a)}${period}`)}</span>${reasons}`
+    );
+  });
+  return `${dot(PALETTE[s.slot])}<b>${escapeHtml(s.name)}</b><br/>${lines.join('<br/>')}`;
+}
+
+/**
+ * C6: three axes from the top, clockwise, grid 25·50·75·100 with numbers at 50 and 100 only, max 100 fixed.
+ * Only drawable items get a polygon. `highlight` (compare): slot of the candidate under the legend pointer or focus;
+ * it is drawn last (in front), others fade. No area, sum or mean anywhere (fe #72).
+ */
+export function gradeRadarOption(props: GradeRadarProps, highlight: number | null = null): ChartOption {
+  const marks = radarAxisMarks(props.series);
+  const drawn = props.series.filter((s) => s.drawable);
+  const ordered = highlight === null ? drawn : [...drawn.filter((s) => s.slot !== highlight), ...drawn.filter((s) => s.slot === highlight)];
+
+  const data = ordered.map((s) => {
+    const faded = highlight !== null && s.slot !== highlight;
+    const strong = highlight !== null && s.slot === highlight;
+    const color = faded ? RADAR_FADED : PALETTE[s.slot];
+    const fill = props.variant === 'single' ? RADAR_FILL.single : strong ? RADAR_FILL.highlighted : faded ? 0 : RADAR_FILL.compare;
+    return {
+      name: s.name,
+      value: s.axes.map((a) => a.percentile!),
+      symbol: 'circle',
+      symbolSize: 10, // radius 5px
+      lineStyle: { color, width: strong ? 3 : 2 },
+      itemStyle: { color, borderColor: CARD, borderWidth: 2 },
+      areaStyle: { color: PALETTE[s.slot], opacity: fill },
+      tooltip: { formatter: () => radarTooltip(s) },
+    };
+  });
+
+  return {
+    tooltip: { trigger: 'item', confine: true },
+    legend: { show: false }, // compare: HTML legend in GradeRadar (hover, focus, touch)
+    radar: {
+      shape: 'polygon',
+      startAngle: 90,
+      clockwise: true,
+      splitNumber: 4, // 25 · 50 · 75 · 100
+      radius: '66%',
+      center: ['50%', '54%'],
+      axisName: {
+        color: CHART.text2,
+        fontSize: 12,
+        rich: { mark: { color: CHART.text3, fontSize: 11, lineHeight: 16 } },
+      },
+      axisNameGap: 10,
+      axisLine: { lineStyle: { color: CHART.grid } },
+      splitLine: { lineStyle: { color: CHART.grid } },
+      splitArea: { show: false },
+      axisLabel: { show: false },
+      indicator: RADAR_AXES.map((axis, i) => {
+        // The mark goes on a second line under the name: inline it would run off the card at the left and right axes.
+        const m = marks[axis].map((k) => `· ${RADAR_MARK_LABEL[k]}`).join(' ');
+        return {
+          name: m ? `${RADAR_AXIS_LABEL[axis]}\n{mark|${m}}` : RADAR_AXIS_LABEL[axis],
+          min: 0,
+          max: 100,
+          // Grid numbers at 50 and 100 only, on the top axis (DESIGN §8.6)
+          ...(i === 0
+            ? {
+                axisLabel: {
+                  show: true,
+                  color: CHART.axisText,
+                  fontSize: 10,
+                  formatter: (v: number) => (v === 50 || v === 100 ? String(v) : ''),
+                },
+              }
+            : {}),
+        };
+      }),
+    },
+    series: data.length > 0 ? [{ type: 'radar', data }] : [],
   };
 }

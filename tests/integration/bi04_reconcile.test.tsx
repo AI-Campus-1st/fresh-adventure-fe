@@ -8,19 +8,24 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   CompareBar,
+  GradeRadar,
   MonthlyPriceLine,
   MonthlyVolumeLine,
   PriceIndexHeatmap,
   SeasonalityCalendar,
   evidenceRowOf,
+  isCautionOnlyMk01Partial,
   sparseMonthlyPrice,
   toCompareBar,
+  toGradeRadar,
   toMonthlyPrice,
   toMonthlyVolume,
   toPriceIndexHeatmap,
   toSeasonalityCalendar,
   toSeasonalityShipping,
   type EvidenceResponse,
+  type GradesResponse,
+  type ItemGradeResponse,
   type ItemsResponse,
   type MarketMonthlyResponse,
   type OnsetResponse,
@@ -64,6 +69,9 @@ const EXPECT = {
   // 후보 비교 P1 (DESIGN §16.1): 16 items as 4 groups of 4 candidates; C3 4 rows and C4 4 bars × 3 metrics per group.
   compare4: { groups: 4, heatRows: 16, bars: 48 },
   evidence: { charts: 32 }, // C1 (bs01) + C2 (bs02) per item
+  // C6 radar (CHART_INTERFACE §6): 16 items × 3 axes on 4-1, and 4 groups of 4 candidates on 후보 비교 (/grades).
+  // na: 고추 V08 is outside the cohort (BS01 na), so its three cells have no percentile and it is not drawn.
+  c6: { cells: 48, na: 3, compareCells: 48 },
 };
 const BREAKS = [70, 85, 115, 130] as const; // fe #55 A안
 const EVIDENCE_KIND: Record<string, string> = { sufficient: 'chart', partial: 'partial', insufficient: 'insufficient', not_applicable: 'not_applicable' };
@@ -87,6 +95,7 @@ interface Item {
   market: Parameters<typeof toCompareBar<'growth_pct'>>[0][number]['resp'];
   interest: Parameters<typeof toCompareBar<'interest_growth_yoy_rel_pct'>>[0][number]['resp'];
   volatility: Parameters<typeof toCompareBar<'cv_pct'>>[0][number]['resp'];
+  grade: ItemGradeResponse;
 }
 
 describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () => {
@@ -96,12 +105,12 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
   beforeAll(async () => {
     items = await get<ItemsResponse>('/items');
     data = [];
-    // One item at a time (8 requests each): the local backend is a single worker.
+    // One item at a time (9 requests each): the local backend is a single worker.
     for (const it of items.data) {
       data.push(
         await (async () => {
         const p = `/items/${it.item_id}`;
-        const [monthly, prices, index, evidence, onset, market, interest, volatility] = await Promise.all([
+        const [monthly, prices, index, evidence, onset, market, interest, volatility, grade] = await Promise.all([
           get<MarketMonthlyResponse>(`${p}/market/monthly`),
           get<PricesMonthlyResponse>(`${p}/prices/monthly`),
           get<PriceIndexMonthlyResponse>(`${p}/price-index/monthly`),
@@ -110,8 +119,9 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
           get<Item['market']>(`${p}/market`),
           get<Item['interest']>(`${p}/interest`),
           get<Item['volatility']>(`${p}/price-volatility`),
+          get<ItemGradeResponse>(`${p}/grade`),
         ]);
-        return { id: it.item_id, name: it.item_name_ko, monthly, prices, index, evidence, onset, market, interest, volatility };
+        return { id: it.item_id, name: it.item_name_ko, monthly, prices, index, evidence, onset, market, interest, volatility, grade };
         })(),
       );
     }
@@ -413,5 +423,63 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
     }
     expect(bad).toEqual([]);
     expect(n).toBe(EXPECT.evidence.charts);
+  });
+
+  it('C6 grade radar (4-1): every axis cell carries the API percentile, value, status and marks', () => {
+    let n = 0;
+    let na = 0;
+    const bad: string[] = [];
+    for (const d of data) {
+      const g = d.grade.data;
+      const mk01 = evidenceRowOf(d.evidence, 'mk01_rel');
+      const html = renderToStaticMarkup(
+        <GradeRadar {...toGradeRadar(d.grade, { variant: 'single', ...(mk01 ? { evidence: { [d.id]: mk01 } } : {}) })} />,
+      );
+      if (!html.includes(`비교한 품목 ${g.cohort.cohort_size}개 안의 위치`)) bad.push(`${d.id} guide n`);
+      const drawable = g.components.every((c) => c.status === 'available');
+      if (drawable === html.includes('data-drawable="false"')) bad.push(`${d.id} drawable`);
+      for (const td of cells(html).filter((c) => c['data-axis'])) {
+        const c = g.components.find((x) => x.input_id === td['data-axis']);
+        if (!c || td['data-item'] !== d.id || td['data-slot'] !== '0') { bad.push(`${d.id} ${td['data-axis']} missing`); continue; }
+        if (!same(td['data-percentile'], c.percentile)) bad.push(`${d.id} ${c.input_id} percentile`);
+        if (!same(td['data-value'], c.value)) bad.push(`${d.id} ${c.input_id} value`);
+        if (td['data-status'] !== c.status) bad.push(`${d.id} ${c.input_id} status`);
+        const want = [
+          ...new Set(
+            g.flags
+              .filter((f) => f.input_id === c.input_id)
+              .filter((f) => !(c.input_id === 'mk01_rel' && f.kind === 'caution'))
+              .filter((f) => !(c.input_id === 'mk01_rel' && f.kind === 'partial_evidence' && mk01 && isCautionOnlyMk01Partial(mk01)))
+              .map((f) => f.kind),
+          ),
+        ];
+        if ((td['data-marks'] ?? '') !== want.join(' ')) bad.push(`${d.id} ${c.input_id} marks`);
+        if (c.percentile === null) na++;
+        n++;
+      }
+    }
+    expect(bad).toEqual([]);
+    expect({ cells: n, na }).toEqual({ cells: EXPECT.c6.cells, na: EXPECT.c6.na });
+  });
+
+  it('C6 grade radar (후보 비교): /grades in chip order, same percentiles as /grade per item', async () => {
+    const all = await get<GradesResponse>('/grades');
+    let n = 0;
+    const bad: string[] = [];
+    for (let g = 0; g < data.length; g += 4) {
+      const group = data.slice(g, g + 4);
+      const ids = group.map((d) => d.id);
+      const html = renderToStaticMarkup(<GradeRadar {...toGradeRadar(all, { variant: 'compare', itemIds: ids })} />);
+      for (const td of cells(html).filter((c) => c['data-axis'])) {
+        const d = group.find((x) => x.id === td['data-item']);
+        const c = d?.grade.data.components.find((x) => x.input_id === td['data-axis']);
+        if (!d || !c) { bad.push(`${td['data-item']} ${td['data-axis']} missing`); continue; }
+        if (td['data-slot'] !== String(ids.indexOf(d.id))) bad.push(`${d.id} slot`);
+        if (!same(td['data-percentile'], c.percentile)) bad.push(`${d.id} ${c.input_id} percentile`);
+        n++;
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(n).toBe(EXPECT.c6.compareCells);
   });
 });

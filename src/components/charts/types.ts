@@ -165,3 +165,42 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
    * `SeasonBandLegend` once under them (fe #64, 지혜인). Ignored for 'calendar'. */
   bare?: boolean;
 }
+
+/** C6 GradeRadar axis = /grade components[].input_id. Order: from the top, clockwise (RADAR_AXES in adapters.ts). */
+export type RadarAxisId = 'bs01' | 'bs02' | 'mk01_rel';
+
+export type RadarMark = 'partial_evidence' | 'caution'; // /grade flags[].kind
+
+export interface RadarAxisValue {
+  axis: RadarAxisId;
+  percentile: number | null; // API value as is (0–100, one decimal); never recomputed
+  value: number | null; // original value (tooltip, table)
+  unitLabel: string; // from units, made by the adapter
+  status: ValueStatus;
+  naReason: string | null;
+  period: YmPeriod | null;
+  comparedWith: YmPeriod | null;
+  source: string | null;
+  fetchedAt: string | null;
+  evidenceStatus: EvidenceStatus | null;
+  /** Flags of this axis only. Left out: mk01_rel caution, and mk01_rel partial_evidence from low search volume only (DESIGN §8.6). */
+  marks: RadarMark[];
+  /** Reasons of the kept marks, for the tooltip (API flags[].reason). */
+  markReasons: string[];
+}
+
+export interface RadarSeries {
+  itemId: ItemId;
+  name: string; // item_name_ko
+  slot: SlotIndex; // 4-1: 0; compare: chip order
+  drawable: boolean; // true only when all three axes have a percentile
+  naReason: string | null; // shown when drawable = false (API na_reason as is)
+  axes: [RadarAxisValue, RadarAxisValue, RadarAxisValue]; // RADAR_AXES order
+}
+
+/** C6 GradeRadar: percentiles of the three sourcing-grade inputs (CHART_INTERFACE §4 C6, DESIGN §8.6). */
+export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
+  variant: 'single' | 'compare';
+  series: RadarSeries[]; // single: 1; compare: 2–4 in chip order (never sorted by value)
+  cohortSize: number | null; // n in guide line ① = response cohort.cohort_size
+}

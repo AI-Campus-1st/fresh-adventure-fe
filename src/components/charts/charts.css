@@ -272,3 +272,83 @@
 .fa-legend__item {
   white-space: nowrap;
 }
+
+/* C6 GradeRadar (DESIGN §8.6): guide lines beside the radar, HTML legend for compare, N/A sentence without a badge. */
+.fa-radar__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.fa-radar__body > .fa-chart__canvas,
+.fa-radar__na {
+  flex: 1 1 280px;
+  min-width: 240px;
+}
+
+.fa-radar__na {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--fa-text-3);
+  font-size: 13px;
+}
+
+.fa-radar__guide {
+  flex: 0 1 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fa-text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.fa-radar__guide li + li {
+  margin-top: 6px;
+}
+
+.fa-radar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.fa-radar__key {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px; /* the press target is larger than the swatch */
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--fa-text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fa-radar__key:hover,
+.fa-radar__key:focus-visible,
+.fa-radar__key[aria-pressed="true"] {
+  background: #f1f5f9;
+  color: var(--fa-text);
+}
+
+.fa-radar__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.fa-radar__skip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--fa-text-3);
+}
