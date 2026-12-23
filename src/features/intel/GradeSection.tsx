@@ -65,6 +65,8 @@ export function valueText(c: GradeComponent): string {
 }
 
 const NF1 = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Percentiles to one decimal everywhere (4-1 table, report line), as the API rounds them (be #37 review). */
+export const pctText = (p: number): string => NF1.format(p);
 
 /** 4-1 section title: `소싱 지표` under display inputs_only (as be #37 titles the report section `소싱 지표 설명`), else `소싱 등급`. */
 export function gradeTitle(grade: Loaded<GradeBody>): string {
@@ -72,7 +74,7 @@ export function gradeTitle(grade: Loaded<GradeBody>): string {
 }
 
 export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
-  if (grade.state === 'loading' || grade.state === 'idle') return <p className="muted">소싱 등급을 불러오는 중이에요.</p>;
+  if (grade.state === 'loading' || grade.state === 'idle') return <p className="muted">불러오는 중이에요.</p>;
   if (grade.state === 'error') {
     return <Pending>{grade.status === 404 ? '이 품목의 소싱 등급 입력이 아직 없어요.' : `소싱 등급을 불러오지 못했어요 (${grade.message}).`}</Pending>;
   }
@@ -131,7 +133,7 @@ export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
                   {c.status === 'na' && c.na_reason ? <div className="small muted">{c.na_reason}</div> : null}
                 </td>
                 <td>{DIRECTION_TEXT[c.direction]}</td>
-                <td>{c.percentile === null ? '-' : NF1.format(c.percentile)}</td>
+                <td>{c.percentile === null ? '-' : pctText(c.percentile)}</td>
                 <td>{c.evidence_status ? EVIDENCE_LABEL[c.evidence_status] : '-'}</td>
                 <td>{c.source ?? '-'}</td>
                 <td>{c.period ? period(c.period.from, c.period.to) : '-'}</td>

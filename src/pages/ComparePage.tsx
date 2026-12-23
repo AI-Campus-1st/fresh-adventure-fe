@@ -376,7 +376,7 @@ export function ComparePage() {
             <p className="small muted">
               급상승 관심 (2주)은 품목별 값이 준비 중이에요. 이번 주 급상승 품목은 AI 소싱 브리핑에서 볼 수 있어요.{' '}
               {shown && !shown.grade
-                ? `소싱 등급: ${shown.reason}.`
+                ? `${shown.reason}.`
                 : '소싱 등급은 등급을 받은 품목 안의 상대 위치이고, 명세 승인 전·경계 미확정 값이에요.'}
             </p>
           </Section>

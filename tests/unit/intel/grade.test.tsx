@@ -131,8 +131,13 @@ describe('소싱 등급 구역 after V4 (main #159 §6 (b), be #37)', () => {
 
   it('writes one item as its input values with percentiles for the report', () => {
     const line = inputsLine(hidden().data.components);
-    expect(line).toBe('거래 성장률 +10.0% (백분위 50) · 가격 변동성 12.5% (백분위 50) · 지속 관심 (3개월) +10.0% (백분위 50)');
+    expect(line).toBe('거래 성장률 +10.0% (백분위 50.0) · 가격 변동성 12.5% (백분위 50.0) · 지속 관심 (3개월) +10.0% (백분위 50.0)');
   });
+  it('writes percentiles to one decimal, as the 4-1 table does', () => {
+    const line = inputsLine([comp('bs01', { percentile: 100 / 14 })]);
+    expect(line).toBe('거래 성장률 +10.0% (백분위 7.1)');
+  });
+
   it('titles the 4-1 section 소싱 지표 only under inputs_only, like be #37', () => {
     expect(gradeTitle({ state: 'ok', body: hidden() })).toBe('소싱 지표');
     expect(gradeTitle({ state: 'ok', body: body() })).toBe('소싱 등급');
