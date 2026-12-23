@@ -1,7 +1,8 @@
 // 소싱 등급 구역 (DESIGN §14.3 4-1, SG01 v0.1 be #28). Fake values only: item-level grades are not published in tests.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GRADE_MEANING, GradeSection } from '../../../src/features/intel/GradeSection';
+import { GRADE_HIDDEN, GRADE_MEANING, GradeSection, gradeTitle, gradeView } from '../../../src/features/intel/GradeSection';
+import { inputsLine } from '../../../src/features/report/ReportDoc';
 import type { GradeBody, ItemGrade } from '../../../src/services/api/gradeTypes';
 
 const cohort: ItemGrade['cohort'] = {
@@ -87,5 +88,55 @@ describe('소싱 등급 구역', () => {
   it('says the inputs are missing on 404', () => {
     const h = renderToStaticMarkup(<GradeSection grade={{ state: 'error', status: 404, message: 'x' } as never} />);
     expect(h).toContain('소싱 등급 입력이 아직 없어요');
+  });
+});
+
+describe('소싱 등급 구역 after V4 (main #159 §6 (b), be #37)', () => {
+  const hiddenCohort = { ...cohort, display: 'inputs_only' as const, display_reason: '가중치에 따라 순위가 크게 바뀌어 등급과 종합점수는 표시하지 않아요' };
+  const hidden = (over: Partial<ItemGrade> = {}) =>
+    body({ grade: null, score: null, cohort: hiddenCohort, ...over });
+
+  it('shows the reason in place of the badge, no meaning and no composite score', () => {
+    const h = renderToStaticMarkup(
+      <GradeSection grade={{ state: 'ok', body: { ...hidden(), meta: { as_of: null, sources: [], notes: [hiddenCohort.display_reason] } } }} />,
+    );
+    expect(h).toContain('가중치에 따라 순위가 크게 바뀌어');
+    expect(h).not.toMatch(/class="grade grade-/);
+    expect(h).not.toContain('종합 점수');
+    expect(h).not.toContain('근거 부족');
+    expect(h).not.toContain('같은 비중');
+    // the reason is shown once, not again as the backend note
+    expect(h.split('가중치에 따라').length - 1).toBe(1);
+  });
+
+  it('keeps the per-input table with percentiles, read among the compared items', () => {
+    const h = html(hidden());
+    expect(h).toContain('백분위 = 비교한 품목 15개 안의 위치');
+    expect(h).toContain('<table');
+    expect(h).toContain('50.0');
+    expect(h).toContain('점수나 순위가 아니고');
+  });
+
+  it('gives an N/A item its reason without a N/A badge', () => {
+    const h = html(hidden({ status: 'na', na_reason: '도매시장 거래 성장률 값이 없어요' }));
+    expect(h).toContain('도매시장 거래 성장률 값이 없어요');
+    expect(h).not.toContain('grade grade-NA');
+  });
+
+  it('treats a backend without display as full, and falls back to a plain reason', () => {
+    expect(gradeView(cohort)).toEqual({ grade: true, score: true, reason: null });
+    expect(gradeView({ ...cohort, display: 'inputs_only' })).toEqual({ grade: false, score: false, reason: GRADE_HIDDEN });
+    expect(gradeView({ ...cohort, display: 'score_only', display_reason: 'x' })).toEqual({ grade: false, score: true, reason: 'x' });
+  });
+
+  it('writes one item as its input values with percentiles for the report', () => {
+    const line = inputsLine(hidden().data.components);
+    expect(line).toBe('거래 성장률 +10.0% (백분위 50) · 가격 변동성 12.5% (백분위 50) · 지속 관심 (3개월) +10.0% (백분위 50)');
+  });
+  it('titles the 4-1 section 소싱 지표 only under inputs_only, like be #37', () => {
+    expect(gradeTitle({ state: 'ok', body: hidden() })).toBe('소싱 지표');
+    expect(gradeTitle({ state: 'ok', body: body() })).toBe('소싱 등급');
+    expect(gradeTitle({ state: 'ok', body: body({ cohort: { ...cohort, display: 'score_only' } }) })).toBe('소싱 등급');
+    expect(gradeTitle({ state: 'loading' })).toBe('소싱 등급');
   });
 });

@@ -142,7 +142,7 @@ describe('초안 (outline)', () => {
   });
   it('grade and evidence sections say what the report adds, no 해당 없음', () => {
     const grade = html.split('data-section="grade"')[1]!.split('data-section="evidence"')[0]!;
-    expect(grade).toContain('생성하면 + 품목별 소싱 등급 배지와 뜻');
+    expect(grade).toContain('생성하면 + 품목별 입력 지표와 백분위');
     expect(grade).not.toContain('해당 없음');
   });
   it('리포트 생성하기 enabled for an answered draft, disabled otherwise', () => {

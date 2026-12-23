@@ -10,7 +10,7 @@ import { useId, useMemo, type ReactNode } from 'react';
 import { toHash } from '../../app/router';
 import type { ItemsResponse } from '../../components/charts';
 import { useApiMany, type Loaded } from '../../hooks/useApi';
-import type { GradeBody } from '../../services/api/gradeTypes';
+import type { GradeBody, GradeComponent } from '../../services/api/gradeTypes';
 import type {
   EvidenceEntry,
   OutlineSection,
@@ -18,7 +18,7 @@ import type {
   ReportSectionKey,
   ResearchData,
 } from '../../services/api/researchTypes';
-import { GRADE_MEANING, GradeBadge } from '../intel/GradeSection';
+import { GRADE_MEANING, GradeBadge, INPUT_NAME, gradeView, valueText } from '../intel/GradeSection';
 import { EvidenceTable, NOT_ADVICE, NOT_VALIDATED, Refs, evidenceNumbers, type EvidenceStatusCell } from '../research/ResearchView';
 import { ReportBands } from './ReportBands';
 import { orderSections, periodText } from './reportLogic';
@@ -93,7 +93,7 @@ const DRAFT_ADDS: Partial<Record<ReportSectionKey, string>> = {
   comparison: '분류별 품목 수, [후보 비교에서 열기]',
   items: '품목별 [상품 인텔리전스] 링크',
   marketing: '12개월 시즌 띠(출하 월·관심이 오르기 시작하는 달)',
-  grade: '품목별 소싱 등급 배지와 뜻 (소싱 등급 API 값)',
+  grade: '품목별 입력 지표와 백분위 (소싱 등급 API 값, V4 뒤 등급·종합점수는 표시하지 않음)',
   evidence: '근거 자료·출처 표와 근거 상태',
 };
 
@@ -276,15 +276,32 @@ function ItemLinks({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
   );
 }
 
-/** 소싱 등급 설명: 광택 등급 배지 + 품목 + 뜻, one row per item, from GET /items/{id}/grade (DESIGN §14.6). */
+/**
+ * 소싱 등급 설명: 광택 등급 배지 + 품목 + 뜻, one row per item, from GET /items/{id}/grade (DESIGN §14.6). Once the grade
+ * is hidden (`cohort.display` not `full`, main #159 §6, be #37) each row is the item and its three input values with their
+ * percentiles instead, and the backend's reason stays on top (it is also the grade API's meta.notes).
+ */
+const INPUTS_NOTE = '백분위는 비교한 품목 안에서 지표마다 따로 본 위치예요. 점수나 순위가 아니고, 구매 추천도 아니에요.';
+
+/** `거래 성장률 +12.0% (백분위 80) · …`: one item's input values with their percentiles, when the grade is hidden. */
+export function inputsLine(components: GradeComponent[]): string {
+  return components
+    .map((c) => `${INPUT_NAME[c.input_id] ?? c.input_id} ${valueText(c)}${c.percentile === null ? '' : ` (백분위 ${Math.round(c.percentile)})`}`)
+    .join(' · ');
+}
+
 function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) => string }) {
   const paths = useMemo(() => itemIds.map((id) => `/items/${encodeURIComponent(id)}/grade`), [itemIds]);
   const grades = useApiMany<GradeBody>(paths);
   if (!itemIds.length) return <p className="small muted">등급을 볼 품목이 없어요.</p>;
   const notes = new Set<string>();
+  let hidden = false;
   paths.forEach((p) => {
     const g = grades.get(p);
-    if (g?.state === 'ok') g.body.meta.notes?.forEach((n) => notes.add(n));
+    if (g?.state === 'ok') {
+      g.body.meta.notes?.forEach((n) => notes.add(n));
+      if (!gradeView(g.body.data.cohort).grade) hidden = true;
+    }
   });
   return (
     <div className="rp-grades" data-testid="report-grades">
@@ -312,6 +329,16 @@ function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
             );
           }
           const d = g.body.data;
+          if (!gradeView(d.cohort).grade) {
+            return (
+              <li key={id} data-display={d.cohort.display}>
+                <a className="rs-item" href={toHash('intel', id)}>
+                  {d.item_name_ko}
+                </a>
+                <span className="small">{d.status === 'na' ? (d.na_reason ?? '입력 지표가 모자라요.') : inputsLine(d.components)}</span>
+              </li>
+            );
+          }
           const level = d.status === 'available' && d.grade ? d.grade : null;
           return (
             <li key={id} data-grade={level ?? 'NA'}>
@@ -324,7 +351,7 @@ function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
           );
         })}
       </ul>
-      <p className="small muted">등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.</p>
+      <p className="small muted">{hidden ? INPUTS_NOTE : '등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.'}</p>
     </div>
   );
 }
