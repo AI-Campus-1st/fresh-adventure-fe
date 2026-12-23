@@ -85,7 +85,7 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
     <>
       {head}
       {loaded && loaded.item === itemId && (
-        <p className="rv-loaded">v{loaded.version} 입력값을 불러왔어요. 지금 데이터로 다시 계산한 결과예요.</p>
+        <p className="rv-loaded">v{loaded.version} 입력값을 불러왔어요. 지금 데이터와 계산식으로 다시 계산한 결과예요.</p>
       )}
       {saved && (
         <p className="rv-toast" role="status">

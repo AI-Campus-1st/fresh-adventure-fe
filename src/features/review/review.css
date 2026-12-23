@@ -209,3 +209,4 @@
 .rv-saved-in dt { color: var(--text-2); font-size: 13px; }
 .rv-saved-in dd { margin: 0; display: grid; }
 .rv-kind { display: inline-block; padding: 0 6px; margin-right: 2px; border-radius: 6px; background: var(--cream-50); border: 1px solid var(--border); color: var(--text-2); font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.rv-rec-meta { margin: 0; font-size: 13px; font-weight: 400; }

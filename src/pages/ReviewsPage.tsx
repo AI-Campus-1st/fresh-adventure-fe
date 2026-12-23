@@ -1,6 +1,7 @@
 // 도입 검토 기록 (DESIGN v0.7.16 §14.6, main #186 (a)): latest version per item, and one record read-only.
 // PREVIEW: records come from this browser (features/review/reviewStore.ts) until GET /v1/reviews (be, 12/29).
 import { toHash } from '../app/router';
+import { InfoTitle } from '../components/common/InfoTitle';
 import { PageHead } from '../components/common/PageHead';
 import '../features/intel/intel.css';
 import { SavedInputs, StatusChip, loadIntoReview, savedAt } from '../features/review/ReviewRecordParts';
@@ -37,9 +38,17 @@ export function ReviewRecordPage({ reviewId }: { reviewId: string }) {
         <h1>
           {rec.item_name} <span className="rv-rec-head__v">v{rec.version}</span> <StatusChip status={rec.status} />
         </h1>
-        <p className="small muted">
-          {savedAt(rec.saved_at)} 저장 · 데이터 기준 {rec.as_of ? rec.as_of.slice(0, 10) : '-'} · 계산식 {rec.formula_version}
-        </p>
+        <InfoTitle
+          as="h2"
+          className="rv-rec-meta small muted"
+          title={`${savedAt(rec.saved_at)} 저장 · 데이터 기준 ${rec.as_of ? rec.as_of.slice(0, 10) : '-'}`}
+          label="계산식 보기"
+          info={
+            <>
+              계산식 {rec.formula_version}. 저장할 때 쓴 계산 방식이에요. 계산식이 바뀌어도 이 기록은 그때 값 그대로예요.
+            </>
+          }
+        />
       </div>
       <div className="rv-rec-note">
         <p>저장할 때의 입력값과 결과예요. 지금 데이터로 다시 계산하지 않아요.</p>
