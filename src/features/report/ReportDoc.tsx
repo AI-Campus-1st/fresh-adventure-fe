@@ -18,7 +18,7 @@ import type {
   ReportSectionKey,
   ResearchData,
 } from '../../services/api/researchTypes';
-import { GRADE_MEANING, GradeBadge, INPUT_NAME, gradeView, valueText } from '../intel/GradeSection';
+import { GRADE_MEANING, GradeBadge, INPUT_NAME, gradeView, pctText, valueText } from '../intel/GradeSection';
 import { EvidenceTable, NOT_ADVICE, NOT_VALIDATED, Refs, evidenceNumbers, type EvidenceStatusCell } from '../research/ResearchView';
 import { ReportBands } from './ReportBands';
 import { orderSections, periodText } from './reportLogic';
@@ -93,7 +93,7 @@ const DRAFT_ADDS: Partial<Record<ReportSectionKey, string>> = {
   comparison: '분류별 품목 수, [후보 비교에서 열기]',
   items: '품목별 [상품 인텔리전스] 링크',
   marketing: '12개월 시즌 띠(출하 월·관심이 오르기 시작하는 달)',
-  grade: '품목별 입력 지표와 백분위 (소싱 등급 API 값, V4 뒤 등급·종합점수는 표시하지 않음)',
+  grade: '품목별 소싱 등급 API 값 (보이는 범위는 위 계획 줄과 같아요)', // be writes the plan per SG01 display
   evidence: '근거 자료·출처 표와 근거 상태',
 };
 
@@ -283,17 +283,17 @@ function ItemLinks({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
  */
 const INPUTS_NOTE = '백분위는 비교한 품목 안에서 지표마다 따로 본 위치예요. 점수나 순위가 아니고, 구매 추천도 아니에요.';
 
-/** `거래 성장률 +12.0% (백분위 80) · …`: one item's input values with their percentiles, when the grade is hidden. */
+/** `거래 성장률 +12.0% (백분위 80.0) · …`: one item's input values with their percentiles, when the grade is hidden. */
 export function inputsLine(components: GradeComponent[]): string {
   return components
-    .map((c) => `${INPUT_NAME[c.input_id] ?? c.input_id} ${valueText(c)}${c.percentile === null ? '' : ` (백분위 ${Math.round(c.percentile)})`}`)
+    .map((c) => `${INPUT_NAME[c.input_id] ?? c.input_id} ${valueText(c)}${c.percentile === null ? '' : ` (백분위 ${pctText(c.percentile)})`}`)
     .join(' · ');
 }
 
 function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) => string }) {
   const paths = useMemo(() => itemIds.map((id) => `/items/${encodeURIComponent(id)}/grade`), [itemIds]);
   const grades = useApiMany<GradeBody>(paths);
-  if (!itemIds.length) return <p className="small muted">등급을 볼 품목이 없어요.</p>;
+  if (!itemIds.length) return <p className="small muted">이 섹션에 넣을 품목이 없어요.</p>;
   const notes = new Set<string>();
   let hidden = false;
   paths.forEach((p) => {
