@@ -132,7 +132,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
       </div>
 
       <Section id="sec-grade" title={gradeTitle(grade)} icon="gem_stone.png">
-        <GradeSection grade={grade} />
+        <GradeSection grade={grade} evidence={evidence} />
       </Section>
 
       {/* DESIGN §14.3 4-2: under the sourcing grade. */}

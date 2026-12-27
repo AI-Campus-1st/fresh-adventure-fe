@@ -50,7 +50,9 @@ const body = (over: Partial<ItemGrade> = {}): GradeBody => ({
   meta: { as_of: null, sources: [], notes: ['명세 승인 전 · 경계 미확정'] },
 });
 
-const html = (b: GradeBody) => renderToStaticMarkup(<GradeSection grade={{ state: 'ok', body: b }} />);
+/** /evidence failed: the radar still draws, keeping the partial mark. */
+const NOEV = { state: 'error', status: 500, message: 'x' } as const;
+const html = (b: GradeBody) => renderToStaticMarkup(<GradeSection grade={{ state: 'ok', body: b }} evidence={NOEV} />);
 
 describe('소싱 등급 구역', () => {
   it('shows the badge, its meaning, the score, and keeps the backend note visible', () => {
@@ -86,7 +88,7 @@ describe('소싱 등급 구역', () => {
   });
 
   it('says the inputs are missing on 404', () => {
-    const h = renderToStaticMarkup(<GradeSection grade={{ state: 'error', status: 404, message: 'x' } as never} />);
+    const h = renderToStaticMarkup(<GradeSection grade={{ state: 'error', status: 404, message: 'x' } as never} evidence={NOEV} />);
     expect(h).toContain('소싱 등급 입력이 아직 없어요');
   });
 });
@@ -98,7 +100,7 @@ describe('소싱 등급 구역 after V4 (main #159 §6 (b), be #37)', () => {
 
   it('shows the reason in place of the badge, no meaning and no composite score', () => {
     const h = renderToStaticMarkup(
-      <GradeSection grade={{ state: 'ok', body: { ...hidden(), meta: { as_of: null, sources: [], notes: [hiddenCohort.display_reason] } } }} />,
+      <GradeSection grade={{ state: 'ok', body: { ...hidden(), meta: { as_of: null, sources: [], notes: [hiddenCohort.display_reason] } } }} evidence={NOEV} />,
     );
     expect(h).toContain('가중치에 따라 순위가 크게 바뀌어');
     expect(h).not.toMatch(/class="grade grade-/);

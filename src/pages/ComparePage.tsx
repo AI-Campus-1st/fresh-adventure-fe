@@ -2,11 +2,13 @@
 // → price-index heatmap → research history (pending) → 3 bar charts. No comparison API yet, so each candidate's
 // existing GET endpoints are read (features/compare/useCandidates.ts). Values are shown as the backend returns them;
 // an empty value stays empty (never 0). Chip order = colour order = column, heatmap row and bar order (DESIGN §8.1).
+// 7: the C6 radar overlays the candidates in the same order (DESIGN §8.6·§14.4 7, fe #84), at every V4 stage.
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { toHash } from '../app/router';
 import { PageHead } from '../components/common/PageHead';
 import {
   CompareBar,
+  GradeRadar,
   HEATMAP_NOTE,
   PriceIndexHeatmap,
   toCompareBar,
@@ -17,6 +19,7 @@ import {
 import { PALETTE, PALETTE_SOFT } from '../components/charts/theme';
 import { useCandidates, type CandidateData } from '../features/compare/useCandidates';
 import { GradeBadge, gradeView } from '../features/intel/GradeSection';
+import { compareRadar } from '../features/intel/gradeRadar';
 import { EVIDENCE_LABEL, INDICATOR_LABEL, pct, shippingText, signedPct, tonnes } from '../features/intel/format';
 import { Pending, Section } from '../features/intel/Section';
 import { useApi } from '../hooks/useApi';
@@ -53,6 +56,11 @@ export function gradeShown(cands: (CandidateData | undefined)[]): ReturnType<typ
 }
 
 const NF1 = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** §14.4 7 title: `소싱 지표 레이더` once the grade is hidden (as 4-1 `소싱 지표`, v0.7.14), else `소싱 등급 레이더`. */
+export function radarTitle(shown: ReturnType<typeof gradeShown>): string {
+  return shown && !shown.grade && !shown.score ? '소싱 지표 레이더' : '소싱 등급 레이더';
+}
 
 function gradeCell(c: CandidateData | undefined): Cell {
   if (!c || c.grade.state === 'loading') return wait;
@@ -251,6 +259,21 @@ export function ComparePage() {
     [ids, data],
   );
 
+  // The radar waits for every /grade and every /evidence (a failed /evidence only keeps the `근거 일부` mark).
+  const radar = useMemo(
+    () =>
+      ids.length >= 2 && allOk('grade') && cands.every((c) => c?.evidence.state !== 'loading')
+        ? compareRadar(
+            cands.map((c) => ({
+              grade: (c!.grade as { state: 'ok'; body: Parameters<typeof compareRadar>[0][number]['grade'] }).body,
+              evidence: c!.evidence.state === 'ok' ? c!.evidence.body : null,
+            })),
+          )
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ids, data],
+  );
+
   const shown = gradeShown(cands);
   // inputs_only: no grade row at all (main #159 §6 (b)); the reason goes under the table.
   const rows = shown && !shown.grade && !shown.score ? ROWS.filter((r) => r.label !== GRADE_ROW) : ROWS;
@@ -407,6 +430,18 @@ export function ComparePage() {
                 )}
               </div>
             ))}
+          </Section>
+
+          <Section id="cmp-radar" title={radarTitle(shown)} icon="gem_stone.png">
+            {failed('grade') ? (
+              <p className="load-error">불러오지 못했어요. ({failed('grade')})</p>
+            ) : !radar ? (
+              <p className="muted small">불러오는 중…</p>
+            ) : radar.ok ? (
+              <GradeRadar {...radar.props} />
+            ) : (
+              <p className="load-error">레이더를 그리지 못했어요. ({radar.message})</p>
+            )}
           </Section>
         </>
       )}
