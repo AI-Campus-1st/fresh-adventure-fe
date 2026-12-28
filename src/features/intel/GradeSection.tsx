@@ -5,9 +5,14 @@
 // Shown before spec approval with the team's verbal OK (지혜인, 2026-12-16).
 // After V4 (main #159 §6 (b), be #37) `cohort.display` is `inputs_only`: no badge, no meaning, no composite score; the
 // reason (`display_reason`) takes the badge's place and the per-input table stays (DESIGN v0.7.14 §2.5).
+// v0.7.14 (fe #84): the C6 radar sits beside the per-input table (above it at 900px and below), at every V4 stage.
+import { useMemo } from 'react';
+import { GradeRadar } from '../../components/charts';
 import type { Loaded } from '../../hooks/useApi';
 import type { GradeBody, GradeCohort, GradeComponent, GradeDirection, GradeLevel } from '../../services/api/gradeTypes';
+import type { EvidenceBody } from '../../services/api/intelTypes';
 import { EVIDENCE_LABEL, pct, period, signedPct } from './format';
+import { singleRadar } from './gradeRadar';
 import { Pending } from './Section';
 
 /** PTS §8.2 meanings in the screen wording of prototype-v2 (GRADE_MEANING). */
@@ -73,7 +78,19 @@ export function gradeTitle(grade: Loaded<GradeBody>): string {
   return grade.state === 'ok' && grade.body.data.cohort.display === 'inputs_only' ? '소싱 지표' : '소싱 등급';
 }
 
-export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
+/** The radar once /grade is in and /evidence has settled (so `· 근거 일부` does not flash in and out). */
+function Radar({ grade, evidence }: { grade: GradeBody; evidence: Loaded<EvidenceBody> }) {
+  const settled = evidence.state === 'ok' || evidence.state === 'error';
+  const built = useMemo(
+    () => (settled ? singleRadar(grade, evidence.state === 'ok' ? evidence.body : null) : null),
+    [grade, evidence, settled],
+  );
+  if (!built) return <p className="muted small">불러오는 중이에요.</p>;
+  if (!built.ok) return <p className="load-error">레이더를 그리지 못했어요. ({built.message})</p>;
+  return <GradeRadar {...built.props} />;
+}
+
+export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; evidence: Loaded<EvidenceBody> }) {
   if (grade.state === 'loading' || grade.state === 'idle') return <p className="muted">불러오는 중이에요.</p>;
   if (grade.state === 'error') {
     return <Pending>{grade.status === 404 ? '이 품목의 소싱 등급 입력이 아직 없어요.' : `소싱 등급을 불러오지 못했어요 (${grade.message}).`}</Pending>;
@@ -111,7 +128,11 @@ export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
       )}
 
       <p className="grade__cohort small muted">{cohortLine(g.cohort)}</p>
-      <div className="table-wrap">
+      <div className="grade__body">
+      <div className="grade__radar">
+        <Radar grade={grade.body} evidence={evidence} />
+      </div>
+      <div className="table-wrap grade__table">
         <table className="data-table grade-table">
           <thead>
             <tr>
@@ -141,6 +162,7 @@ export function GradeSection({ grade }: { grade: Loaded<GradeBody> }) {
             ))}
           </tbody>
         </table>
+      </div>
       </div>
       <p className="small muted">
         {view.grade
