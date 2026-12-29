@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Document | CHART_INTERFACE |
-| Version | 0.11 |
+| Version | 0.12 |
 | Status | DRAFT |
 | Document Owner | 김민지 |
 | Reviewer | 지혜인 (페이지 통합, J08b) |
 | Repository | `fresh-adventure-fe` |
 | Path | `docs/CHART_INTERFACE.md` |
-| Last Updated | 2026-12-23 |
+| Last Updated | 2026-12-29 |
 
 차트 컴포넌트(김민지)와 페이지(지혜인) 사이의 props 약속입니다(TEAM_ROLES §7.4, ROADMAP V02). 모양 규칙(색·축·툴팁·결측 표시 모양)은 [DESIGN](DESIGN.md) §7·§8을 따르고 여기서 다시 정하지 않습니다. 필드 이름은 API_SPEC v0.2(main #94)와 DATA_SPEC §5·§7(data)을 그대로 씁니다.
 
@@ -357,9 +357,9 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 - C5 가격 줄: 16품목 × 12칸 = 192칸(2025-12 ~ 2026-11), `na` 46칸(출하 기간 아님 43 + 조사 가격 없음 3)이 마트 `bs02_price_index_monthly`와 같아야 함 (2026-12-10 마트 기준).
 - **실제 API 대사 테스트** `tests/integration/bi04_reconcile.test.tsx` (data #81, 지혜인 요청): 로컬 Compose API(`BI04_API_URL`, 기본 `http://127.0.0.1:8000` = data `compose.yaml` 백엔드 기본 포트. `BACKEND_PORT`를 바꿨으면 `BI04_API_URL=http://127.0.0.1:18000`처럼 지정) → 어댑터 → 컴포넌트 `data-*`가 API 값 그대로인지 칸마다 보고, 개수는 아래 마트 숫자와 맞춥니다. API가 없으면 건너뜁니다. 마트 CSV는 읽지도 레포에 두지도 않습니다. 품목을 하나씩 불러요(로컬 백엔드 DB 연결 15개).
 
-| 차트 | 기대값 (zip v4, 2026-12-15 마트) |
+| 차트 | 기대값 (zip v6, 2026-12-28 마트) |
 | --- | --- |
-| C1 거래량 | 16품목 × 70개월 = 1,120칸 = API 1,117행 + 행 없는 달 0 3칸 (단감 2021-06, 2022-06, 2026-07) |
+| C1 거래량 | 16품목 × 71개월(2021-01 ~ 2026-11) = 1,136칸 = API 1,133행 + 행 없는 달 0 3칸 (단감 2021-06, 2022-06, 2026-07) |
 | C2 가격 | API 전체 기간: 차트 16개, API 951행이 모두 그려짐(이은 칸 6 = 마늘 7월 ← 햇깐마늘), 나머지 칸은 빈 값(`na`). 화면 24개월: 조회 불가 6품목(딸기·참외·포도·감귤·복숭아·단감), 이은 칸 2 |
 | C3 히트맵 | 384칸, `na` 90칸 (DESIGN §16.4) |
 | C4 비교 막대 | 지표 3개 × 16 = 48개, `na` 1 (고추 거래 성장률) |
@@ -367,7 +367,7 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | 근거 상태 | C1(`bs01`)·C2(`bs02`) 차트 32개의 `data-evidence` = `/evidence` |
 | C6 소싱 등급 레이더 | 4-1: 16품목 × 3축 = 48칸, 백분위 없는 칸 3 (고추: BS01 `na`라 비교 품목 밖, 그리지 않음). 칸마다 `data-percentile`·`data-value`·`data-status`·`data-marks`가 `/grade` 그대로. 후보 비교: 4개씩 4묶음 × 3축 = 48칸, `/grades` 백분위 = `/grade`, 칩 순서 = `data-slot`. `display = 'inputs_only'`(be #37) 기준 |
 
-- C6 대사는 be #37(`3c8b296`) 병합 뒤 로컬 API(zip v5, 2026-12-23)로 했습니다(위 표 C6 줄). zip v5의 다른 12개 마트는 zip v4와 바이트가 같아 위 C1–C5 기대값도 그대로입니다. 품목별 값·등급은 이 문서에 쓰지 않습니다(ANALYTICS §2.8).
+- C6 대사는 be #37(`3c8b296`) 병합 뒤 로컬 API(zip v5, 2026-12-23)로 했습니다(위 표 C6 줄). zip v5의 다른 12개 마트는 zip v4와 바이트가 같아 위 C1–C5 기대값도 그대로입니다. zip v6(2026-12-28, 첫 수집 갱신, main #171)에서는 정산정보가 2026-11까지 늘어 C1만 바뀌었고(1,120 → 1,136칸), C2–C6과 근거 상태는 그대로 통과했습니다. 품목별 값·등급은 이 문서에 쓰지 않습니다(ANALYTICS §2.8).
 - 마트가 바뀌면(zip 갱신) 이 표와 테스트의 `EXPECT`를 같이 고칩니다.
 
 ## 7. 결정과 열린 질문
@@ -416,3 +416,4 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | 0.9 | 2026-12-22 | DRAFT | C6 `GradeRadar` 추가(fe #72, 지혜인 결정): 축 3개(거래 성장률·가격 안정성·지속 관심 (3개월), 시계 방향)·격자 25–100·면적 값 없음·계열 색·후보 비교 겹침(범례 강조, 터치·키보드)·N/A면 다각형 없음·부분 근거·주의는 축 이름 옆·(b) 단계 숨김(`hiddenReason`)·안내 두 줄. 어댑터 `toGradeRadar`(be main `8d3eba7` `/grade` 필드), §5 세 줄, §6 `data-*`와 BI04 대사 계획, §7 열린 질문 4개. 리뷰 중 반영(fe #72, 김한승): D8 네 명 동의, 컴포넌트 구현 김민지(4-1 먼저), 안내 ① 기준을 '등급 받은 품목 n개 안의 위치'로 고침, n = `cohort.cohort_size`(`cohortSize` prop, fe #73 리뷰). DESIGN v0.7.9 §8.6(fe #74 `8113b5b`)과 지혜인 리뷰에 맞춤: 후보 비교 N/A는 범례 자리 회색 `후보 이름 · 사유`(배지 없음), 툴팁에 기간, 채움 18%·10%·22%, 부분 근거·주의는 축 이름 뒤 회색 글자, MK01 `caution`은 레이더에 표시 안 함, 두 화면 모두 접힌 `표로 보기`에 `data-*`, 선·점 크기, §7 두 줄 확인 |
 | 0.10 | 2026-12-22 | DRAFT | C6: MK01이 저검색량 `caution` 때문에만 `partial`이면(`coverage_pct = 100`) 레이더 축 이름 뒤에 `· 근거 일부`를 붙이지 않음 — C1·C2 캡션과 같은 기준(§5), DESIGN v0.7.10(fe #75). `/grade` `flags`로는 가려낼 수 없어(김한승 fe #74) 어댑터 옵션 `evidence`(품목별 `/evidence`의 `mk01_rel` 행)를 받아 `isCautionOnlyMk01Partial`로 판정, 행이 없으면 표시를 그대로 둠. §5 C6 줄 |
 | 0.11 | 2026-12-23 | DRAFT | C6 V4 (b) 뒤 (main #159): **(b)에서도 레이더를 그림** — 2026-12-23 V4 결과를 본 뒤 바꾼 규칙(12/21 합의 표에서 백분위는 (a)에만), 네 명 동의. `hiddenReason`·`data-hidden` 없앰, `cohort.display`·`display_reason`(be #37, API_SPEC 0.8 main #188)은 어댑터가 읽지 않음, §5 행 바꿈. C6 구현과 맞춤: `RadarAxisValue.markReasons`, `RADAR_VALUE_LABEL`(가격 축 원래 값 `가격 변동성`)·`RADAR_MARK_LABEL`·`radarGuide`, 툴팁은 후보 하나에 세 축(ECharts radar), 캡션 기간은 모든 축 기간을 합친 범위, 어댑터 오류 조건 4개, 범례 버튼 고정(`aria-pressed`), §6 `data-*` 추가(표 행 `data-item`, `fa-radar__skip`, 범례 `data-slot`). 안내 첫 줄 `백분위 = 비교한 품목 n개 안의 위치. 점수나 순위가 아니에요`(DESIGN v0.7.14 §8.6, 지혜인 fe #81). §7: 안내 문구 확정(fe #81), 표시 위치 축 이름 아래 줄·화면 읽기 이름 `소싱 지표 백분위 레이더` 확정(지혜인 fe #84 리뷰). §6 C6 BI04 대사 추가(be #37 병합 뒤 로컬 API, zip v5): 4-1 48칸(백분위 없는 칸 3), 후보 비교 48칸 |
+| 0.12 | 2026-12-29 | DRAFT | §6 BI04 기대값을 zip v6(2026-12-28, 첫 수집 갱신, main #171) 기준으로: C1 16품목 × 71개월 = 1,136칸 = API 1,133행 + 행 없는 달 3칸(2026-11 한 달 추가). C2–C6·근거 상태 기대값은 그대로(v6 로컬 API에서 통과). 테스트 `EXPECT.c1` 같이 고침 |
