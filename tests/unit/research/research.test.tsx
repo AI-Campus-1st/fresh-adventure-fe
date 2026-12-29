@@ -8,7 +8,9 @@ import { AiInterpretation, InterpretationBody, PANELS } from '../../../src/featu
 import { digTarget } from '../../../src/components/common/DigLoader';
 import {
   AI_LABEL,
+  docFields,
   ERROR_TEXT,
+  EvidenceTable,
   evidenceName,
   NO_CANDIDATES,
   NOT_ADVICE,
@@ -317,5 +319,63 @@ describe('AskZone send', () => {
     expect(wired).toContain('AI 응답은 검증 전이에요');
     expect(wired).toMatch(/class="send-btn" disabled=""/);
     expect(renderToStaticMarkup(<AskZone chipsLabel="x" questions={[]} />)).toContain('AI 소싱 질문은 연결 준비 중이에요.');
+  });
+});
+
+// be #42 example (2026-12-29 comment, 김한승), excerpt shortened.
+const DOC_EVIDENCE: EvidenceEntry = {
+  evidence_id: 'E1',
+  source_api: 'documents/law-food-labelling',
+  item_id: null,
+  fields: {
+    chunk_id: 'law-food-labelling#1',
+    doc_type: 'statute',
+    title: '식품 등의 표시ㆍ광고에 관한 법률',
+    publisher: '법제처 국가법령정보센터',
+    url: 'https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=286269',
+    document_date: '2026-11-27',
+    version: '법률 제21707호, 시행 2026-11-27',
+    section: '제8조(부당한 표시 또는 광고행위의 금지)',
+    excerpt: '제8조(부당한 표시 또는 광고행위의 금지)\n① 누구든지 …',
+    license_basis: 'copyright_act_art7',
+    attribution: '법제처 국가법령정보센터, 식품 등의 표시ㆍ광고에 관한 법률 (법률 제21707호, 시행 2026-11-27)',
+    corpus_version: 'da4-2026-12-29-1',
+  },
+  period: null,
+  source: '법제처 국가법령정보센터',
+  fetched_at: '2026-12-29',
+};
+
+describe('문서 근거 (be #42, DA4)', () => {
+  it('names a document by its title and reads its fields', () => {
+    expect(evidenceName(DOC_EVIDENCE)).toBe('식품 등의 표시ㆍ광고에 관한 법률');
+    expect(docFields({ ...DOC_EVIDENCE, source_api: '/v1/items/F01/market' })).toBeNull();
+  });
+
+  it('links the title (https only), shows the section, attribution, date and version, and folds the excerpt', () => {
+    const html = renderToStaticMarkup(<EvidenceTable evidence={[DOC_EVIDENCE]} scope="s" />);
+    expect(html).toContain(
+      '<a href="https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=286269" target="_blank" rel="noopener noreferrer">식품 등의 표시ㆍ광고에 관한 법률</a>',
+    );
+    expect(html).toContain('제8조(부당한 표시 또는 광고행위의 금지)</span>');
+    expect(html).toContain('법제처 국가법령정보센터, 식품 등의 표시ㆍ광고에 관한 법률 (법률 제21707호, 시행 2026-11-27)');
+    expect(html).toContain('2026-11-27<span class="rs-doc__sub">법률 제21707호, 시행 2026-11-27</span>');
+    expect(html).toContain('<summary>발췌 보기</summary>');
+    expect(html).not.toContain('documents/');
+  });
+
+  it('shows the title as text when the URL is not https', () => {
+    const plain = { ...DOC_EVIDENCE, fields: { ...DOC_EVIDENCE.fields, url: 'javascript:alert(1)' } };
+    const html = renderToStaticMarkup(<EvidenceTable evidence={[plain]} scope="s" />);
+    expect(html).not.toContain('<a ');
+    expect(html).toContain('식품 등의 표시ㆍ광고에 관한 법률');
+  });
+
+  it('puts — in the report status column for a document', () => {
+    const html = renderToStaticMarkup(
+      <EvidenceTable evidence={[DOC_EVIDENCE]} scope="s" status={() => ({ text: '충분', note: null })} />,
+    );
+    expect(html).not.toContain('충분');
+    expect(html).toMatch(/<td>—<\/td><\/tr>/);
   });
 });
