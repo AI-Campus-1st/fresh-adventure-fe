@@ -19,17 +19,19 @@ export const COST_LABEL: Record<CostName, string> = {
 const COUNT_ITEMS: ReadonlySet<string> = new Set(['F02']);
 
 /**
- * Starting values of r, S, G, B (BUSINESS_ANALYTICS v0.14 §5.1, main #164, fe #61): 10%, 3,000원, 1,000원, 10kg
- * (수박 1개). Starting points the MD changes, not confirmed costs; the server never fills them.
+ * Starting values of r, S, G, B (BUSINESS_ANALYTICS v0.19 §5.1, main #164·#194·#198, fe #61): 10%, 배송비 5,700원
+ * (수박 4,700원), 포장비 1,700원, 10kg (수박 1개). S is the Korea Post counter price for a parcel over 10 kg up to
+ * 15 kg (수박: over 7 kg up to 10 kg), G one Korea Post No. 4 box. Starting points the MD changes, not confirmed
+ * costs; the server never fills them.
  */
 export function costStart(k: CostName, itemId: string | null): string {
   switch (k) {
     case 'commission_pct':
       return '10';
     case 'shipping_cost':
-      return '3000';
+      return itemId && COUNT_ITEMS.has(itemId) ? '4700' : '5700';
     case 'packaging_cost':
-      return '1000';
+      return '1700';
     case 'units_per_box':
       return itemId && COUNT_ITEMS.has(itemId) ? '1' : '10';
   }

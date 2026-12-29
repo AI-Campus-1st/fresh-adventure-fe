@@ -6,10 +6,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { ReviewMole } from '../../../src/features/review/ReviewMole';
-import { pointText } from '../../../src/features/review/labels';
+import { costStart, pointText } from '../../../src/features/review/labels';
 import { SimInputs } from '../../../src/features/review/SimInputs';
 import { SimHead, SimResult } from '../../../src/features/review/SimResult';
-import type { Draft } from '../../../src/features/review/useSimulation';
+import { restoreDraft, type Draft } from '../../../src/features/review/useSimulation';
 import type { Simulation } from '../../../src/services/api/simulationTypes';
 
 const NOTES: Simulation['notes'] = [
@@ -314,6 +314,31 @@ describe('SimInputs costs', () => {
     for (const s of ['수수료', '배송비', '포장비', '한 상자 양', '시작값이에요. 우리 회사 값으로 바꿔요.', '수수료 평균에는 물류비가 일부 들어 있어 배송비와 겹칠 수 있어요.'])
       expect(html).toContain(s);
     expect(html).toContain('상자 크기에 따라 배송·포장비가 크게 달라져요. 실제 상자 양으로 바꿔 주세요.');
+  });
+
+  it('starts 배송비 5,700원 (수박 4,700원) and 포장비 1,700원 (BUSINESS_ANALYTICS v0.19 §5.1)', () => {
+    expect(costStart('shipping_cost', 'V05')).toBe('5700');
+    expect(costStart('shipping_cost', 'F02')).toBe('4700');
+    expect(costStart('packaging_cost', 'V05')).toBe('1700');
+    expect(costStart('packaging_cost', 'F02')).toBe('1700');
+    expect(costStart('commission_pct', 'V05')).toBe('10');
+    expect(costStart('units_per_box', 'F02')).toBe('1');
+  });
+
+  it('says the counter price is a starting value only while 배송비 is unchanged (§5.7)', () => {
+    const counter = '우체국 창구 요금이라 회사 계약 요금보다 비쌀 수 있어요.';
+    expect(inputs(base)).toContain(counter);
+    expect(inputs(base, { ...draft, shipping_cost: cost('4000') })).not.toContain(counter);
+    expect(inputs(base, { ...draft, shipping_cost: cost('4000') })).toContain('수수료 평균에는 물류비가 일부 들어 있어 배송비와 겹칠 수 있어요.');
+  });
+
+  it('moves an unchanged old starting value to v0.19 but keeps what the MD typed', () => {
+    const old = { ...draft, shipping_cost: cost('3000', true), packaging_cost: cost('1200') };
+    const d = restoreDraft(old, 'V05');
+    expect(d.shipping_cost).toMatchObject({ value: '5700', start: true });
+    expect(d.packaging_cost).toMatchObject({ value: '1200', start: false });
+    expect(d.selling_price.value).toBe('3000');
+    expect(restoreDraft(old, 'F02').shipping_cost.value).toBe('4700');
   });
 
   it('drops the box warning once the MD changes the box size', () => {
