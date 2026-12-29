@@ -8,7 +8,7 @@ import { ItemPicker } from '../features/intel/ItemPicker';
 import { Pending } from '../features/intel/Section';
 import '../features/intel/intel.css';
 import { INPUT_LABEL, pointText } from '../features/review/labels';
-import { SimHead, SimResult } from '../features/review/SimResult';
+import { PriceBasisFilter, SimHead, SimResult } from '../features/review/SimResult';
 import { ReviewMole } from '../features/review/ReviewMole';
 import { SimInputs } from '../features/review/SimInputs';
 import { useSimulation } from '../features/review/useSimulation';
@@ -40,7 +40,7 @@ function Points({ sim }: { sim: Simulation }) {
 export function ReviewPage({ itemId }: { itemId: string | null }) {
   const items = useApi<ItemsBody>('/items');
   const list = items.state === 'ok' ? items.body.data : [];
-  const { draft, update, result, last, busy, retry } = useSimulation(itemId);
+  const { draft, update, promo, setPromo, basis, setBasis, result, last, busy, retry } = useSimulation(itemId);
   const sim = result.state === 'ok' ? result.data : null;
   const ready = sim?.status === 'available';
   const marketNote = (sim ?? last)?.notes.find((n) => n.key === 'market_price')?.text ?? null;
@@ -83,8 +83,14 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
           marketNote={marketNote}
           picker={picker}
           points={ready && sim ? <Points sim={sim} /> : null}
+          promo={promo}
+          onPromo={setPromo}
+          promoErr={result.state === 'invalid' ? result.promo : undefined}
         />
         <div className="sim-main" aria-busy={busy}>
+          {promo.trim() !== '' && (
+            <PriceBasisFilter regular={draft.selling_price.value} promo={promo} basis={basis} onPick={setBasis} />
+          )}
           <div className="sim-top">
             {result.state === 'error' ? (
               <p className="say" role="alert">
@@ -104,7 +110,7 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
               <p className="say sim-wait">{waitLine}</p>
             )}
           </div>
-          {ready && sim && <SimResult sim={sim} />}
+          {ready && sim && <SimResult sim={sim} promo={basis === 'promo'} />}
           {result.state === 'error' && <p className="load-error">{result.message}</p>}
         </div>
       </div>

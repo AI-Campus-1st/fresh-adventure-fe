@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { ReviewMole } from '../../../src/features/review/ReviewMole';
 import { pointText } from '../../../src/features/review/labels';
 import { SimInputs } from '../../../src/features/review/SimInputs';
-import { SimHead, SimResult } from '../../../src/features/review/SimResult';
-import type { Draft } from '../../../src/features/review/useSimulation';
+import { PriceBasisFilter, SimHead, SimResult } from '../../../src/features/review/SimResult';
+import { toAssumptions, type Draft } from '../../../src/features/review/useSimulation';
 import type { Simulation } from '../../../src/services/api/simulationTypes';
 
 const NOTES: Simulation['notes'] = [
@@ -375,5 +375,62 @@ describe('ReviewMole', () => {
     expect(html).toContain('href="#fa-helmet"');
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('stroke-dasharray'); // receipt blanks
+  });
+});
+
+describe('행사가 (DESIGN §14.5, 12/29)', () => {
+  const withPromo = (promo: string, err?: string) =>
+    renderToStaticMarkup(
+      <SimInputs
+        draft={draft}
+        onChange={() => {}}
+        sim={base}
+        current
+        errors={{}}
+        marketNote={null}
+        picker={null}
+        points={null}
+        promo={promo}
+        onPromo={() => {}}
+        promoErr={err}
+      />,
+    );
+
+  it('shows an optional 행사가 input in won under 판매가, only when the page wires it', () => {
+    const html = withPromo('2700');
+    expect(html).toContain('행사가<i>선택</i>');
+    expect(html).toContain('value="2,700"');
+    expect(html).toContain('원/kg');
+    expect(html).toContain('넣으면 결과 위에서 정가와 행사가를 바꿔 볼 수 있어요.');
+    expect(html.indexOf('in-selling_price')).toBeLessThan(html.indexOf('in-promo'));
+    expect(inputs(base)).not.toContain('in-promo');
+  });
+
+  it('puts the server 판매가 message under 행사가 when 행사가 was sent', () => {
+    expect(withPromo('0', 'Input should be greater than or equal to 1')).toContain('1 이상의 정수를 넣어 주세요.');
+  });
+
+  it('sends 행사가 in place of 판매가 with 판매가 source, and leaves the other inputs alone', () => {
+    const a = toAssumptions(draft, '2700');
+    expect(a.selling_price).toEqual({ value: 2700, source: '경쟁몰 조사', checked_on: null });
+    expect(a.purchase_price.value).toBe(2000);
+    expect(toAssumptions(draft, null).selling_price.value).toBe(3000);
+  });
+
+  it('shows [정가 | 행사가] with the typed prices and no discount %', () => {
+    const html = renderToStaticMarkup(<PriceBasisFilter regular="3000" promo="2700" basis="promo" onPick={() => {}} />);
+    expect(html).toContain('aria-pressed="false">정가 3,000원</button>');
+    expect(html).toContain('aria-pressed="true">행사가 2,700원</button>');
+    expect(html).toContain('행사가로 계산한 결과예요. 확인할 점도 행사가 기준이에요.');
+    expect(html).not.toMatch(/\d+(\.\d+)?%/);
+    const regular = renderToStaticMarkup(<PriceBasisFilter regular="3000" promo="2700" basis="regular" onPick={() => {}} />);
+    expect(regular).not.toContain('행사가로 계산한 결과예요');
+  });
+
+  it('names the price 행사가 on the price line when the answer is for 행사가', () => {
+    const html = renderToStaticMarkup(<SimResult sim={base} promo />);
+    expect(html).toContain('행사가가 손해 안 보는 가격');
+    expect(html).not.toContain('내 판매가');
+    expect(renderToStaticMarkup(<SimResult sim={base} />)).toContain('내 판매가가 손해 안 보는 가격');
   });
 });

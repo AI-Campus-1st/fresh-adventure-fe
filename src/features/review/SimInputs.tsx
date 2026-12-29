@@ -51,9 +51,14 @@ interface Props {
   marketNote: string | null;
   picker: ReactNode;
   points: ReactNode;
+  /** 행사가 as typed (optional, DESIGN §14.5 `행사가`); with no setter the input is not shown. */
+  promo?: string;
+  onPromo?: (value: string) => void;
+  /** Server message for 판매가 while 행사가 was sent in its place. */
+  promoErr?: string;
 }
 
-export function SimInputs({ draft, onChange, sim, current, errors, marketNote, picker, points }: Props) {
+export function SimInputs({ draft, onChange, sim, current, errors, marketNote, picker, points, promo = '', onPromo, promoErr }: Props) {
   // No answer yet (e.g. the very first one was rejected): the unit is unknown, so no kg guess (fe #59, 수박 = 개).
   const u = sim ? unitWord(sim.base_unit) : null;
   const unitText = (k: InputName) => (k === 'quantity' ? (u ?? '') : k === 'fixed_cost' || !u ? '원' : `원/${u}`);
@@ -76,6 +81,7 @@ export function SimInputs({ draft, onChange, sim, current, errors, marketNote, p
       <div className="sim-grp">
         <h2>내 가격과 수량</h2>
         {field('selling_price', <RetailLine sim={sim} />)}
+        {onPromo && <PromoField value={promo} unit={unitText('selling_price')} err={promoErr} onChange={onPromo} />}
         {field('purchase_price', <KamisLine sim={sim} unit={u ?? ''} note={marketNote} showDiff={current} />)}
         {field('quantity')}
       </div>
@@ -164,6 +170,41 @@ function InputField({
           />
         </div>
       </details>
+    </div>
+  );
+}
+
+/**
+ * 행사가 (선택) under 판매가: won as typed, no source of its own (it goes in place of 판매가 with 판매가's source). Only a
+ * price is taken, not a discount %, so the screen never multiplies (CLAUDE.md). Picking it is above the result.
+ */
+function PromoField({ value, unit, err, onChange }: { value: string; unit: string; err: string | undefined; onChange: (v: string) => void }) {
+  return (
+    <div className={`sim-f sim-f--promo${err ? ' err' : ''}`}>
+      <label htmlFor="in-promo">
+        행사가<i>선택</i>
+      </label>
+      <div className="sim-box">
+        <input
+          id="in-promo"
+          inputMode="numeric"
+          autoComplete="off"
+          value={comma(value)}
+          aria-invalid={!!err}
+          aria-describedby={err ? 'm-promo' : 'h-promo'}
+          onChange={(e) => onChange(e.target.value.replace(/[,\s]/g, ''))}
+        />
+        <span>{unit}</span>
+      </div>
+      {err ? (
+        <p className="sim-msg" id="m-promo">
+          {errorText('selling_price', err)}
+        </p>
+      ) : (
+        <p className="sim-ref sim-ref--wait" id="h-promo">
+          넣으면 결과 위에서 정가와 행사가를 바꿔 볼 수 있어요.
+        </p>
+      )}
     </div>
   );
 }

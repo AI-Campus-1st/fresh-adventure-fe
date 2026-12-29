@@ -58,7 +58,8 @@ export function SimHead({ sim, itemName = null }: { sim: Simulation; itemName?: 
   );
 }
 
-export function SimResult({ sim }: { sim: Simulation }) {
+/** `promo`: the answer is for 행사가 sent in place of 판매가 (DESIGN §14.5 `행사가`), so the price line names it 행사가. */
+export function SimResult({ sim, promo = false }: { sim: Simulation; promo?: boolean }) {
   const { revenue, profit } = sim;
   if (revenue === null || profit === null) return null;
   const loss = profit < 0;
@@ -68,7 +69,7 @@ export function SimResult({ sim }: { sim: Simulation }) {
 
   return (
     <div className="sim-res">
-      <PriceLine sim={sim} />
+      <PriceLine sim={sim} word={promo ? '행사가' : '내 판매가'} />
       {sim.unit_breakdown && <UnitBar sim={sim} b={sim.unit_breakdown} />}
 
       <div className="sim-kpis">
@@ -108,7 +109,7 @@ export function SimResult({ sim }: { sim: Simulation }) {
  * server) and 내 판매가 on one line; left of the break-even price is 손해, right is 남음. Positions are drawing only.
  * No difference is computed: the sentence only says which side the selling price is on.
  */
-function PriceLine({ sim }: { sim: Simulation }) {
+function PriceLine({ sim, word }: { sim: Simulation; word: string }) {
   const bep = sim.break_even_price;
   const p = numVal(sim.assumptions.selling_price.value);
   if (bep === null || p === null) return null;
@@ -125,10 +126,10 @@ function PriceLine({ sim }: { sim: Simulation }) {
     <section className="sim-price" aria-label="얼마에 팔아야 남을까?">
       <h2>얼마에 팔아야 남을까?</h2>
       <p className="sim-price__say">
-        내 판매가가 손해 안 보는 가격{say}.
+        {word}가 손해 안 보는 가격{say}.
         {allSold && <span className="sim-note"> {allSold}</span>}
       </p>
-      <div className="sim-pline" role="img" aria-label={`손해 안 보는 가격 ${won(bep)}/${u}, 내 판매가 ${won(p)}/${u}`}>
+      <div className="sim-pline" role="img" aria-label={`손해 안 보는 가격 ${won(bep)}/${u}, ${word} ${won(p)}/${u}`}>
         <div className="sim-pline__track" />
         <div className="sim-pline__gain" style={{ left: pos(bep) }} />
         <span className="sim-pline__side loss">손해</span>
@@ -139,7 +140,7 @@ function PriceLine({ sim }: { sim: Simulation }) {
         </span>
         <div className="sim-pline__me" style={{ left: pos(p) }} />
         <span className="sim-pline__meLabel" style={{ left: pos(p) }}>
-          내 판매가 {won(p)}
+          {word} {won(p)}
         </span>
       </div>
     </section>
@@ -316,6 +317,37 @@ function Kpi({ label, value, neg, sub }: { label: string; value: string; neg?: b
       <span>{label}</span>
       <b className={neg ? 'neg' : undefined}>{value}</b>
       {sub && <small className="sim-kpi__sub">{sub}</small>}
+    </div>
+  );
+}
+
+/**
+ * [정가 | 행사가] above the result (DESIGN §14.5 `행사가`, 12/29 혜인 결정): shown only when the MD typed a 행사가. One
+ * answer at a time, like a filter, instead of two bars side by side (김민지 #194). The prices are the typed ones; no
+ * discount % (that would be fe arithmetic).
+ */
+export function PriceBasisFilter({
+  regular,
+  promo,
+  basis,
+  onPick,
+}: {
+  regular: string;
+  promo: string;
+  basis: 'regular' | 'promo';
+  onPick: (b: 'regular' | 'promo') => void;
+}) {
+  const price = (s: string) => (/^\d+$/.test(s.trim()) ? ` ${won(Number(s.trim()))}` : '');
+  const chip = (b: 'regular' | 'promo', label: string) => (
+    <button type="button" className="sim-basis__chip" aria-pressed={basis === b} onClick={() => onPick(b)}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="sim-basis" role="group" aria-label="어느 판매가로 볼까요">
+      {chip('regular', `정가${price(regular)}`)}
+      {chip('promo', `행사가${price(promo)}`)}
+      {basis === 'promo' && <span className="sim-basis__note">행사가로 계산한 결과예요. 확인할 점도 행사가 기준이에요.</span>}
     </div>
   );
 }
