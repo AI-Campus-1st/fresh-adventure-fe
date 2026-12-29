@@ -52,10 +52,10 @@ async function get<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-// Mart numbers (zip v4, 2026-12-15): CHART_INTERFACE §6, DESIGN §16.4.
+// Mart numbers (zip v6, 2026-12-28; only C1 changed from zip v5): CHART_INTERFACE §6, DESIGN §16.4.
 const EXPECT = {
   items: 16,
-  c1: { cells: 1120, rows: 1117, zeroMonths: 3 }, // 16 × 70 months; 단감 2021-06, 2022-06, 2026-07 have no trade
+  c1: { cells: 1136, rows: 1133, zeroMonths: 3 }, // 16 × 71 months (2021-01 to 2026-11); 단감 2021-06, 2022-06, 2026-07 have no trade
   // filled: 마늘 깐마늘 July 2021–2026 take 햇깐마늘 prices (fe #38). page: the 24-month window of the price index,
   // where the six fruits KAMIS surveys only in season get the sentence instead of the chart and 마늘 has 2 filled months.
   c2: { charts: 16, values: 951, filled: 6, page: { sparse: ['F01', 'F03', 'F05', 'F06', 'F07', 'F08'], filled: 2 } },
