@@ -205,7 +205,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
 
       <Section id="sec-evidence" title="근거 문서" icon="page_facing_up.png">
         {evidence.state === 'loading' && <p className="muted">불러오는 중…</p>}
-        {evidence.state === 'error' && <LoadError what="근거 상태" result={evidence} />}
+        {evidence.state === 'error' && <LoadError what="자료 충실도" result={evidence} />}
         {evidence.state === 'ok' && <EvidenceTable rows={evidence.body.data.rows} />}
         {evidence.state === 'ok' && (
           <p className="small muted">출처: {evidence.body.meta.sources.join(', ') || '—'}</p>

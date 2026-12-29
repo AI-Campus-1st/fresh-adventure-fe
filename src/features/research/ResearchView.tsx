@@ -29,7 +29,7 @@ const API_NAME: Record<string, string> = {
   'price-index/monthly': '월별 가격 지수',
   interest: '지속 관심',
   onset: '관심 시작 주',
-  evidence: '근거 상태',
+  evidence: '자료 충실도',
 };
 
 export function evidenceName(e: EvidenceEntry): string {
@@ -93,7 +93,7 @@ export function Refs({ ids, no, scope }: { ids: string[]; no: Map<string, number
 
 export const evidenceNumbers = (evidence: EvidenceEntry[]) => new Map(evidence.map((e, i) => [e.evidence_id, i + 1]));
 
-/** One `근거 상태` cell in the report's evidence table (DQ01 status in DESIGN §7 words, note in the tooltip). */
+/** One `자료 충실도` cell in the report's evidence table (DQ01 status in DESIGN §7 words, with the server's reason under it). */
 export interface EvidenceStatusCell {
   text: string;
   note: string | null;
@@ -102,7 +102,7 @@ export interface EvidenceStatusCell {
 interface EvidenceTableProps {
   evidence: EvidenceEntry[];
   scope: string;
-  /** Report only (fe #64): a `근거 상태` column from GET /v1/items/{id}/evidence. Left out in AI 소싱 answers. */
+  /** Report only (fe #64): a `자료 충실도` column from GET /v1/items/{id}/evidence. Left out in AI 소싱 answers. */
   status?: (e: EvidenceEntry) => EvidenceStatusCell | null;
   /** Lines under the table, e.g. the "data refreshed since the report" note. */
   footer?: ReactNode;
@@ -124,7 +124,7 @@ export function EvidenceTable({ evidence, scope, status, footer, heading = true 
               <th scope="col">품목</th>
               <th scope="col">출처</th>
               <th scope="col">기간</th>
-              {status && <th scope="col">근거 상태</th>}
+              {status && <th scope="col">자료 충실도</th>}
             </tr>
           </thead>
           <tbody>
@@ -149,8 +149,9 @@ export function EvidenceTable({ evidence, scope, status, footer, heading = true 
 function StatusCell({ cell }: { cell: EvidenceStatusCell | null }) {
   if (!cell) return <td>—</td>;
   return (
-    <td data-evidence-status={cell.text} title={cell.note ?? undefined}>
+    <td data-evidence-status={cell.text}>
       {cell.text}
+      {cell.note && <span className="rs-status__why">{cell.note}</span>}
     </td>
   );
 }

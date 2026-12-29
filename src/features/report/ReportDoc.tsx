@@ -94,7 +94,7 @@ const DRAFT_ADDS: Partial<Record<ReportSectionKey, string>> = {
   items: '품목별 [상품 인텔리전스] 링크',
   marketing: '12개월 시즌 띠(출하 월·관심이 오르기 시작하는 달)',
   grade: '품목별 소싱 등급 API 값 (보이는 범위는 위 계획 줄과 같아요)', // be writes the plan per SG01 display
-  evidence: '근거 자료·출처 표와 근거 상태',
+  evidence: '근거 자료·출처 표와 자료 충실도',
 };
 
 export const DRAFT_INTRO =
@@ -164,7 +164,7 @@ interface ReportDocProps {
   data: ResearchData;
   items: Loaded<ItemsResponse>;
   status: (e: EvidenceEntry) => EvidenceStatusCell | null;
-  /** Under the evidence table (`근거 상태는 지금 데이터 기준이에요.`). */
+  /** Under the evidence table (`자료 충실도는 지금 데이터 기준이에요.`). */
   evidenceFooter: ReactNode;
   /** "Data refreshed since the report" line, under the season band caption (DESIGN §14.6). */
   refreshedLine: ReactNode;
