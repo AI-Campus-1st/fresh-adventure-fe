@@ -11,6 +11,7 @@ import { INPUT_LABEL, pointText } from '../features/review/labels';
 import { PriceBasisFilter, SimHead, SimResult } from '../features/review/SimResult';
 import { ReviewMole } from '../features/review/ReviewMole';
 import { SimInputs } from '../features/review/SimInputs';
+import { KamisHistoryStrip, TargetCost } from '../features/review/TargetBlocks';
 import { useSimulation } from '../features/review/useSimulation';
 import '../features/review/review.css';
 import { useApi } from '../hooks/useApi';
@@ -40,7 +41,7 @@ function Points({ sim }: { sim: Simulation }) {
 export function ReviewPage({ itemId }: { itemId: string | null }) {
   const items = useApi<ItemsBody>('/items');
   const list = items.state === 'ok' ? items.body.data : [];
-  const { draft, update, promo, setPromo, basis, setBasis, result, last, busy, retry } = useSimulation(itemId);
+  const { draft, update, promo, setPromo, target, setTarget, basis, setBasis, result, last, busy, retry } = useSimulation(itemId);
   const sim = result.state === 'ok' ? result.data : null;
   const ready = sim?.status === 'available';
   const marketNote = (sim ?? last)?.notes.find((n) => n.key === 'market_price')?.text ?? null;
@@ -86,6 +87,9 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
           promo={promo}
           onPromo={setPromo}
           promoErr={result.state === 'invalid' ? result.promo : undefined}
+          target={target}
+          onTarget={setTarget}
+          targetErr={result.state === 'invalid' ? result.target : undefined}
         />
         <div className="sim-main" aria-busy={busy}>
           {promo.trim() !== '' && (
@@ -110,7 +114,9 @@ export function ReviewPage({ itemId }: { itemId: string | null }) {
               <p className="say sim-wait">{waitLine}</p>
             )}
           </div>
+          {sim && <TargetCost sim={sim} promo={basis === 'promo'} />}
           {ready && sim && <SimResult sim={sim} promo={basis === 'promo'} />}
+          {ready && sim && <KamisHistoryStrip sim={sim} />}
           {result.state === 'error' && <p className="load-error">{result.message}</p>}
         </div>
       </div>

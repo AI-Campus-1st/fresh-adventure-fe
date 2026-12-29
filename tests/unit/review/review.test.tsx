@@ -9,6 +9,7 @@ import { ReviewMole } from '../../../src/features/review/ReviewMole';
 import { pointText } from '../../../src/features/review/labels';
 import { SimInputs } from '../../../src/features/review/SimInputs';
 import { PriceBasisFilter, SimHead, SimResult } from '../../../src/features/review/SimResult';
+import { KamisHistoryStrip, TargetCost, windowMonths } from '../../../src/features/review/TargetBlocks';
 import { toAssumptions, type Draft } from '../../../src/features/review/useSimulation';
 import type { Simulation } from '../../../src/services/api/simulationTypes';
 
@@ -432,5 +433,153 @@ describe('행사가 (DESIGN §14.5, 12/29)', () => {
     expect(html).toContain('행사가가 손해 안 보는 가격');
     expect(html).not.toContain('내 판매가');
     expect(renderToStaticMarkup(<SimResult sim={base} />)).toContain('내 판매가가 손해 안 보는 가격');
+  });
+});
+
+// be #41 shapes, from the local API (양파 V05, 판매가 1,743원, 매입가 900원, 목표 마진 0%, v0.19 costs).
+const TARGET_NOTES: Simulation['notes'] = [
+  { key: 'target_cost', text: '목표 마진 0%를 남기려면 1kg에 828원까지 살 수 있어요.' },
+  { key: 'target_gap', text: '견적이 목표 원가보다 72원 높아요.' },
+  { key: 'target_discount', text: '지금 판매가로도 목표 마진에 못 미쳐요. 목표 마진을 맞추려면 판매가가 1,823원 이상이어야 해요.' },
+  { key: 'target_discount_no_loss', text: '지금 판매가로도 손해예요.' },
+  { key: 'target_ad', text: '광고비 여유가 없어요. 목표 마진까지 매출의 4.1%p(71,300원)가 모자라요.' },
+  {
+    key: 'kamis_history_result',
+    text: '최근 24개월(2024-12~2026-11) 중 KAMIS 도매가가 있는 24개월 가운데 5개월은 도매가가 입력한 매입가보다 낮았어요.',
+  },
+  { key: 'kamis_history_range', text: '이 기간 도매가 692~1,843원/kg (최저 2026-05, 최고 2025-03)' },
+  { key: 'kamis_history', text: 'KAMIS 도매가 월평균이에요. 실제 매입 원가와 다르고, 물가 상승은 반영하지 않았어요.' },
+];
+const target = {
+  status: 'available' as const,
+  na_reason: null,
+  max_purchase_price: 828,
+  purchase_price_gap: 72,
+  min_selling_price: 1823,
+  discount_limit_pct: null,
+  break_even_discount_limit_pct: null,
+  ad_limit: null,
+  ad_limit_pct: null,
+  ad_shortfall: 71300,
+  ad_shortfall_pct: 4.1,
+};
+const onion: Simulation = {
+  ...base,
+  notes: [...NOTES, ...TARGET_NOTES],
+  target_margin: target,
+  kamis_history: {
+    status: 'available',
+    na_reason: null,
+    from_ym: '2024-12',
+    to_ym: '2026-11',
+    months_with_price: 2,
+    months_lower: 1,
+    months_equal: 0,
+    months_higher: 1,
+    min_price: 692,
+    min_ym: '2026-05',
+    max_price: 1843.3,
+    max_ym: '2025-03',
+    mixed_varieties: false,
+    rows: [
+      { ym: '2025-03', price: 1843.3, compare: 'higher' },
+      { ym: '2026-05', price: 692, compare: 'lower' },
+    ],
+  },
+};
+const withLimits: Simulation = {
+  ...onion,
+  notes: [
+    ...NOTES,
+    { key: 'target_cost', text: '목표 마진 10%를 남기려면 1kg에 2,140원까지 살 수 있어요.' },
+    { key: 'target_gap', text: '견적이 목표 원가 안에 있어요.' },
+    { key: 'target_limits', text: '할인 한도는 광고비를 쓰지 않을 때, 광고비 한도는 할인하지 않을 때예요. 둘을 더해서 쓸 수 없어요.' },
+    { key: 'target_not_advice', text: '쓸 수 있는 한도예요. 이만큼 할인하거나 광고하라는 뜻은 아니에요.' },
+  ],
+  target_margin: {
+    ...target,
+    max_purchase_price: 2140,
+    purchase_price_gap: -140,
+    min_selling_price: 2834,
+    discount_limit_pct: 5.5,
+    break_even_discount_limit_pct: 15.2,
+    ad_limit: 120000,
+    ad_limit_pct: 8.0,
+    ad_shortfall: null,
+    ad_shortfall_pct: null,
+  },
+};
+
+describe('목표 원가 (be #41, §5.2.1)', () => {
+  it('shows the target cost and the server sentences as they are', () => {
+    const html = renderToStaticMarkup(<TargetCost sim={onion} />);
+    expect(html).toContain('목표 원가 <small>(살 수 있는 최고 매입가)</small>');
+    expect(html).toContain('828원<span>/kg</span>');
+    expect(html).toContain('견적이 목표 원가보다 72원 높아요.');
+    expect(html).toContain('1,823원/kg');
+    expect(html).toContain('목표 마진을 맞추려면 판매가가 1,823원 이상이어야 해요.');
+    expect(html).toContain('목표 마진까지 매출의 4.1%p(71,300원)가 모자라요.');
+  });
+
+  it('shows only the target cost before 매입가 is entered', () => {
+    const noQuote: Simulation = {
+      ...onion,
+      status: 'na',
+      assumptions: { ...onion.assumptions, purchase_price: { value: null, source: null, checked_on: null } },
+      target_margin: { ...target, purchase_price_gap: null, min_selling_price: null, ad_shortfall: null, ad_shortfall_pct: null },
+      notes: [TARGET_NOTES[0]!],
+    };
+    const html = renderToStaticMarkup(<TargetCost sim={noQuote} />);
+    expect(html).toContain('828원');
+    expect(html).not.toContain('광고비 한도');
+    expect(html).not.toContain('할인 한도');
+  });
+
+  it('shows the limits and hides the discount limits while 행사가 is shown', () => {
+    const regular = renderToStaticMarkup(<TargetCost sim={withLimits} />);
+    expect(regular).toContain('5.5%');
+    expect(regular).toContain('15.2%');
+    expect(regular).toContain('120,000원 (매출의 8.0%)');
+    expect(regular).toContain('둘을 더해서 쓸 수 없어요.');
+    expect(regular).toContain('이만큼 할인하거나 광고하라는 뜻은 아니에요.');
+    const promo = renderToStaticMarkup(<TargetCost sim={withLimits} promo />);
+    expect(promo).not.toContain('할인 한도 (');
+    expect(promo).not.toContain('둘을 더해서 쓸 수 없어요.');
+    expect(promo).toContain('120,000원');
+    expect(promo).toContain('할인 한도는 정가 기준이에요.');
+  });
+
+  it('shows the na reason and nothing without a target margin', () => {
+    const na: Simulation = { ...onion, target_margin: { ...target, status: 'na', na_reason: '수수료와 목표 마진을 더하면 100% 이상이라 어떤 판매가로도 맞출 수 없어요.' } };
+    expect(renderToStaticMarkup(<TargetCost sim={na} />)).toContain('100% 이상이라');
+    expect(renderToStaticMarkup(<TargetCost sim={{ ...base, target_margin: null }} />)).toBe('');
+  });
+
+  it('sends 목표 마진 only when typed', () => {
+    expect(toAssumptions(draft, null, '10.5').target_margin_pct).toBe(10.5);
+    expect('target_margin_pct' in toAssumptions(draft, null, '')).toBe(false);
+  });
+});
+
+describe('KAMIS 도매가 24개월 비교 (be #41, §5.5.2)', () => {
+  it('draws one cell per month, blank where the server has no price', () => {
+    expect(windowMonths('2024-12', '2026-11')).toHaveLength(24);
+    const html = renderToStaticMarkup(<KamisHistoryStrip sim={onion} />);
+    expect(html.match(/<li class="(lower|equal|higher|none)"/g)).toHaveLength(24);
+    expect(html.match(/<li class="none"/g)).toHaveLength(22);
+    expect(html).toContain('2026-05 692원/kg · 도매가가 매입가보다 낮은 달');
+    expect(html).toContain('도매가가 매입가보다 낮은 달 1개월');
+    expect(html).toContain('5개월은 도매가가 입력한 매입가보다 낮았어요.');
+    expect(html).toContain('이 기간 도매가 692~1,843원/kg');
+  });
+
+  it('shows the server reason when the comparison is hidden', () => {
+    const na: Simulation = {
+      ...onion,
+      kamis_history: { ...onion.kamis_history!, status: 'na', na_reason: 'KAMIS 도매가가 있는 달이 6개월 미만이라 24개월 비교를 보여 주지 않아요.', rows: [] },
+    };
+    const html = renderToStaticMarkup(<KamisHistoryStrip sim={na} />);
+    expect(html).toContain('6개월 미만이라');
+    expect(html).not.toContain('sim-hist__strip');
   });
 });
