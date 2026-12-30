@@ -10,6 +10,7 @@ import {
   OWN_ESTIMATE,
   type AssumptionName,
   type Assumptions,
+  type AssumptionsWithTarget,
   type CostName,
   type Simulation,
   type SimulationBody,
@@ -58,6 +59,7 @@ const emptyDraft = (itemId: string | null): Draft =>
 
 const storeKey = (itemId: string) => `fa.review.draft.${itemId}`;
 const promoKey = (itemId: string) => `fa.review.promo.${itemId}`;
+const targetKey = (itemId: string) => `fa.review.target.${itemId}`;
 
 /**
  * 행사가 (DESIGN §14.5 `행사가` row, 12/29 혜인 결정): an optional price the MD types in won, kept beside the draft. It is
@@ -66,13 +68,16 @@ const promoKey = (itemId: string) => `fa.review.promo.${itemId}`;
  */
 export type PriceBasis = 'regular' | 'promo';
 
-function loadPromo(itemId: string): string {
+function loadText(key: string): string {
   try {
-    return localStorage.getItem(promoKey(itemId)) ?? '';
+    return localStorage.getItem(key) ?? '';
   } catch {
     return '';
   }
 }
+const loadPromo = (itemId: string) => loadText(promoKey(itemId));
+/** 목표 마진 (be #41, BUSINESS_ANALYTICS §5.2.1): a % the MD types, kept beside the draft like 행사가. */
+const loadTarget = (itemId: string) => loadText(targetKey(itemId));
 
 /**
  * A saved draft on top of today's empty one. A draft saved before the costs existed gets them with their starting
@@ -109,8 +114,8 @@ function toValue(raw: string): number | string | null {
   return /^\d+(\.\d+)?$/.test(s) ? Number(s) : s;
 }
 
-export function toAssumptions(d: Draft, promo: string | null): Assumptions {
-  return Object.fromEntries(
+export function toAssumptions(d: Draft, promo: string | null, target = ''): AssumptionsWithTarget {
+  const a = Object.fromEntries(
     ASSUMPTION_NAMES.map((k) => [
       k,
       {
@@ -120,13 +125,15 @@ export function toAssumptions(d: Draft, promo: string | null): Assumptions {
       },
     ]),
   ) as Assumptions;
+  // Empty sends nothing, so the answer is the same as before the target margin existed (be #41).
+  return target.trim() === '' ? a : { ...a, target_margin_pct: toValue(target) };
 }
 
 export type SimState =
   | { state: 'idle' }
   | { state: 'ok'; data: Simulation; notes: string[] }
   /** 422: one message per input the server rejected (BUSINESS_ANALYTICS §5.1). */
-  | { state: 'invalid'; fields: Partial<Record<AssumptionName, string>>; promo?: string }
+  | { state: 'invalid'; fields: Partial<Record<AssumptionName, string>>; promo?: string; target?: string }
   | { state: 'error'; message: string };
 
 const WAIT_MS = 300; // typing pause before asking the server
@@ -140,6 +147,7 @@ export function useSimulation(itemId: string | null) {
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   const [promo, setPromo] = useState(() => (itemId ? loadPromo(itemId) : ''));
+  const [target, setTarget] = useState(() => (itemId ? loadTarget(itemId) : ''));
   const [basis, setBasis] = useState<PriceBasis>('regular');
   // 행사가 only counts while there is one; emptying it goes back to 정가.
   const shown: PriceBasis = basis === 'promo' && promo.trim() !== '' ? 'promo' : 'regular';
@@ -149,6 +157,7 @@ export function useSimulation(itemId: string | null) {
     setDraftFor(itemId);
     setDraft(itemId ? loadDraft(itemId) : emptyDraft(null));
     setPromo(itemId ? loadPromo(itemId) : '');
+    setTarget(itemId ? loadTarget(itemId) : '');
     setBasis('regular');
     setResult({ state: 'idle' });
     setLast(null);
@@ -159,13 +168,14 @@ export function useSimulation(itemId: string | null) {
     try {
       localStorage.setItem(storeKey(itemId), JSON.stringify(draft));
       localStorage.setItem(promoKey(itemId), promo);
+      localStorage.setItem(targetKey(itemId), target);
     } catch {
       // Storage full or blocked: the draft just is not kept.
     }
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => {
       setBusy(true);
-      apiPost<SimulationBody>('/simulations', { item_id: itemId, assumptions: toAssumptions(draft, shown === 'promo' ? promo : null) }, { signal: ctrl.signal })
+      apiPost<SimulationBody>('/simulations', { item_id: itemId, assumptions: toAssumptions(draft, shown === 'promo' ? promo : null, target) }, { signal: ctrl.signal })
         .then((body) => {
           setResult({ state: 'ok', data: body.data, notes: body.meta.notes });
           setLast(body.data);
@@ -179,13 +189,17 @@ export function useSimulation(itemId: string | null) {
               const name = f.loc.find((x): x is AssumptionName => typeof x === 'string' && (ASSUMPTION_NAMES as readonly string[]).includes(x));
               if (name && !fields[name]) fields[name] = f.msg;
             }
-            // A 422 on something other than the inputs (for example the item ID) is shown as an error.
+            // 목표 마진 is not one of the assumption inputs; its message goes under its own input.
+            const targetMsg = e.fields.find((f) => f.loc.includes('target_margin_pct'))?.msg;
             // On 행사가 the server's 판매가 message belongs to the 행사가 input.
+            let promoMsg: string | undefined;
             if (shown === 'promo' && fields.selling_price) {
-              const { selling_price: msg, ...rest } = fields;
-              return setResult({ state: 'invalid', fields: rest, promo: msg });
+              promoMsg = fields.selling_price;
+              delete fields.selling_price;
             }
-            if (Object.keys(fields).length) return setResult({ state: 'invalid', fields });
+            // A 422 on something other than the inputs (for example the item ID) is shown as an error.
+            if (Object.keys(fields).length || promoMsg || targetMsg)
+              return setResult({ state: 'invalid', fields, promo: promoMsg, target: targetMsg });
           }
           setResult({ state: 'error', message: e instanceof Error ? e.message : String(e) });
         })
@@ -197,7 +211,7 @@ export function useSimulation(itemId: string | null) {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [itemId, draft, retry, promo, shown]);
+  }, [itemId, draft, retry, promo, shown, target]);
 
   // Typing in a cost makes it the MD's own value: its 시작값 mark goes away (§5.7 screen text).
   const update = (k: AssumptionName, patch: Partial<DraftInput>) =>
@@ -208,6 +222,8 @@ export function useSimulation(itemId: string | null) {
     update,
     promo,
     setPromo,
+    target,
+    setTarget,
     basis: shown,
     setBasis,
     result,

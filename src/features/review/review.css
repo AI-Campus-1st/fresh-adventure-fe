@@ -185,3 +185,28 @@
 .sim-basis__chip[aria-pressed="true"] { background: var(--sim-ink); border-color: var(--sim-ink); color: #fff; font-weight: 700; }
 .sim-basis__chip:focus-visible { outline: 2px solid var(--sim-ink); outline-offset: 2px; }
 .sim-basis__note { font-size: 12.5px; color: var(--text-2); word-break: keep-all; }
+
+/* ---- 목표 원가와 한도, KAMIS 도매가 24개월 비교 (be #41, BUSINESS_ANALYTICS §5.2.1·§5.5.2) ---- */
+.sim-target { border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; background: #fff; }
+.sim-target h2 { font-size: 16px; margin: 0 0 6px; }
+.sim-target h2 small { font-size: 13px; font-weight: 500; color: var(--text-2); }
+.sim-target__num { font-size: 28px; font-weight: 800; letter-spacing: -.02em; color: var(--sim-ink); margin: 0; }
+.sim-target__num span { font-size: 15px; font-weight: 600; margin-left: 2px; }
+.sim-target__say { margin: 2px 0 0; font-size: 14px; color: var(--text-2); word-break: keep-all; }
+.sim-target__gap { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--sim-ink); }
+.sim-target__rows { margin: 12px 0 0; display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+.sim-target__rows > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.sim-target__rows dt { font-size: 13px; color: var(--text-2); }
+.sim-target__rows dd { margin: 0; font-size: 14px; word-break: keep-all; }
+.sim-target__rows dd b { margin-right: 8px; }
+.sim-target__rows dd span { color: var(--text-2); font-size: 13px; }
+.sim-hist__say, .sim-hist__range { margin: 4px 0; font-size: 14px; word-break: keep-all; }
+.sim-hist__strip { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
+.sim-hist__strip li, .sim-hist__legend i { height: 22px; border-radius: 4px; background: #fff; border: 1px dashed var(--border-strong); box-sizing: border-box; }
+.sim-hist__strip .lower, .sim-hist__legend .lower { background: var(--sim-ink); border: 0; }
+.sim-hist__strip .equal, .sim-hist__legend .equal { background: #b9a99c; border: 0; }
+.sim-hist__strip .higher, .sim-hist__legend .higher { background: #eee4da; border: 1px solid #d9cabb; }
+.sim-hist__legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--text-2); }
+.sim-hist__legend li { display: flex; align-items: center; gap: 6px; }
+.sim-hist__legend i { display: inline-block; width: 14px; height: 14px; }
+@media (max-width: 720px) { .sim-target__rows > div { grid-template-columns: 1fr; gap: 2px; } }

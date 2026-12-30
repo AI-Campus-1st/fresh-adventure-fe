@@ -56,9 +56,13 @@ interface Props {
   onPromo?: (value: string) => void;
   /** Server message for 판매가 while 행사가 was sent in its place. */
   promoErr?: string;
+  /** 목표 마진 % as typed (optional, be #41); with no setter the input is not shown. */
+  target?: string;
+  onTarget?: (value: string) => void;
+  targetErr?: string;
 }
 
-export function SimInputs({ draft, onChange, sim, current, errors, marketNote, picker, points, promo = '', onPromo, promoErr }: Props) {
+export function SimInputs({ draft, onChange, sim, current, errors, marketNote, picker, points, promo = '', onPromo, promoErr, target = '', onTarget, targetErr }: Props) {
   // No answer yet (e.g. the very first one was rejected): the unit is unknown, so no kg guess (fe #59, 수박 = 개).
   const u = sim ? unitWord(sim.base_unit) : null;
   const unitText = (k: InputName) => (k === 'quantity' ? (u ?? '') : k === 'fixed_cost' || !u ? '원' : `원/${u}`);
@@ -84,6 +88,7 @@ export function SimInputs({ draft, onChange, sim, current, errors, marketNote, p
         {onPromo && <PromoField value={promo} unit={unitText('selling_price')} err={promoErr} onChange={onPromo} />}
         {field('purchase_price', <KamisLine sim={sim} unit={u ?? ''} note={marketNote} showDiff={current} />)}
         {field('quantity')}
+        {onTarget && <TargetField value={target} err={targetErr} onChange={onTarget} />}
       </div>
 
       <div className="sim-grp sim-grp--cost">
@@ -204,6 +209,41 @@ function PromoField({ value, unit, err, onChange }: { value: string; unit: strin
       ) : (
         <p className="sim-ref sim-ref--wait" id="h-promo">
           넣으면 결과 위에서 정가와 행사가를 바꿔 볼 수 있어요.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 목표 마진 (선택) (be #41, BUSINESS_ANALYTICS §5.2.1): a goal the MD sets, so no source or date and the screen never fills
+ * it. With it the server gives 목표 원가, the highest purchase price for that margin, even before 매입가 is entered.
+ */
+function TargetField({ value, err, onChange }: { value: string; err: string | undefined; onChange: (v: string) => void }) {
+  return (
+    <div className={`sim-f sim-f--target${err ? ' err' : ''}`}>
+      <label htmlFor="in-target">
+        목표 마진<i>선택</i>
+      </label>
+      <div className="sim-box">
+        <input
+          id="in-target"
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          aria-invalid={!!err}
+          aria-describedby={err ? 'm-target' : 'h-target'}
+          onChange={(e) => onChange(e.target.value.replace(/[%\s]/g, ''))}
+        />
+        <span>%</span>
+      </div>
+      {err ? (
+        <p className="sim-msg" id="m-target">
+          0 이상 100 미만, 소수 첫째 자리까지 넣어 주세요.
+        </p>
+      ) : (
+        <p className="sim-ref sim-ref--wait" id="h-target">
+          판매가에서 모든 비용을 빼고 남길 비율이에요. 넣으면 살 수 있는 최고 매입가를 보여 줘요.
         </p>
       )}
     </div>

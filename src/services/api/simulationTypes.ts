@@ -30,9 +30,59 @@ export interface AssumptionIn {
 
 export type Assumptions = Record<AssumptionName, AssumptionIn>;
 
+/**
+ * m (BUSINESS_ANALYTICS v0.19 §5.2.1, be #41): target margin rate after all costs, 0 ≤ m < 100, one decimal. A goal the
+ * MD sets, so a bare value with no source or date; empty (null) leaves `target_margin` out of the answer.
+ */
+export type AssumptionsWithTarget = Assumptions & { target_margin_pct?: number | string | null };
+
 export interface SimulationRequest {
   item_id: string;
-  assumptions: Assumptions;
+  assumptions: AssumptionsWithTarget;
+}
+
+/** §5.2.1 목표 원가와 한도 (be #41). A value that does not exist is null; its sentence is in `notes`. */
+export interface TargetMargin {
+  status: ApiStatus;
+  na_reason: string | null;
+  /** 목표 원가: the highest purchase price for the target margin; the only value when 매입가 is empty. */
+  max_purchase_price: number | null;
+  /** Entered purchase price − max_purchase_price. */
+  purchase_price_gap: number | null;
+  /** Lowest selling price for the target margin. */
+  min_selling_price: number | null;
+  discount_limit_pct: number | null;
+  break_even_discount_limit_pct: number | null;
+  ad_limit: number | null;
+  ad_limit_pct: number | null;
+  ad_shortfall: number | null;
+  ad_shortfall_pct: number | null;
+}
+
+export interface HistoryMonth {
+  ym: string;
+  /** KRW per base unit. */
+  price: number;
+  /** The wholesale price against the entered purchase price, judged by the server before rounding. */
+  compare: 'lower' | 'equal' | 'higher';
+}
+
+/** §5.5.2 KAMIS 도매가 24개월 비교 (be #41). Months without a price are left out, never filled in. */
+export interface KamisHistory {
+  status: ApiStatus;
+  na_reason: string | null;
+  from_ym: string;
+  to_ym: string;
+  months_with_price: number;
+  months_lower: number;
+  months_equal: number;
+  months_higher: number;
+  min_price: number | null;
+  min_ym: string | null;
+  max_price: number | null;
+  max_ym: string | null;
+  mixed_varieties: boolean;
+  rows: HistoryMonth[];
 }
 
 export interface Scenario {
@@ -86,7 +136,22 @@ export type NoteKey =
   | 'delivery_missing'
   | 'order'
   | 'market_price'
-  | 'cost_range';
+  | 'cost_range'
+  | 'retail_price'
+  | 'retail_piece_unit'
+  | 'retail_per_kg'
+  | 'retail_garlic'
+  | 'target_cost'
+  | 'target_gap'
+  | 'target_discount'
+  | 'target_discount_no_loss'
+  | 'target_ad'
+  | 'target_limits'
+  | 'target_not_advice'
+  | 'kamis_history_result'
+  | 'kamis_history_range'
+  | 'kamis_history'
+  | 'kamis_history_mixed';
 
 export interface SimNote {
   key: NoteKey;
@@ -148,6 +213,10 @@ export interface Simulation extends RetailReference {
   /** (C − K) ÷ K in %, signed, one decimal; null when K is null. */
   kamis_diff_pct: number | null;
   cost_range: CostRange | null;
+  /** null when the target margin is empty. */
+  target_margin?: TargetMargin | null;
+  /** null when status is na or there is no KAMIS data. */
+  kamis_history?: KamisHistory | null;
   units: ApiUnits;
   /** §5.7 fixed sentences, keyed by where they belong on the screen. */
   notes: SimNote[];
