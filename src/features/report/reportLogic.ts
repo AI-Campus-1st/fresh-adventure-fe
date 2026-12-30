@@ -1,6 +1,7 @@
 // Report page rules that do not depend on the report's section shape (fe #64, DESIGN §14.6): which items the report
 // is about, the `자료 충실도` of each evidence row, the "data refreshed since the report" check, and history labels.
 // Values are shown as the API returns them; nothing here recomputes an analytical result (CLAUDE.md).
+import { questionHead } from '../memo/memoLogic';
 import { chartEvidence, type EvidenceResponse } from '../../components/charts';
 import { EVIDENCE_LABEL } from '../intel/format';
 import type { EvidenceStatusCell } from '../research/ResearchView';
@@ -137,6 +138,6 @@ export function periodText(p: { from: string; to: string } | null | undefined): 
 /** Title of a history row or report: the report title, the question, or the AI 해석 label in item_interpretation mode. */
 export function reportTitle(r: { mode: string; question: string | null; reportTitle?: string | null }, itemName?: string): string {
   if (r.reportTitle) return r.reportTitle;
-  if (r.question) return r.question;
+  if (r.question) return questionHead(r.question) ?? r.question;
   return r.mode === 'item_interpretation' ? `AI 해석${itemName ? ` · ${itemName}` : ''}` : '질문 없음';
 }

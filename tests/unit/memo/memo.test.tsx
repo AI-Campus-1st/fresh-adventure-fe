@@ -85,12 +85,12 @@ describe('basket store', () => {
 });
 
 describe('MemoLayer', () => {
-  it('shows the closed basket button with the memo count', () => {
+  it('shows the bottom pill instead of the basket button', () => {
     const html = renderToStaticMarkup(
       <MemoLayer scope={{ current: null }} researchId="none" kind="초안" onSend={() => {}} busy={false} error={null} />,
     );
-    expect(html).toContain('수정 메모 <b>0</b>');
-    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('placeholder="이 초안에서 고칠 점을 적어 주세요"');
+    expect(html).not.toContain('memo-dock__pop');
     expect(html).not.toContain('memo-fab');
   });
 });

@@ -9,6 +9,8 @@
 // A record still queued or running is polled every 1.5 s, so a report opened right after 리포트 생성하기 fills in.
 // On a completed draft or report: 수정 메모 — drag a sentence or write a memo on the whole document, collect them in the
 // basket, and send them as 메모 반영 (API_SPEC 0.7 §3.4) → a new draft or report of the same mode, opened at once.
+import { setCandidates } from '../features/compare/pending';
+import { NextAction } from '../components/common/NextAction';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toHash } from '../app/router';
 import type { EvidenceResponse, ItemsResponse } from '../components/charts';
@@ -28,6 +30,7 @@ import {
 import { AI_LABEL, Answer, Exploring } from '../features/research/ResearchView';
 import { GemButton } from '../features/favorites/GemButton';
 import { useFavorites } from '../features/favorites/favorites';
+import { setFromReport } from '../features/memo/ReportFocus';
 import { MemoLayer } from '../features/memo/MemoLayer';
 import { saveMemos } from '../features/memo/memoLogic';
 import { PARENT_MISSING } from '../features/research/runResearch';
@@ -198,7 +201,15 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
           </ul>
         </section>
       )}
-      <div ref={docRef}>
+      {/* 12/31 혜인: 리포트 안 품목·비교 링크로 나가면 어느 리포트에서 왔는지 남겨요 → 인텔·후보 비교에서 단 메모가 이 리포트로 와요. */}
+      <div
+        ref={docRef}
+        onClickCapture={(e) => {
+          const a = (e.target as Element).closest('a');
+          const h = a?.getAttribute('href') ?? '';
+          if (d.state === 'completed' && (h.startsWith('#/intel') || h.startsWith('#/compare'))) setFromReport({ id: d.research_id, title });
+        }}
+      >
         {d.state === 'queued' || d.state === 'running' ? (
           d.mode === 'report' ? (
             <Exploring trace={d.trace} title="리포트를 작성하고 있어요…" note="초안 구성대로 10개 섹션의 내용을 채우고 있어요." />
@@ -235,6 +246,14 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
             }
           />
         )}
+        {/* 12/31: 도입 검토하기는 결론 구역에 있어서 여기서는 빼고, 여러 품목일 때 후보 비교로 여는 것만 남겨요. */}
+        {d.state === 'completed' && d.mode === 'report' && d.result?.report && itemIds.length > 1 ? (
+          <NextAction title={`${itemIds.length}개 품목 나란히 보기`} text="후보 비교에서 열면 리포트 품목이 담긴 채로 열려요.">
+            <a className="btn primary" href={toHash('compare')} onClick={() => setCandidates(itemIds)}>
+              후보 비교에서 열기 ({Math.min(itemIds.length, 4)}개)
+            </a>
+          </NextAction>
+        ) : null}
       </div>
       {canRevise && (
         <MemoLayer

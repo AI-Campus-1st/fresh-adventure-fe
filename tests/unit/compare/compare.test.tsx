@@ -64,7 +64,7 @@ describe('BI02 rules on the comparison table', () => {
       grade: ok({ data: { status: 'available', grade: null, score: null, na_reason: null, cohort }, meta: { notes: [] } }),
     } as never;
     expect(gradeShown([undefined])).toBeNull();
-    expect(gradeShown([undefined, hidden])).toEqual({ grade: false, score: false, reason: '등급과 종합점수는 표시하지 않아요' });
+    expect(gradeShown([undefined, hidden])).toEqual({ grade: false, score: false, reason: '지표마다 따로 봐요' });
     const cell = ROWS.find((r) => r.label === '소싱 등급')!.cell(hidden, undefined);
     expect(renderToStaticMarkup(<>{cell.text}</>)).not.toContain('grade-');
   });

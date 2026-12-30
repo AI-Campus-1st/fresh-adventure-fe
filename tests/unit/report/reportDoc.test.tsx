@@ -152,7 +152,7 @@ describe('초안 (outline)', () => {
       <OutlineView data={{ ...draft, result: { ...draft.result!, outcome: 'no_match' } }} onGenerate={() => {}} generating={false} generateError={null} />,
     );
     expect(no).toMatch(/disabled=""[^>]*data-testid="report-generate"|data-testid="report-generate"[^>]*disabled/);
-    expect(no).toContain('답을 찾은 초안에서만');
+    expect(no).toContain('질문에 맞는 품목을 찾지 못해서 리포트로 만들 수 없어요');
   });
 });
 
