@@ -1,4 +1,4 @@
-// Report page rules (J09b, fe #64, DESIGN §14.6): report items, `근거 상태` cells from /evidence, the
+// Report page rules (J09b, fe #64, DESIGN §14.6): report items, `자료 충실도` cells from /evidence, the
 // "data refreshed since the report" check, history labels, and the evidence table's status column.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -103,6 +103,11 @@ describe('evidence status cell', () => {
     const cautionOnly = row('mk01_rel', { evidence_status: 'partial', caution: true, coverage_pct: 100, evidence_note: '저검색량' });
     expect(evidenceStatusCell(e, evidence('F03', [cautionOnly]))).toEqual({ text: '충분', note: '저검색량' });
     expect(evidenceStatusCell(ev('E1', '/v1/items/F01/market', 'F01'), evidence('F01', [row('bs01')]))).toEqual({ text: '충분', note: null });
+    // 충분 shows why, from the server's evidence_note (2026-12-29, 혜인).
+    expect(evidenceStatusCell(ev('E1', '/v1/items/F01/market', 'F01'), evidence('F01', [row('bs01', { evidence_note: '관측 24/24개월' })]))).toEqual({
+      text: '충분',
+      note: '관측 24/24개월',
+    });
     const realPartial = row('mk01_rel', { evidence_status: 'partial', caution: true, coverage_pct: 90, evidence_note: '관측 90%' });
     expect(evidenceStatusCell(e, evidence('F03', [realPartial]))?.text).toBe('근거 일부');
   });
@@ -157,15 +162,16 @@ describe('evidence table status column (report only)', () => {
   const list = [ev('E1', '/v1/items/F01/market', 'F01')];
   it('AI 소싱 answers keep the table without the column', () => {
     const html = renderToStaticMarkup(<EvidenceTable evidence={list} scope="s" />);
-    expect(html).not.toContain('근거 상태');
+    expect(html).not.toContain('자료 충실도');
   });
-  it('report adds the column, the tooltip note, and the footer', () => {
+  it('report adds the column, the reason under the status, and the footer', () => {
     const html = renderToStaticMarkup(
       <EvidenceTable evidence={list} scope="s" status={() => ({ text: '근거 일부', note: '관측 80%' })} footer={<p>{REFRESHED_NOTE}</p>} />,
     );
-    expect(html).toContain('<th scope="col">근거 상태</th>');
+    expect(html).toContain('<th scope="col">자료 충실도</th>');
     expect(html).toContain('data-evidence-status="근거 일부"');
-    expect(html).toContain('title="관측 80%"');
+    expect(html).toContain('근거 일부<span class="rs-status__why">관측 80%</span>');
+    expect(html).not.toContain('title=');
     expect(html).toContain(REFRESHED_NOTE);
   });
   it('Answer puts the report block between the candidates and the evidence table', () => {

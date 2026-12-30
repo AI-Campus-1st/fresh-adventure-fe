@@ -2,7 +2,7 @@
 // The body is the AI 소싱 answer (답변 → 살펴볼 후보 → 근거 자료·출처 → 리스크·한계) plus two report blocks that do
 // not depend on the report's section shape (fe #64):
 // - 마케팅 분석: a season band per item from today's /items and /onset, one legend and caption under them;
-// - `근거 상태` column from each item's GET /evidence.
+// - `자료 충실도` column from each item's GET /evidence.
 // Both use today's data, so when it is newer than the report (`meta.as_of`), the page says so (REFRESHED_NOTE).
 // AI02 records (API_SPEC 0.7 §3.4, be #35; shape agreed on fe #64): `mode: "draft"` → 초안 (구성안) + 리포트 생성하기,
 // `mode: "report"` → the 10 numbered sections (ReportDoc). AI01 records (`question`) keep the answer layout.

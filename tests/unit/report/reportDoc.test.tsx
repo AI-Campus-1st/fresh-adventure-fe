@@ -158,7 +158,7 @@ describe('초안 (outline)', () => {
 
 describe('리포트 (report sections)', () => {
   const html = renderToStaticMarkup(
-    <ReportDoc data={report} items={{ state: 'idle' }} status={() => ({ text: '충분', note: null })} evidenceFooter={<p>근거 상태는 지금 데이터 기준이에요.</p>} refreshedLine={null} />,
+    <ReportDoc data={report} items={{ state: 'idle' }} status={() => ({ text: '충분', note: null })} evidenceFooter={<p>자료 충실도는 지금 데이터 기준이에요.</p>} refreshedLine={null} />,
   );
   it('10 sections in the fixed order', () => {
     expect(sectionsOf(html)).toEqual([...SECTION_ORDER]);
@@ -169,8 +169,8 @@ describe('리포트 (report sections)', () => {
   });
   it('grade and evidence are drawn by the screen, not AI text', () => {
     expect(html).toContain('data-testid="report-grades"');
-    expect(html).toContain('<th scope="col">근거 상태</th>');
-    expect(html).toContain('근거 상태는 지금 데이터 기준이에요.');
+    expect(html).toContain('<th scope="col">자료 충실도</th>');
+    expect(html).toContain('자료 충실도는 지금 데이터 기준이에요.');
   });
   it('리스크·한계: limitations as 주의 rows, then the AI paragraphs', () => {
     const risks = html.split('data-section="risks"')[1]!.split('data-section="next_steps"')[0]!;
