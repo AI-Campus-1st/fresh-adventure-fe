@@ -178,3 +178,10 @@
 }
 @media (prefers-reduced-motion: reduce) { .sim-useg, .sim-pline__me, .sim-pline__meLabel, .sim-tr i { transition: none; } .sim-hop, .sim-twinkle, .sim-shiver { animation: none; } }
 @media print { .sim-in { position: static; } .sim-page { grid-template-columns: 260px minmax(0, 1fr); } }
+
+/* ---- 행사가 (DESIGN §14.5 `행사가`, 12/29): [정가 | 행사가] 필터, 결과는 한 번에 하나 ---- */
+.sim-basis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sim-basis__chip { min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: #fff; color: var(--sim-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.sim-basis__chip[aria-pressed="true"] { background: var(--sim-ink); border-color: var(--sim-ink); color: #fff; font-weight: 700; }
+.sim-basis__chip:focus-visible { outline: 2px solid var(--sim-ink); outline-offset: 2px; }
+.sim-basis__note { font-size: 12.5px; color: var(--text-2); word-break: keep-all; }
