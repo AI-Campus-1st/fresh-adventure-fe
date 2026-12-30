@@ -32,7 +32,43 @@ const API_NAME: Record<string, string> = {
   evidence: '근거 상태',
 };
 
+/**
+ * A document the AI quoted (be #42, DA4 문서 검색): `source_api` starts with `documents/`, `item_id` and `period` are
+ * null, and the document's own fields are in `fields`. Strings only; anything else is treated as missing.
+ */
+export interface DocFields {
+  title: string;
+  publisher: string | null;
+  section: string | null;
+  excerpt: string | null;
+  url: string | null;
+  documentDate: string | null;
+  version: string | null;
+  attribution: string | null;
+}
+
+export function docFields(e: EvidenceEntry): DocFields | null {
+  if (!e.source_api.startsWith('documents/')) return null;
+  const str = (k: string) => {
+    const v = e.fields[k];
+    return typeof v === 'string' && v.trim() !== '' ? v : null;
+  };
+  return {
+    title: str('title') ?? e.source_api.slice('documents/'.length),
+    publisher: str('publisher') ?? e.source,
+    section: str('section'),
+    excerpt: str('excerpt'),
+    // Only https links open (be #42 comment, 2026-12-29): any other value shows the title as plain text.
+    url: /^https:\/\//.test(str('url') ?? '') ? str('url') : null,
+    documentDate: str('document_date'),
+    version: str('version'),
+    attribution: str('attribution'),
+  };
+}
+
 export function evidenceName(e: EvidenceEntry): string {
+  const doc = docFields(e);
+  if (doc) return doc.title;
   if (e.source_api === '/v1/items') return '품목 목록';
   if (e.source_api === '/v1/briefing') return '이번 주 브리핑';
   const m = /^\/v1\/items\/[^/]+\/(.+)$/.exec(e.source_api);
@@ -128,21 +164,66 @@ export function EvidenceTable({ evidence, scope, status, footer, heading = true 
             </tr>
           </thead>
           <tbody>
-            {evidence.map((e, i) => (
-              <tr key={e.evidence_id} id={evidenceRowId(scope, e.evidence_id)}>
-                <td>{i + 1}</td>
-                <td>{evidenceName(e)}</td>
-                <td>{typeof e.fields.item_name_ko === 'string' ? e.fields.item_name_ko : (e.item_id ?? '—')}</td>
-                <td>{e.source ?? '—'}</td>
-                <td>{e.period ? `${e.period.from} ~ ${e.period.to}` : '—'}</td>
-                {status && <StatusCell cell={status(e)} />}
-              </tr>
-            ))}
+            {evidence.map((e, i) => {
+              const doc = docFields(e);
+              return doc ? (
+                <tr key={e.evidence_id} id={evidenceRowId(scope, e.evidence_id)} data-evidence-kind="document">
+                  <td>{i + 1}</td>
+                  <td>
+                    <DocTitle doc={doc} />
+                  </td>
+                  <td>—</td>
+                  <td>
+                    {doc.publisher ?? '—'}
+                    {doc.attribution && <span className="rs-doc__sub">{doc.attribution}</span>}
+                  </td>
+                  <td>
+                    {doc.documentDate ?? '—'}
+                    {doc.version && <span className="rs-doc__sub">{doc.version}</span>}
+                  </td>
+                  {status && <td>—</td>}
+                </tr>
+              ) : (
+                <tr key={e.evidence_id} id={evidenceRowId(scope, e.evidence_id)}>
+                  <td>{i + 1}</td>
+                  <td>{evidenceName(e)}</td>
+                  <td>{typeof e.fields.item_name_ko === 'string' ? e.fields.item_name_ko : (e.item_id ?? '—')}</td>
+                  <td>{e.source ?? '—'}</td>
+                  <td>{e.period ? `${e.period.from} ~ ${e.period.to}` : '—'}</td>
+                  {status && <StatusCell cell={status(e)} />}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
       {footer}
     </section>
+  );
+}
+
+/**
+ * 근거 cell for a document (be #42): the title, linked to the original in a new tab when the URL is https, the article or
+ * section under it, and the quoted excerpt folded under `발췌 보기` (line breaks kept).
+ */
+function DocTitle({ doc }: { doc: DocFields }) {
+  return (
+    <>
+      {doc.url ? (
+        <a href={doc.url} target="_blank" rel="noopener noreferrer">
+          {doc.title}
+        </a>
+      ) : (
+        doc.title
+      )}
+      {doc.section && <span className="rs-doc__sub">{doc.section}</span>}
+      {doc.excerpt && (
+        <details className="rs-doc__excerpt">
+          <summary>발췌 보기</summary>
+          <p>{doc.excerpt}</p>
+        </details>
+      )}
+    </>
   );
 }
 

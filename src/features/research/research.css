@@ -45,3 +45,9 @@
 .rs-memo__send:hover:not(:disabled) { background: #2f2a28; border-color: #2f2a28; color: #fff; }
 .rs-memo__send:disabled:hover { background: var(--mole-700); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---- 문서 근거 (be #42, DA4): 제목 링크·조문, 출처 표시, 문서 날짜·버전, 발췌 접기 ---- */
+.rs-doc__sub { display: block; margin-top: 2px; font-size: 12px; color: var(--text-2); word-break: keep-all; }
+.rs-doc__excerpt { margin-top: 4px; font-size: 12.5px; }
+.rs-doc__excerpt summary { cursor: pointer; color: var(--text-2); }
+.rs-doc__excerpt p { margin: 4px 0 0; white-space: pre-line; max-width: 60ch; color: var(--text-1, inherit); }
