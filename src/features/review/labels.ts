@@ -98,6 +98,14 @@ export const num = (v: number): string => (v < 0 ? '−' : '') + NUM.format(Math
 export const won = (v: number): string => `${num(v)}원`;
 /** Ratios arrive already rounded to one decimal (§5.3); keep that one decimal. */
 export const pct = (v: number): string => `${v < 0 ? '−' : ''}${NUM1.format(Math.abs(v))}%`;
+/** Big amounts in 만 원 for the ⑤ sales line (Detail2 시안: "이익 124만 원"): 1,240,000 → 124만 원, 556,000 → 55.6만 원.
+ * Only rounds the server's amount for display; under 10,000 it stays in 원. */
+export const wonMan = (v: number): string => {
+  const a = Math.abs(v);
+  if (a < 10000) return won(v);
+  const m = Math.round(a / 1000) / 10;
+  return `${v < 0 ? '−' : ''}${Number.isInteger(m) ? NUM.format(m) : NUM1.format(m)}만 원`;
+};
 /** K can carry one decimal (5,381.2원, §5.9 T10). */
 export const wonK = (v: number): string => `${Number.isInteger(v) ? NUM.format(v) : NUM1.format(v)}원`;
 
@@ -108,7 +116,7 @@ export function pointText(p: ReviewPoint): string {
     case 'P1':
       return `${names}: 내 추정이에요`;
     case 'P2':
-      return '손익분기 판매율이 70% 이상이에요';
+      return '손익분기 소진율이 70% 이상이에요';
     case 'P3':
       // BUSINESS_ANALYTICS v0.14 §5.4: P3 compares what 1 kg brings in after fees and delivery·packing (이선진 fe #61, 12/23).
       return '수수료와 배송·포장비를 빼고 받는 돈이 매입가 이하예요';

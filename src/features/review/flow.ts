@@ -1,0 +1,218 @@
+// 도입 검토 ②~⑤가 함께 쓰는 상태 (목업: 이 브라우저 localStorage에만). 서버 기록 API가 생기면 그쪽으로 옮겨요.
+// 숫자 계산은 하지 않아요: 공급사별 마진·차이·손익분기는 POST /v1/simulations를 공급사마다 불러 받아요(useSims).
+import { useEffect, useMemo, useState } from 'react';
+import { apiGet, apiPost } from '../../services/api/client';
+import type { Simulation, SimulationBody, TargetPlan, TargetPlanBody } from '../../services/api/simulationTypes';
+import { toAssumptions, type Draft } from './useSimulation';
+
+export interface Pick {
+  id: string;
+  name: string;
+  type: string;
+  /** 등록 단가 (MD가 [이 등록 단가로 비교]를 눌러 가져온 값) 또는 직접 넣은 지난 단가. 모르면 null. */
+  price: number | null;
+  source: 'listed' | 'own';
+  hasEmail: boolean;
+  /** 12/31 혜인: 비교표 색 자리(0~3). 고른 순서로 비어 있는 가장 앞 자리를 받고, 다른 곳을 빼도 바뀌지 않아요. */
+  slot?: number;
+}
+
+/** 12/31 혜인: 한 번에 비교하는 공급사는 최대 4곳 (후보 비교와 같게, 색 4개). */
+export const MAX_PICKS = 4;
+
+/** The color slot of a pick: its stored slot, or (older drafts) its place in the list. */
+export const slotOf = (p: Pick, picks: Pick[]): number => p.slot ?? Math.max(0, picks.findIndex((x) => x.id === p.id)) % MAX_PICKS;
+
+/** Add a pick with the first free color slot; returns the same list when it is already full. */
+export function addPick(picks: Pick[], p: Pick): Pick[] {
+  if (picks.length >= MAX_PICKS) return picks;
+  const used = new Set(picks.map((x) => slotOf(x, picks)));
+  const slot = [0, 1, 2, 3].find((i) => !used.has(i)) ?? 0;
+  return [...picks, { ...p, slot }];
+}
+
+export interface Quote {
+  price: number;
+  moq: string;
+  grade: string;
+  ship: string;
+  shelf: string;
+  pack: string;
+  promoShare: string;
+  /** 12/31 혜인: 가격 조건(부가세·배송비 포함 여부 등). 예전 견적엔 없을 수 있어요. */
+  terms?: string;
+  via: string;
+  on: string;
+}
+
+export interface Flow {
+  picks: Pick[];
+  requested: string[];
+  quotes: Record<string, Quote>;
+  /** ③ '조건 바꿔 보기': 어느 공급사 단가를 얼마로 바꿔 볼지. */
+  /** 조건 바꿔 보기: 단가·물량 중 넣은 것만 바꿔서 한 열 더 계산해요. */
+  alt: { id: string; price: string; qty?: string } | null;
+  /** 자세히 보기로 연 공급사. */
+  detail: string | null;
+}
+
+const EMPTY: Flow = { picks: [], requested: [], quotes: {}, alt: null, detail: null };
+const key = (id: string) => `fa.review.flow.${id}`;
+const EVT = 'fa-flow';
+
+function load(itemId: string): Flow {
+  try {
+    const raw = localStorage.getItem(key(itemId));
+    return raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<Flow>) } : EMPTY;
+  } catch {
+    return EMPTY;
+  }
+}
+
+/** 12/31 혜인: 훅 없이 읽기만 (기록 화면의 '견적 들어옴' 안내). */
+export const loadFlowOf = (itemId: string): Flow => load(itemId);
+
+export function useFlow(itemId: string) {
+  const [flow, setFlow] = useState<Flow>(() => load(itemId));
+  useEffect(() => {
+    setFlow(load(itemId));
+    const on = () => setFlow(load(itemId));
+    window.addEventListener(EVT, on);
+    return () => window.removeEventListener(EVT, on);
+  }, [itemId]);
+  const change = (fn: (f: Flow) => Flow) => {
+    const next = fn(load(itemId));
+    try {
+      localStorage.setItem(key(itemId), JSON.stringify(next));
+    } catch {
+      /* storage blocked */
+    }
+    setFlow(next);
+    window.dispatchEvent(new Event(EVT));
+  };
+  return [flow, change] as const;
+}
+
+/** 비교에 쓰는 단가: 견적이 오면 견적, 아니면 등록 단가·지난 단가. */
+export const priceOf = (p: Pick, f: Flow): number | null => f.quotes[p.id]?.price ?? p.price;
+export const sourceOf = (p: Pick, f: Flow): string =>
+  f.quotes[p.id] ? '견적' : p.source === 'listed' ? '등록 단가' : '직접 입력 · 지난 단가';
+
+export const adKey = (id: string) => `fa.review.promoAd.${id}`;
+
+/** ①의 목표 원가 한 장 (제안 API 목업). ②~⑤의 기준선. */
+export function usePlan(itemId: string, draft: Draft, promo: string, target: string) {
+  const [plan, setPlan] = useState<TargetPlan | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const body = useMemo(() => {
+    const n = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s) : null);
+    let ad = '';
+    try {
+      ad = localStorage.getItem(adKey(itemId)) ?? '';
+    } catch {
+      /* none */
+    }
+    return JSON.stringify({ item_id: itemId, assumptions: toAssumptions(draft, null, target), promo_price: n(promo), promo_ad_cost: n(ad) });
+  }, [itemId, draft, promo, target]);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    apiPost<TargetPlanBody>('/simulations/target-plan', JSON.parse(body), { signal: ctrl.signal })
+      .then((b) => {
+        setPlan(b.data);
+        setErr(null);
+      })
+      .catch((e: unknown) => !ctrl.signal.aborted && setErr(String(e)));
+    return () => ctrl.abort();
+  }, [body]);
+  return { plan, err };
+}
+
+export interface SimAsk {
+  key: string;
+  price: number;
+  /** 행사가로 팔 때 판매가 자리에 넣어요. */
+  selling?: string | null;
+  /** 조건 바꿔 보기의 물량. 없으면 ①의 물량. */
+  qty?: string;
+}
+
+/** 공급사마다 서버 계산을 한 번씩 불러요. 값은 모두 서버 값이에요. */
+export function useSims(itemId: string, draft: Draft, target: string, asks: SimAsk[]) {
+  const [res, setRes] = useState<Record<string, Simulation>>({});
+  const sig = JSON.stringify(asks);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const list = JSON.parse(sig) as SimAsk[];
+    Promise.all(
+      list.map((a) => {
+        const d: Draft = {
+          ...draft,
+          purchase_price: { ...draft.purchase_price, value: String(a.price) },
+          ...(a.qty ? { quantity: { ...draft.quantity, value: a.qty } } : {}),
+        };
+        return apiPost<SimulationBody>(
+          '/simulations',
+          { item_id: itemId, assumptions: toAssumptions(d, a.selling ?? null, target) },
+          { signal: ctrl.signal },
+        )
+          .then((b) => [a.key, b.data] as const)
+          .catch(() => null);
+      }),
+    ).then((rows) => {
+      if (ctrl.signal.aborted) return;
+      setRes(Object.fromEntries(rows.filter((r): r is readonly [string, Simulation] => r !== null)));
+    });
+    return () => ctrl.abort();
+  }, [itemId, draft, target, sig]);
+  return res;
+}
+
+export interface SupplierRow {
+  supplier_id: string;
+  supplier_name: string;
+  supplier_type: string;
+  has_email: boolean;
+  last_listed_on: string;
+  product: string | null;
+  pack_kg: number | null;
+  unit_price: number | null;
+  within: boolean | null;
+  /** 아래 넷은 be #43에 없어요 (목업만). */
+  region?: string;
+  moq?: number | null;
+  price_gap?: number | null;
+  stale?: boolean;
+}
+export interface SupplierList {
+  base_unit: 'kg' | 'count';
+  max_price: number | null;
+  supplier_count: number;
+  priced_count: number;
+  within_count: number | null;
+  suppliers: SupplierRow[];
+}
+
+export function useSuppliers(itemId: string, maxPrice: number | null) {
+  const [list, setList] = useState<{ data: SupplierList; notes: string[] } | null>(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const q = maxPrice === null ? '' : `?max_price=${maxPrice}`;
+    apiGet<{ data: SupplierList; meta: { notes: string[] } }>(`/items/${encodeURIComponent(itemId)}/suppliers${q}`, { signal: ctrl.signal })
+      .then((b) => setList({ data: b.data, notes: b.meta.notes }))
+      .catch(() => !ctrl.signal.aborted && setList(null));
+    return () => ctrl.abort();
+  }, [itemId, maxPrice]);
+  return list;
+}
+
+/** 업체 메일을 열어 메일 앱에 넣어요. 주소는 화면에 미리 보여 주지 않아요. */
+export async function openMail(supplierId: string, supplierName: string, subject: string, text: string): Promise<string | null> {
+  try {
+    const b = await apiGet<{ data: { supplier_name: string; email: string } }>(`/suppliers/${supplierId}/email`);
+    if (b.data.supplier_name !== supplierName) return '목록의 공급사 이름과 메일 정보의 이름이 달라 열지 않았어요.';
+    window.location.href = `mailto:${b.data.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}

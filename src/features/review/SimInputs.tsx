@@ -2,7 +2,7 @@
 // 배송비·포장비, 시작값) → 고정비 (선택) → 확인할 점. P·C·Q·F keep their source and checked date folded below; the
 // costs carry none on screen (BUSINESS_ANALYTICS v0.14 §5.1: not used by P1 or P7).
 // Reference prices sit under their input as text only; they never fill an input (CLAUDE.md, PTS §11.2).
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AssumptionName, CostName, InputName, Simulation } from '../../services/api/simulationTypes';
 import type { Draft, DraftInput } from './useSimulation';
 import {
@@ -49,7 +49,9 @@ interface Props {
   errors: Partial<Record<AssumptionName, string>>;
   /** §5.7 `market_price` sentence for the KAMIS line, when the server sends it. */
   marketNote: string | null;
-  picker: ReactNode;
+  picker?: ReactNode;
+  /** 12/31 혜인: ① 목표 원가 입력처럼 칸만 — 칸 아래 참고·출처·설명 줄을 빼요 (경고·오류는 남김). */
+  compact?: boolean;
   points: ReactNode;
   /** 행사가 as typed (optional, DESIGN §14.5 `행사가`); with no setter the input is not shown. */
   promo?: string;
@@ -60,9 +62,11 @@ interface Props {
   target?: string;
   onTarget?: (value: string) => void;
   targetErr?: string;
+  /** false on ① 목표 원가: no quote yet, so 매입가 is not asked (기획안 v5.6 §4.7 "매입가는 비워 두어도 된다"). */
+  purchase?: boolean;
 }
 
-export function SimInputs({ draft, onChange, sim, current, errors, marketNote, picker, points, promo = '', onPromo, promoErr, target = '', onTarget, targetErr }: Props) {
+export function SimInputs({ draft, onChange, sim, current, errors, marketNote, picker, points, promo = '', onPromo, promoErr, target = '', onTarget, targetErr, purchase = true, compact = false }: Props) {
   // No answer yet (e.g. the very first one was rejected): the unit is unknown, so no kg guess (fe #59, 수박 = 개).
   const u = sim ? unitWord(sim.base_unit) : null;
   const unitText = (k: InputName) => (k === 'quantity' ? (u ?? '') : k === 'fixed_cost' || !u ? '원' : `원/${u}`);
@@ -74,26 +78,79 @@ export function SimInputs({ draft, onChange, sim, current, errors, marketNote, p
       unit={unitText(k)}
       err={errors[k]}
       onChange={(p) => onChange(k, p)}
-      extra={extra}
+      extra={compact ? undefined : extra}
+      compact={compact}
     />
   );
 
+  // 12/31 혜인: ① 목표 원가 입력과 같은 짜임 — 판매가·매입가·물량·목표 마진만 늘 보이고, 비용은 한 줄 요약 + [바꾸기],
+  // 행사가는 '행사 계획 (선택)' 안에. 고정비는 비용 안으로.
+  const costErr = !!(errors.commission_pct || errors.units_per_box || errors.shipping_cost || errors.packaging_cost || errors.fixed_cost);
+  const [costOpenRaw, setCostOpen] = useState(false);
+  const costOpen = costOpenRaw || costErr;
+  if (compact) {
+    const fixed = draft.fixed_cost.value;
+    return (
+      <section className="sim-in sim-in--compact" aria-label="내 가정">
+        {picker && <div className="sim-pick-row">{picker}</div>}
+        {field('selling_price')}
+        {purchase && field('purchase_price')}
+        {field('quantity')}
+        {onTarget && <TargetField value={target} err={targetErr} onChange={onTarget} compact />}
+        <div className="ts-cost">
+          <span>
+            <b>비용</b> 수수료 {draft.commission_pct.value || '-'}% · 배송·포장 {comma(draft.shipping_cost.value || '-')}원 + {comma(draft.packaging_cost.value || '-')}원 / 상자(
+            {box.value || '-'}
+            {u ?? ''}
+            {box.start && <span className="cost-start"> · 시작값</span>}){fixed && fixed !== '0' ? ` · 고정비 ${comma(fixed)}원` : ''}
+          </span>
+          <button type="button" className="as-link" aria-expanded={costOpen} onClick={() => setCostOpen((v) => !v)}>
+            {costOpen ? '닫기' : '바꾸기'}
+          </button>
+        </div>
+        {costOpen && (
+          <div className="sim-grp sim-grp--costedit">
+            <div className="sim-costs">
+              <CostField k="commission_pct" d={draft.commission_pct} unit="%" err={errors.commission_pct} onChange={onChange} decimal />
+              <CostField k="units_per_box" d={box} unit={u ?? ''} err={errors.units_per_box} onChange={onChange} warn={!!box.start} />
+              <CostField k="shipping_cost" d={draft.shipping_cost} unit="원/건" err={errors.shipping_cost} onChange={onChange} />
+              <CostField k="packaging_cost" d={draft.packaging_cost} unit="원/건" err={errors.packaging_cost} onChange={onChange} />
+            </div>
+            {box.value.trim() === '' ? (
+              <p className="sim-warn">배송비·포장비 미반영</p>
+            ) : (
+              box.start && <p className="sim-warn">상자 크기에 따라 배송·포장비가 크게 달라져요. 실제 상자 양으로 바꿔 주세요.</p>
+            )}
+            {field('fixed_cost')}
+          </div>
+        )}
+        {onPromo && (
+          <details className="ts-promo" open={!!promo || !!promoErr}>
+            <summary>행사 계획 (선택)</summary>
+            <PromoField value={promo} unit={unitText('selling_price')} err={promoErr} onChange={onPromo} compact />
+          </details>
+        )}
+        {points}
+      </section>
+    );
+  }
+
   return (
     <section className="sim-in" aria-label="내 가정">
-      <div className="sim-pick-row">{picker}</div>
+      {picker && <div className="sim-pick-row">{picker}</div>}
 
       <div className="sim-grp">
         <h2>내 가격과 수량</h2>
         {field('selling_price', <RetailLine sim={sim} />)}
-        {onPromo && <PromoField value={promo} unit={unitText('selling_price')} err={promoErr} onChange={onPromo} />}
-        {field('purchase_price', <KamisLine sim={sim} unit={u ?? ''} note={marketNote} showDiff={current} />)}
+        {onPromo && <PromoField value={promo} unit={unitText('selling_price')} err={promoErr} onChange={onPromo} compact={compact} />}
+        {purchase && field('purchase_price', <KamisLine sim={sim} unit={u ?? ''} note={marketNote} showDiff={current} />)}
         {field('quantity')}
-        {onTarget && <TargetField value={target} err={targetErr} onChange={onTarget} />}
+        {onTarget && <TargetField value={target} err={targetErr} onChange={onTarget} compact={compact} />}
       </div>
 
       <div className="sim-grp sim-grp--cost">
         <h2>비용</h2>
-        <p className="sim-grp__sub">시작값이에요. 우리 회사 값으로 바꿔요.</p>
+        {!compact && <p className="sim-grp__sub">시작값이에요. 우리 회사 값으로 바꿔요.</p>}
         <div className="sim-costs">
           <CostField k="commission_pct" d={draft.commission_pct} unit="%" err={errors.commission_pct} onChange={onChange} decimal />
           <CostField k="units_per_box" d={box} unit={u ?? ''} err={errors.units_per_box} onChange={onChange} warn={!!box.start} />
@@ -105,8 +162,8 @@ export function SimInputs({ draft, onChange, sim, current, errors, marketNote, p
         ) : (
           box.start && <p className="sim-warn">상자 크기에 따라 배송·포장비가 크게 달라져요. 실제 상자 양으로 바꿔 주세요.</p>
         )}
-        {draft.shipping_cost.start && <p className="sim-grp__note">우체국 창구 요금이라 회사 계약 요금보다 비쌀 수 있어요.</p>}
-        <p className="sim-grp__note">수수료 평균에는 물류비가 일부 들어 있어 배송비와 겹칠 수 있어요.</p>
+        {!compact && draft.shipping_cost.start && <p className="sim-grp__note">우체국 창구 요금이라 회사 계약 요금보다 비쌀 수 있어요.</p>}
+        {!compact && <p className="sim-grp__note">수수료 평균에는 물류비가 일부 들어 있어 배송비와 겹칠 수 있어요.</p>}
       </div>
 
       <div className="sim-grp">{field('fixed_cost')}</div>
@@ -122,8 +179,10 @@ function InputField({
   err,
   onChange,
   extra,
+  compact = false,
 }: {
   k: InputName;
+  compact?: boolean;
   d: DraftInput;
   unit: string;
   err: string | undefined;
@@ -154,6 +213,7 @@ function InputField({
         </p>
       )}
       {extra}
+      {!compact && (
       <details className="sim-meta">
         <summary>
           {d.source || SOURCE_PICK} · {d.checkedOn ? `${d.checkedOn.slice(5).replace('-', '.')} 확인` : '확인 날짜 없음'}
@@ -176,6 +236,7 @@ function InputField({
           />
         </div>
       </details>
+      )}
     </div>
   );
 }
@@ -184,7 +245,7 @@ function InputField({
  * 행사가 (선택) under 판매가: won as typed, no source of its own (it goes in place of 판매가 with 판매가's source). Only a
  * price is taken, not a discount %, so the screen never multiplies (CLAUDE.md). Picking it is above the result.
  */
-function PromoField({ value, unit, err, onChange }: { value: string; unit: string; err: string | undefined; onChange: (v: string) => void }) {
+function PromoField({ value, unit, err, onChange, compact = false }: { value: string; unit: string; err: string | undefined; onChange: (v: string) => void; compact?: boolean }) {
   return (
     <div className={`sim-f sim-f--promo${err ? ' err' : ''}`}>
       <label htmlFor="in-promo">
@@ -197,7 +258,7 @@ function PromoField({ value, unit, err, onChange }: { value: string; unit: strin
           autoComplete="off"
           value={comma(value)}
           aria-invalid={!!err}
-          aria-describedby={err ? 'm-promo' : 'h-promo'}
+          aria-describedby={err ? 'm-promo' : compact ? undefined : 'h-promo'}
           onChange={(e) => onChange(e.target.value.replace(/[,\s]/g, ''))}
         />
         <span>{unit}</span>
@@ -206,7 +267,7 @@ function PromoField({ value, unit, err, onChange }: { value: string; unit: strin
         <p className="sim-msg" id="m-promo">
           {errorText('selling_price', err)}
         </p>
-      ) : (
+      ) : compact ? null : (
         <p className="sim-ref sim-ref--wait" id="h-promo">
           넣으면 결과 위에서 정가와 행사가를 바꿔 볼 수 있어요.
         </p>
@@ -219,7 +280,7 @@ function PromoField({ value, unit, err, onChange }: { value: string; unit: strin
  * 목표 마진 (선택) (be #41, BUSINESS_ANALYTICS §5.2.1): a goal the MD sets, so no source or date and the screen never fills
  * it. With it the server gives 목표 원가, the highest purchase price for that margin, even before 매입가 is entered.
  */
-function TargetField({ value, err, onChange }: { value: string; err: string | undefined; onChange: (v: string) => void }) {
+function TargetField({ value, err, onChange, compact = false }: { value: string; err: string | undefined; onChange: (v: string) => void; compact?: boolean }) {
   return (
     <div className={`sim-f sim-f--target${err ? ' err' : ''}`}>
       <label htmlFor="in-target">
@@ -232,7 +293,7 @@ function TargetField({ value, err, onChange }: { value: string; err: string | un
           autoComplete="off"
           value={value}
           aria-invalid={!!err}
-          aria-describedby={err ? 'm-target' : 'h-target'}
+          aria-describedby={err ? 'm-target' : compact ? undefined : 'h-target'}
           onChange={(e) => onChange(e.target.value.replace(/[%\s]/g, ''))}
         />
         <span>%</span>
@@ -241,7 +302,7 @@ function TargetField({ value, err, onChange }: { value: string; err: string | un
         <p className="sim-msg" id="m-target">
           0 이상 100 미만, 소수 첫째 자리까지 넣어 주세요.
         </p>
-      ) : (
+      ) : compact ? null : (
         <p className="sim-ref sim-ref--wait" id="h-target">
           판매가에서 모든 비용을 빼고 남길 비율이에요. 넣으면 살 수 있는 최고 매입가를 보여 줘요.
         </p>

@@ -94,6 +94,9 @@ export interface Scenario {
   /** null when one unit sold brings in nothing after commission and delivery (§5.9 C6). */
   break_even_qty: number | null;
   break_even_rate_pct: number | null;
+  /** Profit if the whole quantity is sold at this purchase price (negative for a loss); null only in results saved
+   * before BS03-0.3. */
+  profit?: number | null;
 }
 
 /** One base unit's selling price by where it goes, whole KRW (rounded parts can differ by 1 KRW in total). */
@@ -223,3 +226,49 @@ export interface Simulation extends RetailReference {
 }
 
 export type SimulationBody = ApiEnvelope<Simulation>;
+
+/**
+ * ① 목표 원가 한 장 (제안 API `POST /v1/simulations/target-plan`, be에 아직 없음 — 목업에서만 응답).
+ * 정가와 행사가의 목표 원가·손익분기 매입가, 정가 목표 원가 기준 KAMIS 24개월 비교. 모든 숫자는 서버 값이에요.
+ */
+export interface TargetPlanPrice {
+  selling_price: number;
+  status: ApiStatus;
+  na_reason: string | null;
+  max_purchase_price: number | null;
+  /** 목표 마진 0%의 목표 원가: 이보다 비싸게 사면 팔수록 손해. */
+  break_even_purchase_price: number | null;
+  ad_cost?: number | null;
+}
+export interface TargetPlan {
+  item_id: string;
+  item_name_ko?: string;
+  base_unit?: 'kg' | 'count';
+  status: ApiStatus;
+  na_reason: string | null;
+  target_margin_pct?: number;
+  regular: TargetPlanPrice | null;
+  promo: TargetPlanPrice | null;
+  /** 정가 목표 원가 − 행사 목표 원가 (서버 값). */
+  promo_gap: number | null;
+  market: KamisHistory | null;
+  retail_reference?: { price: number; ym: string | null; unit: string | null; per_kg: number | null } | null;
+  /** 시장 요약 (목업 전용 · be에 없음): 판매가·목표 마진 없이도 내려와요. */
+  overview?: MarketOverview | null;
+  notes: SimNote[];
+}
+export interface MarketOverview {
+  wholesale_latest: { price: number; ym: string | null } | null;
+  wholesale_range: {
+    from_ym: string;
+    to_ym: string;
+    months_with_price: number;
+    min_price: number | null;
+    min_ym: string | null;
+    max_price: number | null;
+    max_ym: string | null;
+    last_ym: string | null;
+  } | null;
+  retail: { price: number; ym: string | null; unit: string | null; per_kg: number | null } | null;
+}
+export type TargetPlanBody = ApiEnvelope<TargetPlan>;
