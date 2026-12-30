@@ -51,5 +51,6 @@
 .rs-doc__excerpt { margin-top: 4px; font-size: 12.5px; }
 .rs-doc__excerpt summary { cursor: pointer; color: var(--text-2); }
 .rs-doc__excerpt p { margin: 4px 0 0; white-space: pre-line; max-width: 60ch; color: var(--text-1, inherit); }
+
 /* ---- 자료 충실도 칸: 서버가 준 이유를 상태 아래에 (툴팁 대신, PDF·터치에서도 보이게) ---- */
 .rs-status__why { display: block; margin-top: 2px; font-size: 12px; color: var(--text-2); word-break: keep-all; }

@@ -207,7 +207,7 @@ describe('ResearchView (question mode)', () => {
     expect(h).toContain('시장 거래량·성장률');
     expect(h).toContain('2025-11 ~ 2026-10');
     expect(h).toContain(NOT_ADVICE);
-    expect(h).toMatch(/caution__badge">주의<\/span><span>문서 검색은 아직 지원하지 않아요<\/span>/);
+    expect(h).toContain('<li>문서 검색은 아직 지원하지 않아요</li></ul>');
     expect(h).not.toContain(NOT_VALIDATED);
   });
 
@@ -314,9 +314,9 @@ describe('AI 해석 (item_interpretation)', () => {
 });
 
 describe('AskZone send', () => {
-  it('keeps the button disabled with an empty box, and says the AI answer is unverified when sending is wired', () => {
+  it('keeps the button disabled with an empty box, without the always-on unverified line (12/30)', () => {
     const wired = renderToStaticMarkup(<AskZone chipsLabel="x" questions={[]} onSend={() => {}} />);
-    expect(wired).toContain('AI 응답은 검증 전이에요');
+    expect(wired).not.toContain('AI 응답은 검증 전이에요');
     expect(wired).toMatch(/class="send-btn" disabled=""/);
     expect(renderToStaticMarkup(<AskZone chipsLabel="x" questions={[]} />)).toContain('AI 소싱 질문은 연결 준비 중이에요.');
   });

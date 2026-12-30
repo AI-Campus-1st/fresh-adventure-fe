@@ -3,6 +3,7 @@
 // from a draft, memo revisions). Names follow DESIGN §6 (12/11 혜인): numbers start at 1 in each conversation; a draft
 // is `[초안] 리포트 n`; once a report is made from it, the draft becomes that report (prototype-v2 `r.draft = false`):
 // the draft row is hidden and the report keeps the draft's n (`리포트 n`). A memo revision takes the next n.
+import { questionHead } from '../features/memo/memoLogic';
 import type { ReportSummary } from '../services/api/researchTypes';
 
 export interface ConvEntry {
@@ -100,7 +101,7 @@ export function groupConversations(rows: readonly ReportSummary[]): Conversation
     const entries = all.filter((e) => !madeFrom.has(e.id));
     convs.push({
       id: rootId,
-      title: root.question || (root.mode === 'item_interpretation' ? 'AI 해석' : '질문 없음'),
+      title: questionHead(root.question) || (root.mode === 'item_interpretation' ? 'AI 해석' : '질문 없음'),
       updated: asc.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), root.updated_at),
       entries: entries.reverse(),
       started: root.created_at,

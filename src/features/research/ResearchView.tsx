@@ -3,6 +3,7 @@
 // (답변·후보·근거·한계) → memo revision, a new answer in the same thread. The draft/outline step comes with AI02 (12/23).
 // Each answer carries "AI 응답 · 검증 전"; candidates link to Product Intelligence; the analytical APIs the AI read are
 // gathered in one table (근거 자료·출처); limits are `주의` rows. Text and values are shown as the backend returns them.
+import { isoWeekText } from '../../components/charts/adapters';
 import { useId, useState, type ReactNode } from 'react';
 import { toHash } from '../../app/router';
 import { DigLoader } from '../../components/common/DigLoader';
@@ -242,12 +243,11 @@ export function Limitations({ items }: { items: string[] }) {
   return (
     <section className="rs-block">
       <h3>리스크·한계</h3>
-      {items.map((l) => (
-        <p key={l} className="caution">
-          <span className="caution__badge">주의</span>
-          <span>{l}</span>
-        </p>
-      ))}
+      <ul className="risk-list">
+        {items.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -284,7 +284,7 @@ export function Answer({ data, afterCandidates, status, evidenceFooter }: Answer
   return (
     <>
       {!r.validated ? <p className="rs-note">{NOT_VALIDATED}{r.fallback_reason ? ` (${r.fallback_reason})` : ''}</p> : null}
-      <p className="rs-answer">{r.answer}</p>
+      <p className="rs-answer">{isoWeekText(r.answer ?? '')}</p>
       {r.outcome === 'answered' && !r.candidates.length ? (
         <section className="rs-block">
           <h3>살펴볼 후보</h3>
@@ -342,7 +342,7 @@ export function MemoBox({ onRevise, busy }: { onRevise: (notes: string[]) => voi
   return (
     <section className="rs-memo" aria-labelledby="rs-memo-title">
       <h3 id="rs-memo-title">메모 반영</h3>
-      <p className="small muted">이 답에서 고치거나 더 보고 싶은 점을 적으면, 같은 근거를 다시 읽고 새 답을 써요. 메모 속 숫자는 MD가 넣은 값으로 봐요.</p>
+      <p className="small muted">고치거나 더 보고 싶은 점을 적어 주세요.</p>
       {notes.map((n, i) => (
         <label key={i} className="rs-memo__row">
           <span className="small muted">메모 {i + 1}</span>

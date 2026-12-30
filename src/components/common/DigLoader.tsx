@@ -5,8 +5,9 @@
 import { useEffect, useRef, useState } from 'react';
 import './digLoader.css';
 
-const GC = ['#c2e5b8', '#ecb2c4', '#f2e9b6', '#cfe3ef'];
-const GD = ['#5f9f55', '#c9678a', '#c9a93a', '#5b93b8'];
+// 12/31 혜인: 보석 색도 차트 공통 색(theme.ts PALETTE)과 같은 네 가지로 — 옅은 = 아직, 진한 = 먹은 보석
+const GC = ['#bdeedd', '#c7dcfd', '#ffd2b0', '#e0cdfb'];
+const GD = ['#0ca678', '#4c8df6', '#f76707', '#a66cf2'];
 const W = 600;
 const START = 30;
 const gemX = (i: number, n: number) => (W * (i + 0.5)) / n;

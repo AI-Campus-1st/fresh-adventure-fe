@@ -5,7 +5,9 @@
 /* Sidebar — every label starts at 28px: sidebar padding 14px + item padding 14px. */
 .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 20px 14px; border-right: 1px solid var(--border); background: #fff; display: flex; flex-direction: column; gap: 14px; }
 .brand { display: block; padding: 4px 14px; text-decoration: none; color: var(--mole-700); }
-.brand b { font-family: var(--font-brand); font-weight: 400; font-size: 20px; line-height: 1.15; }
+.brand b { position: relative; display: inline-block; font-family: var(--font-brand); font-weight: 400; font-size: 20px; line-height: 1.15; }
+/* 로고 헬멧 (시안 E-1): 챙이 '시' 모서리에서 '처' 아래까지 40° 기울어 걸쳐요. */
+.brand-helmet { position: absolute; left: 2.565em; top: -0.785em; width: 3.845em; height: 2.055em; transform: rotate(40deg); overflow: visible; pointer-events: none; }
 .brand-mole { display: inline-block; vertical-align: -2px; margin-left: 1px; }
 .brand-mole .fa-mole { width: 1.15em; height: 1.15em; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
@@ -75,6 +77,11 @@
 .nav a.conv-link { flex: 1; min-width: 0; gap: 6px; padding: 7px 10px 7px 1px; font-size: 13px; background: none; }
 .conv.open .conv-link { font-weight: 600; }
 .conv-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav .caret--blank { display: inline-block; cursor: default; }
+.nav .caret--blank:hover { background: transparent; }
+.conv-dec { flex: none; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; line-height: 17px; background: var(--border); color: var(--text-2); }
+.conv-dec--hold { background: #fff4e0; color: #8a4b00; }
+.conv-dec--adopt { background: #dcf6ec; color: #0f6b50; }
 .conv-date { flex: none; font-size: 11px; color: var(--text-3); font-weight: 400; }
 .rep-list { margin: 2px 0 6px; }
 .rep { border-radius: var(--radius-pill); }
@@ -86,3 +93,7 @@
 .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--lime-100); border-top-color: var(--mole-700); animation: fa-spin .8s linear infinite; flex: none; display: inline-block; }
 @keyframes fa-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.nav-btn { font: inherit; text-align: left; border: 0; background: transparent; width: 100%; cursor: pointer; }
+.nav-note { padding: 0 14px; font-size: 12px; text-align: left; }
+.nav-count { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--mole-700); color: #fff; font-size: 11px; text-align: center; }
+.side-account__who { font-size: 14px; font-weight: 600; }

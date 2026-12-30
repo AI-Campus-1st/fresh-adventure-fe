@@ -43,9 +43,12 @@ export function compareRadar(cands: { grade: GradeBody; evidence: EvidenceBody |
   return attempt(() => {
     const first = cands[0];
     if (!first) throw new Error('GradeRadar compare takes 2–4 items, got 0');
+    // 등급을 숨긴 서버 이유('가중치에 따라…')는 차트 아래 줄에서 빼요 (상품 인텔리전스와 같게, 12/31).
+    const why = first.grade.data.cohort.display_reason;
+    const meta = mergeApiMeta(cands.map((c) => c.grade.meta as ApiMeta));
     const grades = {
       data: { cohort: first.grade.data.cohort, units: first.grade.data.units, items: cands.map((c) => c.grade.data) },
-      meta: mergeApiMeta(cands.map((c) => c.grade.meta as ApiMeta)),
+      meta: why ? { ...meta, notes: (meta.notes ?? []).filter((n: string) => n !== why) } : meta,
     } as unknown as GradesResponse;
     return toGradeRadar(grades, {
       variant: 'compare',

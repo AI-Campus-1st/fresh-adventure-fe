@@ -139,6 +139,9 @@ export function BusinessCharts({
 
   return (
     <>
+      {/* 캔버스 시안 Intel: 추이 그래프는 접어 두고, 계절성 달력·히트맵은 그대로 (강사님 피드백). */}
+      <details className="intel-fold">
+        <summary>추이 그래프 펼치기 · 월별 도매 거래량·가격</summary>
       {volumeNaReason !== null ? (
         <div className="chart-block" data-testid="c1-na">
           <h3 className="chart-block__title">월별 도매 거래량</h3>
@@ -162,6 +165,7 @@ export function BusinessCharts({
           )
         }
       </Slot>
+      </details>
       {/* How to read the heatmap folds behind the title ⓘ (DESIGN §6; data #81 A안: the chart exports HEATMAP_NOTE, the page shows it). */}
       <Slot title="월별 가격 지수" info={{ label: '설명 보기', content: HEATMAP_NOTE }} loaded={index} built={heat}>
         {(p) => <PriceIndexHeatmap {...p} />}
@@ -175,6 +179,12 @@ export function BusinessCharts({
  * The calendar waits for `/onset` so the row does not pop in later. If `/onset` fails, the calendar is drawn without
  * the interest row (as before the API) and one line says so; shipping and price rows do not depend on it.
  */
+/** 다가오는 명절 (음력이라 해마다 달라요). 고정 날짜라 서버 값이 아니어도 돼요. */
+const HOLIDAYS = [
+  { month: 2, label: '설', date: '2027-02-06' },
+  { month: 9, label: '추석', date: '2027-09-15' },
+];
+
 export function SeasonCalendar({ item, items, index, onset }: Pick<Props, 'item' | 'items' | 'index'> & { onset: Loaded<OnsetResponse> }) {
   const it = body(items);
   const ix = body(index);
@@ -198,7 +208,8 @@ export function SeasonCalendar({ item, items, index, onset }: Pick<Props, 'item'
     <Slot title="계절성 달력" loaded={loaded} built={cal}>
       {(p) => (
         <>
-          <SeasonalityCalendar {...p} />
+          <SeasonalityCalendar {...p} holidays={HOLIDAYS} />
+          <p className="muted small">명절은 다가오는 날짜예요(설 2027-02-06, 추석 2027-09-15). 날짜만 표시하고, 명절에 잘 팔린다는 뜻은 아니에요.</p>
           {onset.state === 'error' && <p className="muted small">관심 시작 줄을 불러오지 못했어요.</p>}
         </>
       )}

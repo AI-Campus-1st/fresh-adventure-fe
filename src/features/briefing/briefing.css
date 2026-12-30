@@ -69,3 +69,15 @@
   .sig-card { transition: none; }
   .sig-card:hover { transform: none; }
 }
+.sig-top li { flex-wrap: wrap; }
+.sig-top .sig-val { margin-left: auto; }
+.sig-go { font-size: 12px; font-weight: 700; text-decoration: none; padding: 5px 9px; border-radius: 8px; background: #f2f9f1; border: 1px solid #bfe3b4; color: var(--text); white-space: nowrap; }
+.sig-go:hover { background: #e5f4e1; }
+.todo { background: #fff; border: 2px solid var(--mole-700); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; margin: 20px 0 0; }
+.todo--first { border: 1px dashed #8a817e; }
+.todo > strong { font-size: 15px; }
+.todo__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px; border-radius: 10px; background: #f7f7f6; }
+.todo__row > div { flex: 1 1 420px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.todo__row small { font-size: 12px; color: var(--text-2); }
+.sig-nm__link { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #c9c3c0; }
+.sig-nm__link:hover { text-decoration-color: currentColor; }

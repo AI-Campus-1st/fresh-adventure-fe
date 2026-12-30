@@ -8,6 +8,8 @@
 // v0.7.14 (fe #84): the C6 radar sits beside the per-input table (above it at 900px and below), at every V4 stage.
 import { useMemo } from 'react';
 import { GradeRadar } from '../../components/charts';
+import { radarGuide } from '../../components/charts/adapters';
+import { InfoTitle } from '../../components/common/InfoTitle';
 import type { Loaded } from '../../hooks/useApi';
 import type { GradeBody, GradeCohort, GradeComponent, GradeDirection, GradeLevel } from '../../services/api/gradeTypes';
 import type { EvidenceBody } from '../../services/api/intelTypes';
@@ -41,21 +43,21 @@ export const INPUT_NAME: Record<string, string> = {
 };
 
 /** Said when the backend hides the grade without sending a reason. */
-export const GRADE_HIDDEN = '등급과 종합점수는 표시하지 않아요';
+export const GRADE_HIDDEN = '지표마다 따로 봐요';
 
 /** What the screen may show for a cohort (`display`, main #159 §6); an older backend without `display` means full. */
 export function gradeView(cohort: GradeCohort): { grade: boolean; score: boolean; reason: string | null } {
   const d = cohort.display ?? 'full';
   if (d === 'full') return { grade: true, score: true, reason: null };
-  return { grade: false, score: d === 'score_only', reason: cohort.display_reason || GRADE_HIDDEN };
+  return { grade: false, score: d === 'score_only', reason: GRADE_HIDDEN };
 }
 
 /** Where the percentiles are read from: graded items before V4, compared items once the grade is hidden. */
 export function cohortLine(cohort: GradeCohort): string {
   const n = cohort.cohort_size;
   return gradeView(cohort).grade
-    ? `백분위 = 등급을 받은 품목 ${n}개 안의 위치 · 세 지표를 같은 비중으로 더해요 (${cohort.method_version})`
-    : `백분위 = 비교한 품목 ${n}개 안의 위치 · 지표마다 따로 본 위치예요 (${cohort.method_version})`;
+    ? `등급을 받은 품목 ${n}개 기준 · 세 지표를 같은 비중으로 더해요`
+    : `비교한 품목 ${n}개 기준`;
 }
 
 export const DIRECTION_TEXT: Record<GradeDirection, string> = {
@@ -82,12 +84,30 @@ export function gradeTitle(grade: Loaded<GradeBody>): string {
 function Radar({ grade, evidence }: { grade: GradeBody; evidence: Loaded<EvidenceBody> }) {
   const settled = evidence.state === 'ok' || evidence.state === 'error';
   const built = useMemo(
-    () => (settled ? singleRadar(grade, evidence.state === 'ok' ? evidence.body : null) : null),
+    () => {
+      if (!settled) return null;
+      // 등급을 숨긴 이유(서버 display_reason)는 위 알약 한 곳에만 둬요: 차트 아래 출처 줄에서 빼요.
+      const why = grade.data.cohort.display_reason;
+      const g = why ? { ...grade, meta: { ...grade.meta, notes: grade.meta.notes.filter((n) => n !== why) } } : grade;
+      return singleRadar(g, evidence.state === 'ok' ? evidence.body : null);
+    },
     [grade, evidence, settled],
   );
   if (!built) return <p className="muted small">불러오는 중이에요.</p>;
   if (!built.ok) return <p className="load-error">레이더를 그리지 못했어요. ({built.message})</p>;
-  return <GradeRadar {...built.props} />;
+  // 아래 지표 표가 같은 백분위·값을 더 자세히 보여 줘서 '표로 보기'는 빼요 (12/31 혜인).
+  return <GradeRadar {...built.props} noTable noGuide noTooltip />;
+}
+
+/** 레이더 안내 두 줄 (DESIGN §8.6 '안내 두 줄' 글 그대로), ⓘ 말풍선 안에. */
+export function RadarGuideInfo({ n }: { n: number | null }) {
+  const [a, b] = radarGuide(n);
+  return (
+    <ul className="radar-guide-info">
+      <li>{a}</li>
+      <li>{b}</li>
+    </ul>
+  );
 }
 
 export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; evidence: Loaded<EvidenceBody> }) {
@@ -121,13 +141,14 @@ export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; ev
         </div>
       ) : (
         <div className="grade__head grade__head--hidden" data-display={g.cohort.display}>
-          <span className="sim-label">{view.reason}</span>
+          {/* 12/31 혜인: '지표마다 따로 봐요' 알약은 뺐어요 (제목 '소싱 지표'와 표로 충분). */}
           {view.score && g.score !== null ? <span className="small muted">종합 점수 {NF1.format(g.score)} / 100</span> : null}
           {g.status === 'na' ? <span className="small">{g.na_reason ?? '입력 지표가 모자라요.'}</span> : null}
         </div>
       )}
 
-      <p className="grade__cohort small muted">{cohortLine(g.cohort)}</p>
+      {/* 12/31 혜인: 레이더 옆 안내 두 줄은 이 줄 끝 ⓘ로 (누르면 아래에 펼쳐져요) */}
+      <InfoTitle as="p" className="grade__cohort small muted" title={cohortLine(g.cohort)} label="백분위 설명 보기" info={<RadarGuideInfo n={g.cohort.cohort_size} />} />
       <div className="grade__body">
       <div className="grade__radar">
         <Radar grade={grade.body} evidence={evidence} />
@@ -165,9 +186,7 @@ export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; ev
       </div>
       </div>
       <p className="small muted">
-        {view.grade
-          ? '가격 변동성은 낮을수록 백분위가 높아요. 등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.'
-          : '가격 변동성은 낮을수록 백분위가 높아요. 백분위는 점수나 순위가 아니고, 구매 추천도 아니에요.'}
+        {view.grade ? '가격 변동성은 낮을수록 백분위가 높아요. 등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.' : '백분위는 구매 추천이 아니에요.'}
       </p>
     </div>
   );

@@ -300,7 +300,7 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
         const year = Number(props.meta.asOf!.slice(0, 4));
         const jan4 = Date.UTC(year, 0, 4);
         const thursday = new Date(jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86_400_000 + ((o.onset_week! - 1) * 7 + 3) * 86_400_000);
-        if (starts.length !== 1 || Number(starts[0]!['data-month']) !== thursday.getUTCMonth() + 1 || !(starts[0]!['title'] ?? '').includes(`ISO ${o.onset_week}주`)) {
+        if (starts.length !== 1 || Number(starts[0]!['data-month']) !== thursday.getUTCMonth() + 1 || !(starts[0]!['title'] ?? '').includes(`${thursday.getUTCMonth() + 1}월 `)) {
           bad.push(`${d.id} onset ${o.onset_week}`);
         } else onset++;
       }
@@ -360,7 +360,7 @@ describe.skipIf(!UP)(`BI04 reconciliation against the local API (${BASE})`, () =
         const c = starts[0];
         const cls = c?.['class'] ?? '';
         const colour = c?.['data-shipping'] === 'true' ? cls.includes('fa-sb-both') : cls.includes('fa-sb-onset');
-        if (starts.length !== 1 || Number(c!['data-month']) !== thursday.getUTCMonth() + 1 || !(c!['title'] ?? '').includes(`ISO ${o.onset_week}주`) || !colour) {
+        if (starts.length !== 1 || Number(c!['data-month']) !== thursday.getUTCMonth() + 1 || !(c!['title'] ?? '').includes(`${thursday.getUTCMonth() + 1}월 `) || !colour) {
           bad.push(`${d.id} onset ${o.onset_week}`);
         } else onset++;
       }

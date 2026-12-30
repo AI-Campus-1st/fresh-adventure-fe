@@ -12,6 +12,9 @@ import { ChatPage } from '../pages/ChatPage';
 import { HistoryPage } from '../pages/HistoryPage';
 import { ReportPage } from '../pages/ReportPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { LoginPage } from '../pages/LoginPage';
+import { ReviewsPage } from '../pages/ReviewsPage';
+import { InboxPage } from '../pages/InboxPage';
 
 function Screen({ route }: { route: Route }) {
   switch (route.name) {
@@ -22,7 +25,7 @@ function Screen({ route }: { route: Route }) {
     case 'compare':
       return <ComparePage />;
     case 'review':
-      return <ReviewPage itemId={route.itemId} />;
+      return <ReviewPage itemId={route.itemId} step={route.step ?? 'target'} />;
     case 'favorites':
       return <FavoritesPage />;
     case 'history':
@@ -31,6 +34,12 @@ function Screen({ route }: { route: Route }) {
       return <ChatPage convId={route.itemId} />;
     case 'report':
       return <ReportPage researchId={route.itemId} />;
+    case 'login':
+      return <LoginPage />;
+    case 'reviews':
+      return <ReviewsPage id={route.itemId} />;
+    case 'inbox':
+      return <InboxPage />;
     default:
       return <NotFoundPage />;
   }
@@ -44,7 +53,7 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
-  }, [route.name, route.itemId]);
+  }, [route.name, route.itemId, route.step]);
 
   return (
     <>

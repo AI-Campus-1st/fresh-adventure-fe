@@ -1,0 +1,138 @@
+/* 글래스 재질 (12/30 혜인, fe-mock만). 배경·정보 상자는 흰색 그대로, 누르는 것(메뉴·버튼·칩·탭·질문칸·브리핑 카드)만 유리.
+   첨부 시안처럼: 젖빛 흰 면 + 두꺼운 흰 테두리(안쪽 테) + 위쪽 빛 + 아래쪽 옅은 민트 안광 + 부드러운 그림자. 색은 선택된 것에만.
+   이 파일 import 한 줄을 빼면 원래 모양으로 돌아가요. 차트·상태 색은 건드리지 않아요. */
+:root {
+  --g-face:
+    radial-gradient(90% 120% at 70% 110%, rgba(186, 226, 210, 0.35), transparent 65%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(240, 245, 243, 0.78));
+  --g-face-hover:
+    radial-gradient(90% 120% at 70% 110%, rgba(186, 226, 210, 0.5), transparent 65%),
+    linear-gradient(180deg, #fff, rgba(244, 248, 246, 0.9));
+  --g-on:
+    radial-gradient(90% 120% at 30% 0%, rgba(255, 255, 255, 0.65), transparent 60%),
+    linear-gradient(180deg, rgba(206, 234, 212, 0.95), rgba(176, 220, 190, 0.9));
+  --g-shadow:
+    0 0 0 1px rgba(31, 60, 50, 0.07),
+    0 6px 18px rgba(31, 60, 50, 0.09),
+    0 1px 2px rgba(31, 60, 50, 0.06),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.85),
+    inset 0 2px 2px #fff,
+    inset 0 -3px 8px rgba(150, 200, 180, 0.18);
+  --g-shadow-hover:
+    0 0 0 1px rgba(31, 60, 50, 0.08),
+    0 10px 26px rgba(31, 60, 50, 0.12),
+    0 1px 2px rgba(31, 60, 50, 0.06),
+    inset 0 0 0 2px #fff,
+    inset 0 2px 2px #fff,
+    inset 0 -3px 10px rgba(150, 200, 180, 0.26);
+  --g-shadow-on:
+    0 0 0 1px rgba(80, 140, 100, 0.18),
+    0 6px 18px rgba(80, 140, 100, 0.18),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.6),
+    inset 0 2px 2px rgba(255, 255, 255, 0.9),
+    inset 0 -3px 8px rgba(70, 130, 90, 0.15);
+  --g-blur: blur(14px) saturate(1.2);
+}
+
+/* ── 버튼·칩·탭 ── */
+.app .btn,
+.app .ask-chip,
+.app .fl-chips button,
+.app .sim-basis__chip,
+.app .rv-tabs a,
+.app .rv-tabs button,
+.app .sim-steps a,
+.app .sig-close {
+  background: var(--g-face);
+  border: 0;
+  box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+  transition: background 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.app .btn:hover,
+.app .ask-chip:hover,
+.app .fl-chips button:hover,
+.app .sim-basis__chip:hover,
+.app .rv-tabs a:hover,
+.app .rv-tabs button:hover,
+.app .sim-steps a:hover { background: var(--g-face-hover); box-shadow: var(--g-shadow-hover); }
+.app .btn:active,
+.app .ask-chip:active { transform: translateY(1px); }
+
+/* 주 버튼·선택된 것: 연두 유리 + 진한 글자 */
+.app .btn.primary,
+.app .send-btn:not(:disabled),
+.app .fl-chips button.on,
+.app .rv-tabs .on,
+.app .sim-steps a[aria-current='step'] {
+  background: var(--g-on);
+  border: 0;
+  color: var(--mole-700);
+  font-weight: 700;
+  box-shadow: var(--g-shadow-on);
+}
+.app .btn.primary:hover { filter: brightness(1.03); box-shadow: var(--g-shadow-on), 0 10px 24px rgba(80, 140, 100, 0.18); }
+
+/* ── 사이드바 메뉴 (판은 흰색, 항목만 유리) ── */
+.app .nav a:not(.conv-link):hover { background: var(--g-face); box-shadow: var(--g-shadow); }
+.app .nav a.active:not(.conv-link) { background: var(--g-on); box-shadow: var(--g-shadow-on); }
+.app .nav a.nav-main { background: var(--g-face); border: 0; box-shadow: var(--g-shadow); }
+.app .nav a.nav-main:hover { background: var(--g-face-hover); box-shadow: var(--g-shadow-hover); }
+.app .nav a.nav-main.active { background: var(--g-on); box-shadow: var(--g-shadow-on); }
+
+/* ── 질문 알약 (첫 화면·이어서 물어보기 같은 모양) ── */
+.app .ask-glass {
+  background: var(--g-face);
+  border: 0;
+  box-shadow: var(--g-shadow), 0 12px 32px rgba(31, 60, 50, 0.08);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+}
+.app .ask-glass:focus-within { box-shadow: var(--g-shadow-hover), 0 0 0 4px rgba(150, 205, 165, 0.35); }
+.app .ask-glass__send,
+.app .ask-glass .send-btn { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 18px; }
+.app .ask-glass .send-btn:disabled { background: rgba(31, 42, 36, 0.06); color: #9aa39e; border: 0; box-shadow: none; opacity: 1; }
+.app .ask-glass__send { background: var(--g-on); color: var(--mole-700); box-shadow: var(--g-shadow-on); }
+.app .ask-next__pop { background: var(--g-face); border: 0; box-shadow: var(--g-shadow); }
+
+/* 첫 화면 질문칸: 큰 상자 → 알약 한 줄 */
+.ask-zone--pill { max-width: 720px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.app .ask-glass--home { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 10px 0 22px; border-radius: 999px; }
+.app .ask-glass--home input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 16px; color: var(--text); }
+.app .ask-glass--home input::placeholder { color: #7b827e; }
+.ask-zone--pill .ask-pop { align-self: center; padding: 8px 14px; border-radius: 14px; background: var(--g-face); box-shadow: var(--g-shadow); }
+.ask-zone--pill .ask-pop .ask-preview { margin: 0; min-height: 0; }
+.ask-zone--pill .ask-note { margin: 0; text-align: center; color: var(--text-3); }
+.ask-zone--pill .ask-chips { margin-top: 4px; }
+
+/* ── 브리핑: 판은 흰 젖빛 유리(불투명, 두더지가 비치지 않게), 신호 카드는 유리 ── */
+.app .brief-zone {
+  background:
+    radial-gradient(70% 90% at 70% 80%, rgba(200, 232, 214, 0.3), transparent 70%),
+    linear-gradient(180deg, #ffffff, #f7f9f8);
+  border: 0;
+  box-shadow: 0 0 0 1px rgba(31, 60, 50, 0.07), 0 10px 30px rgba(31, 60, 50, 0.07), inset 0 0 0 5px rgba(255, 255, 255, 0.9), inset 0 -6px 18px rgba(150, 200, 180, 0.12);
+}
+.app .sig-card {
+  background: var(--g-face);
+  border: 0;
+  box-shadow: var(--g-shadow);
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.app .sig-card:hover { background: var(--g-face-hover); box-shadow: var(--g-shadow-hover); transform: translateY(-2px); }
+
+/* ── 입력·선택칸 ── */
+.app .item-picker__select,
+.app .hist-search input { background: var(--g-face); border: 0; box-shadow: var(--g-shadow); }
+
+@media (prefers-reduced-motion: reduce) {
+  .app .sig-card:hover, .app .btn:active, .app .ask-chip:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app .btn, .app .ask-chip, .app .ask-glass, .app .sig-card, .app .nav a.nav-main { background: #f6f7f6; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* 브리핑 카드 안 '도입 검토하기 →' */
+.app .sig-go { background: var(--g-face); border: 0; box-shadow: var(--g-shadow); transition: background 0.15s, box-shadow 0.15s; }
+.app .sig-go:hover { background: var(--g-on); box-shadow: var(--g-shadow-on); }

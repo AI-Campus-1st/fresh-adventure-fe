@@ -15,8 +15,8 @@
   --fa-hm-4: #c93a6e;
   --fa-hatch: #cbd5e1;
   --fa-onset: #48413f; /* --mole-700, white text 10:1 */
-  --fa-ship: #e5f4e1; /* --lime-100 */
-  --fa-ship-band: #80c074; /* --lime-500 */
+  --fa-ship: #d3f5ea; /* 12/31 혜인: 라임 → 민트 (theme.ts SEASON.shipping) */
+  --fa-ship-band: #3cc9a3; /* 12/31 혜인: 라임 → 밝은 민트 */
   --fa-na-bg: #f1f5f9;
   --fa-na-text: #475569;
   --fa-na-border: #cbd5e1;
@@ -352,3 +352,54 @@
   min-height: 32px;
   color: var(--fa-text-3);
 }
+
+/* 명절 줄 (12/30): 차트 팔레트 색을 새로 쓰지 않고 흰 칸에 진한 글자·테두리만 */
+.fa-sc-holiday {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px #4b5563;
+  color: #1f2937;
+  font-weight: 600;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 12/31 혜인: 후보 비교 레이더 — 범례를 그래프 왼쪽 세로 칩으로. 대면 그 품목만 색이 남는다는 걸
+   칩 모양(누를 수 있어 보이는 테두리·그림자)과 '나머지 칩이 흐려지는' 반응으로 알려요. 글 안내는 없어요. */
+.fa-radar__body--side { flex-wrap: nowrap; align-items: center; gap: 12px 28px; }
+.fa-radar__body--side > .fa-radar__legend { flex: none; flex-direction: column; align-items: stretch; gap: 8px; margin: 0; min-width: 132px; }
+.fa-radar__body--side .fa-radar__key {
+  width: 100%; min-height: 40px; padding: 0 14px 0 10px; gap: 2px;
+  border: 1px solid #e3e8ee; border-radius: 999px; background: #fff;
+  font-size: 13.5px; font-weight: 600; color: var(--fa-text);
+  box-shadow: 0 1px 2px rgba(31, 42, 36, .05);
+  transition: opacity .2s, transform .2s, box-shadow .2s, border-color .2s, background-color .2s;
+}
+.fa-radar__body--side .fa-radar__swatch { width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; box-shadow: 0 0 0 3px color-mix(in srgb, var(--key-c) 18%, transparent); transition: box-shadow .2s, transform .2s; }
+.fa-radar__body--side .fa-radar__key:hover,
+.fa-radar__body--side .fa-radar__key:focus-visible,
+.fa-radar__body--side .fa-radar__key.is-on,
+.fa-radar__body--side .fa-radar__key[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--key-c) 55%, #fff);
+  background: color-mix(in srgb, var(--key-c) 8%, #fff);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--key-c) 22%, transparent);
+  transform: translateX(-3px);
+}
+.fa-radar__body--side .fa-radar__key.is-on .fa-radar__swatch,
+.fa-radar__body--side .fa-radar__key:hover .fa-radar__swatch { box-shadow: 0 0 0 5px color-mix(in srgb, var(--key-c) 22%, transparent); transform: scale(1.1); }
+/* 하나가 켜지면 나머지 칩은 흐리게 — 그래프에서 나머지가 회색이 되는 것과 같은 말 */
+.fa-radar__legend.has-on .fa-radar__key:not(.is-on) { opacity: .45; }
+/* 12/31 혜인: 레이더는 왼쪽 정렬, 범례는 그래프 오른쪽 */
+.fa-radar__body--side { justify-content: flex-start; }
+.fa-radar__body--side > .fa-radar__legend { order: 2; }
+.fa-radar__body--side > .fa-chart__canvas { flex: 0 1 620px; min-width: 0; }
+@media (max-width: 720px) {
+  .fa-radar__body--side { flex-wrap: wrap; }
+  .fa-radar__body--side > .fa-radar__legend { flex-direction: row; flex-wrap: wrap; width: 100%; }
+  .fa-radar__body--side .fa-radar__key { width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .fa-radar__body--side .fa-radar__key, .fa-radar__body--side .fa-radar__swatch { transition: none; transform: none; } }
+
+/* 12/31 혜인: 후보 비교 — 고른 지표(축·탭)를 레이더 표 열에도 민트로 */
+.fa-radar .fa-table th.is-sel, .fa-radar .fa-table td.is-sel { background: #effbf6; color: #0f6b50; font-weight: 700; }
+.fa-radar .fa-table thead th.is-sel { box-shadow: inset 0 -2px 0 #5ec9a4; }

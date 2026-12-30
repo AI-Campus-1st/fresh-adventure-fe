@@ -1,3 +1,4 @@
+import { toHash } from '../../app/router';
 // 이번 주 브리핑 (DESIGN v0.7.1 §14.1 rows 2–4, §15.1): ⓘ title, summary line, three signal cards in fixed order,
 // opened detail with four tabs. Values are the API's (or the recorded example's), shown as delivered.
 import { InfoTitle } from '../../components/common/InfoTitle';
@@ -48,7 +49,15 @@ function SignalCard({ k, b, onOpen }: { k: SignalKey; b: BriefingData; onOpen: (
   const na = b[k].status === 'na';
   const icon = SIGNAL_ICON[k];
   return (
-    <button type="button" className={`sig-card sig-${k}`} onClick={onOpen} aria-label={`${SIGNAL_TITLE[k]} 브리핑 상세 보기`}>
+    // 캔버스 시안 Home: 품목마다 '도입 검토하기' 버튼이 들어가서 카드는 버튼 대신 눌리는 칸(div)이에요.
+    <div
+      role="button"
+      tabIndex={0}
+      className={`sig-card sig-${k}`}
+      onClick={onOpen}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
+      aria-label={`${SIGNAL_TITLE[k]} 브리핑 상세 보기`}
+    >
       <h3>
         {icon ? <img className="sig-icon" src={`${import.meta.env.BASE_URL}icons/${icon}.png`} alt="" width={28} height={28} /> : null}
         {SIGNAL_TITLE[k]}
@@ -58,7 +67,7 @@ function SignalCard({ k, b, onOpen }: { k: SignalKey; b: BriefingData; onOpen: (
           {rows.map((r) => (
             <li key={r.id}>
               <span className="sig-nm">
-                {r.name}
+                <span className="sig-nm__text">{r.name}</span>
                 {r.badge ? (
                   <span className={`ship-badge${r.badge.end ? ' end' : ''}`} title={r.badge.help}>
                     {r.badge.text}
@@ -66,13 +75,22 @@ function SignalCard({ k, b, onOpen }: { k: SignalKey; b: BriefingData; onOpen: (
                 ) : null}
               </span>
               <span className="sig-val">{r.value}</span>
+              {/* 12/30 혜인: 줄에 올리면 값 자리에 두 버튼 (평소엔 숨김, 터치 기기는 늘 보임) */}
+              <span className="sig-acts">
+                <a className="sig-go sig-go--intel" href={toHash('intel', r.id)} onClick={(e) => e.stopPropagation()} aria-label={`${r.name} 상품 인텔리전스`}>
+                  인텔리전스
+                </a>
+                <a className="sig-go" href={toHash('review', r.id, 'target')} onClick={(e) => e.stopPropagation()} aria-label={`${r.name} 도입 검토`}>
+                  도입 검토
+                </a>
+              </span>
             </li>
           ))}
         </ul>
       ) : (
         <span className="sig-empty">{na ? naText(k, b) : EMPTY_SIGNAL}</span>
       )}
-    </button>
+    </div>
   );
 }
 

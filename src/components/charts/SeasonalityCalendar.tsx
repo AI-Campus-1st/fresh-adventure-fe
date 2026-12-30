@@ -17,7 +17,7 @@ const BASIS_LABEL = { shopping: '쇼핑', search: '검색' } as const; // MK02 b
 function onsetText(p: SeasonalityCalendarProps): string | null {
   const i = p.interest;
   if (i.status !== 'available') return null;
-  return `${p.name} · 예년 관심이 오르기 시작하는 주 ${i.onsetDate} (ISO ${i.onsetWeek}주, ${BASIS_LABEL[i.basis]} 기준)`;
+  return `${p.name} · 예년 관심이 오르기 시작하는 때 ${i.onsetMonth}월 ${i.weekLabel}쯤 (${BASIS_LABEL[i.basis]} 기준)`;
 }
 
 function Band(props: SeasonalityCalendarProps) {
@@ -116,6 +116,23 @@ function Calendar(props: SeasonalityCalendarProps) {
                   ),
                 )
               )}
+            </tr>
+          )}
+          {!!props.holidays?.length && (
+            <tr data-row="holiday">
+              <th scope="row" className="fa-season__name">
+                명절
+              </th>
+              {MONTHS.map((m) => {
+                const h = props.holidays!.filter((x) => x.month === m);
+                return h.length ? (
+                  <td key={m} className="fa-season__cell fa-sc-holiday" title={h.map((x) => `${x.label} ${x.date}`).join(' · ')} data-month={m} data-holiday="true">
+                    {h.map((x) => x.label).join('·')}
+                  </td>
+                ) : (
+                  <td key={m} className="fa-season__cell" data-month={m} />
+                );
+              })}
             </tr>
           )}
           <tr data-row="shipping">

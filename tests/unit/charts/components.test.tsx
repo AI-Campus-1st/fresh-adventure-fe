@@ -127,7 +127,7 @@ describe('C2 MonthlyPriceLine', () => {
       yAxis: { name: string };
     };
     expect(o.series.map((s) => s.name)).toEqual(['사과 후지(05)', '사과 홍로(07)']);
-    expect(o.series.map((s) => s.lineStyle.color)).toEqual(['#4a8c42', '#3f8fd0']);
+    expect(o.series.map((s) => s.lineStyle.color)).toEqual(['#0ca678', '#4c8df6']);
     expect(o.legend.show).toBe(true);
     expect(o.yAxis.name).toBe('원/10kg');
   });
@@ -290,7 +290,7 @@ describe('C4 CompareBar', () => {
     expect(data[1]!.label.formatter).toBe('+12.3%');
     expect(data[2]!.label.formatter).toBe('−3.1%');
     expect(data[2]!.label.position).toBe('left');
-    expect(data[1]!.itemStyle.color).toBe('#3f8fd0');
+    expect(data[1]!.itemStyle.color).toBe('#4c8df6');
   });
 
   it('na and insufficient: no bar, text at that slot only', () => {
@@ -373,7 +373,7 @@ describe('C5 SeasonalityCalendar', () => {
     );
     expect(html).toContain('fa-season__cell fa-sc-onset');
     expect(html).toContain('data-month="11" data-onset="true">셋째 주');
-    expect(html).toContain('ISO 46주, 검색 기준');
+    expect(html).toContain('11월 셋째 주쯤 (검색 기준)');
     expect(html).toContain('예년에 관심이 오르기 시작하는 주');
   });
 

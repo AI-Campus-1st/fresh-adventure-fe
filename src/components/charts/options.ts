@@ -340,8 +340,7 @@ export function gradeRadarOption(props: GradeRadarProps, highlight: number | nul
     return {
       name: s.name,
       value: s.axes.map((a) => a.percentile!),
-      symbol: 'circle',
-      symbolSize: 10, // radius 5px
+      symbol: 'none', // 12/31 혜인: 꼭짓점 굵은 점은 뺌 (선과 면만)
       lineStyle: { color, width: strong ? 3 : 2 },
       itemStyle: { color, borderColor: CARD, borderWidth: 2 },
       areaStyle: { color: PALETTE[s.slot], opacity: fill },
@@ -357,13 +356,20 @@ export function gradeRadarOption(props: GradeRadarProps, highlight: number | nul
       startAngle: 90,
       clockwise: true,
       splitNumber: 4, // 25 · 50 · 75 · 100
-      radius: '66%',
-      center: ['50%', '54%'],
+      // 12/31 혜인: 레이더가 작아 보여서 키움. 세모는 위로 치우쳐서 중심을 내려 아래 빈 곳을 줄여요 (66%·54% → 86%·62%).
+      radius: '86%',
+      center: ['50%', '62%'],
       axisName: {
         color: CHART.text2,
-        fontSize: 12,
-        rich: { mark: { color: CHART.text3, fontSize: 11, lineHeight: 16 } },
+        fontSize: 13,
+        rich: {
+          mark: { color: CHART.text3, fontSize: 11, lineHeight: 16 },
+          // 12/31 혜인: 누를 수 있는 축 이름 — 고른 축은 민트 굵게, 나머지는 밑줄 대신 진한 글자
+          sel: { color: '#0f8a68', fontSize: 13, fontWeight: 700 },
+          tap: { color: CHART.text2, fontSize: 13, fontWeight: 600 },
+        },
       },
+      triggerEvent: Boolean(props.onAxis),
       axisNameGap: 10,
       axisLine: { lineStyle: { color: CHART.grid } },
       splitLine: { lineStyle: { color: CHART.grid } },
@@ -373,7 +379,11 @@ export function gradeRadarOption(props: GradeRadarProps, highlight: number | nul
         // The mark goes on a second line under the name: inline it would run off the card at the left and right axes.
         const m = marks[axis].map((k) => `· ${RADAR_MARK_LABEL[k]}`).join(' ');
         return {
-          name: m ? `${RADAR_AXIS_LABEL[axis]}\n{mark|${m}}` : RADAR_AXIS_LABEL[axis],
+          name: (() => {
+            const label = RADAR_AXIS_LABEL[axis];
+            const n = props.onAxis ? `{${props.selectedAxis === axis ? 'sel' : 'tap'}|${props.selectedAxis === axis ? '● ' : ''}${label}}` : label;
+            return m ? `${n}\n{mark|${m}}` : n;
+          })(),
           min: 0,
           max: 100,
           // Grid numbers at 50 and 100 only, on the top axis (DESIGN §8.6)

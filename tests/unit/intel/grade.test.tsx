@@ -67,7 +67,7 @@ describe('소싱 등급 구역', () => {
 
   it('puts the cohort size above the table and one row per input with direction, percentile and evidence', () => {
     const h = html(body());
-    expect(h).toContain('백분위 = 등급을 받은 품목 15개 안의 위치');
+    expect(h).toContain('등급을 받은 품목 15개 기준');
     expect(h.indexOf('15개 안의 위치')).toBeLessThan(h.indexOf('<table'));
     expect(h).toContain('가격 변동성');
     expect(h).toContain('12.5%');
@@ -98,25 +98,25 @@ describe('소싱 등급 구역 after V4 (main #159 §6 (b), be #37)', () => {
   const hidden = (over: Partial<ItemGrade> = {}) =>
     body({ grade: null, score: null, cohort: hiddenCohort, ...over });
 
-  it('shows the reason in place of the badge, no meaning and no composite score', () => {
+  it('shows no badge, no meaning and no composite score', () => {
     const h = renderToStaticMarkup(
       <GradeSection grade={{ state: 'ok', body: { ...hidden(), meta: { as_of: null, sources: [], notes: [hiddenCohort.display_reason] } } }} evidence={NOEV} />,
     );
-    expect(h).toContain('가중치에 따라 순위가 크게 바뀌어');
+    expect(h).not.toContain('지표마다 따로 봐요'); // 12/31: 알약 뺌
     expect(h).not.toMatch(/class="grade grade-/);
     expect(h).not.toContain('종합 점수');
     expect(h).not.toContain('근거 부족');
     expect(h).not.toContain('같은 비중');
     // the reason is shown once, not again as the backend note
-    expect(h.split('가중치에 따라').length - 1).toBe(1);
+    expect(h.split('가중치에 따라').length - 1).toBe(0); // the backend reason is not shown (12/30 문구 정리)
   });
 
   it('keeps the per-input table with percentiles, read among the compared items', () => {
     const h = html(hidden());
-    expect(h).toContain('백분위 = 비교한 품목 15개 안의 위치');
+    expect(h).toContain('비교한 품목 15개 기준');
     expect(h).toContain('<table');
     expect(h).toContain('50.0');
-    expect(h).toContain('점수나 순위가 아니고');
+    expect(h).toContain('백분위는 구매 추천이 아니에요');
   });
 
   it('gives an N/A item its reason without a N/A badge', () => {
@@ -128,7 +128,7 @@ describe('소싱 등급 구역 after V4 (main #159 §6 (b), be #37)', () => {
   it('treats a backend without display as full, and falls back to a plain reason', () => {
     expect(gradeView(cohort)).toEqual({ grade: true, score: true, reason: null });
     expect(gradeView({ ...cohort, display: 'inputs_only' })).toEqual({ grade: false, score: false, reason: GRADE_HIDDEN });
-    expect(gradeView({ ...cohort, display: 'score_only', display_reason: 'x' })).toEqual({ grade: false, score: true, reason: 'x' });
+    expect(gradeView({ ...cohort, display: 'score_only', display_reason: 'x' })).toEqual({ grade: false, score: true, reason: GRADE_HIDDEN });
   });
 
   it('writes one item as its input values with percentiles for the report', () => {

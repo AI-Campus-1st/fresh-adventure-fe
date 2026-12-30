@@ -644,6 +644,21 @@ export function weekOfMonthLabel(day: number): string {
   return `${WEEK_ORDINAL[Math.ceil(day / 7) - 1]!} 주`;
 }
 
+/**
+ * AI 글 속 `ISO 4주차` → `1월 넷째 주` (12/31 혜인: 다른 화면과 같은 말로). 그 주의 목요일이 든 달·주로 바꿔요.
+ * 해는 올해 기준이라 하루 이틀 차이가 날 수 있어요(주 단위 안내라 괜찮음). 글의 숫자는 그대로예요.
+ */
+export function isoWeekText(text: string, year: number = new Date().getFullYear()): string {
+  return text.replace(/ISO\s*(\d{1,2})\s*주(?:차)?/g, (all, w: string) => {
+    try {
+      const d = isoWeekThursday(year, Number(w));
+      return `${d.getUTCMonth() + 1}월 ${weekOfMonthLabel(d.getUTCDate())}`;
+    } catch {
+      return all;
+    }
+  });
+}
+
 /** Shipping season -> months from start to end, across the year end when start > end. */
 export function seasonMonths(start: number, end: number): number[] {
   for (const m of [start, end]) if (!Number.isInteger(m) || m < 1 || m > 12) throw new Error(`Month ${m} out of range`);
@@ -798,7 +813,7 @@ export function radarGuide(cohortSize: number | null): [string, string] {
   const notScore = '점수나 순위가 아니에요';
   return [
     cohortSize === null ? `백분위 = 비교한 품목 안의 위치. ${notScore}` : `백분위 = 비교한 품목 ${cohortSize}개 안의 위치. ${notScore}`,
-    '가격 안정성 = 가격 변동성(CV)이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요',
+    '가격 안정성 = 가격 변동성이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요',
   ];
 }
 

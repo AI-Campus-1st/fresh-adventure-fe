@@ -1,10 +1,11 @@
 // Chart look (DESIGN v0.6 §8): series colours, chart elements, heatmap steps, seasonality colours, ECharts theme.
 // Values are copied from DESIGN; the matching CSS custom properties are in charts.css. No colour is invented here.
 
-/** §8.1 series colours (mole gem colours), fixed order = chip order. Never assigned by rank. */
-export const PALETTE = ['#4a8c42', '#3f8fd0', '#d0638c', '#dcab3c'] as const;
+/** §8.1 series colours (mole gem colours), fixed order = chip order. Never assigned by rank.
+ * 12/31 혜인: 키 색(민트·하늘)에 맞춰 민트·파랑·주황·보라로 (분홍 뺌). validate_palette light 전 항목 통과. 팀 공유 필요(DESIGN §8.1). */
+export const PALETTE = ['#0ca678', '#4c8df6', '#f76707', '#a66cf2'] as const;
 /** §8.1 column tints in the same order (comparison table). */
-export const PALETTE_SOFT = ['#e2f1dc', '#dcebf8', '#f8e0e9', '#fbf0cf'] as const;
+export const PALETTE_SOFT = ['#d3f5ea', '#dde9fe', '#ffe5d3', '#efe4fd'] as const;
 
 /** §8.2 chart elements and §2.1 text colours. */
 export const CHART = {
@@ -29,8 +30,8 @@ export const HEATMAP_COLORS = ['#2f6fd0', '#98c2f0', '#ebe8e5', '#f4a9c0', '#c93
 export const SEASON = {
   onset: '#48413f',
   onsetText: '#ffffff',
-  shipping: '#e5f4e1', // calendar row (--lime-100)
-  shippingBand: '#80c074', // report season band (--lime-500)
+  shipping: '#d3f5ea', // calendar row — 12/31 혜인: 라임 → 키 색 민트 (PALETTE_SOFT[0])
+  shippingBand: '#3cc9a3', // report season band — 12/31 혜인: 라임 → 밝은 민트
 } as const;
 
 /** §3 font stack: Pretendard, the app font (DESIGN v0.7, tokens.css `--font`; 민지 12/11). */

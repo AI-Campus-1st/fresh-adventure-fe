@@ -1,8 +1,12 @@
 // Left menu (DESIGN v0.7 §6 사이드바, §13.1). One left text edge at 28px for every label.
 import type { Route } from '../app/router';
 import { toHash } from '../app/router';
-import { Mole } from '../components/common/Mole';
+import { BrandHelmet } from './BrandHelmet';
+import { resetHome } from '../features/ask/askState';
 import { SideHistory } from './SideHistory';
+import { ACCOUNT_NAME, goLogin, setLogin, useLogin } from '../features/auth/mockLogin';
+import { readInbox } from '../features/records/reviewRecords';
+import { demoReply, withDemoRows } from '../dev/demoReplies';
 
 const Sparkle = () => (
   <svg className="nav-spark" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -11,33 +15,37 @@ const Sparkle = () => (
   </svg>
 );
 
-/** Menu items that cannot be opened yet (DESIGN v0.7.13 §13.1: `준비 중`, the word for features not built yet). */
-const NotYet = () => <span className="nav-tag">준비 중</span>;
-
 export function Sidebar({ route }: { route: Route }) {
   const on = (name: Route['name']) => (route.name === name ? 'active' : undefined);
   const current = (name: Route['name']) => (route.name === name ? ('page' as const) : undefined);
+  const loggedIn = useLogin();
+  // 견적 기다리는 건수는 받은 견적함 옆에 (12/31: 전체 보기 옆 보류 건수는 뺌).
+  let waiting = 0;
+  try {
+    waiting = withDemoRows(readInbox()).filter((r) => !r.quote && !!demoReply(r.pick.id)).length; // 12/31: 회신 옴·넣기 전(안 읽은 메일처럼)
+  } catch {
+    waiting = 0;
+  }
 
   return (
     <aside className="sidebar">
-      <a className="brand" href={toHash('ai')} aria-label="프레시 어드벤처 홈">
+      <a className="brand" href={toHash('ai')} aria-label="프레시 어드벤처 홈" onClick={resetHome}>
         <b aria-hidden="true">
           프레시
-          <span className="brand-mole">
-            <Mole size={18} />
-          </span>
           <br />
           어드벤처
+          <BrandHelmet />
         </b>
       </a>
       <nav className="nav" aria-label="주 메뉴">
-        <a href={toHash('ai')} className={['nav-main', on('ai')].filter(Boolean).join(' ')} aria-current={current('ai')}>
+        <a href={toHash('ai')} className={['nav-main', on('ai')].filter(Boolean).join(' ')} aria-current={current('ai')} onClick={resetHome}>
           <Sparkle />
           <span>AI 소싱</span>
         </a>
-        <div className="nav-group" role="group" aria-labelledby="ng-tools">
-          <span className="nav-label" id="ng-tools">
-            분석 도구
+        {/* 메뉴 다섯 개 (#202 §4 구두 동의, 캔버스 시안 Ask): 새 상품 찾기 / 도입 검토 두 흐름으로 나눠요. */}
+        <div className="nav-group" role="group" aria-labelledby="ng-find">
+          <span className="nav-label" id="ng-find">
+            새 상품 찾기
           </span>
           <a href={toHash('intel')} className={on('intel')} aria-current={current('intel')}>
             상품 인텔리전스
@@ -45,31 +53,76 @@ export function Sidebar({ route }: { route: Route }) {
           <a href={toHash('compare')} className={on('compare')} aria-current={current('compare')}>
             후보 비교
           </a>
+        </div>
+        <div className="nav-group" role="group" aria-labelledby="ng-review">
+          <span className="nav-label" id="ng-review">
+            소싱 진행
+          </span>
           <a href={toHash('review')} className={on('review')} aria-current={current('review')}>
             도입 검토
           </a>
+          {loggedIn ? (
+            <a href={toHash('inbox')} className={on('inbox')} aria-current={current('inbox')}>
+              받은 견적함 {waiting ? <span className="nav-count">{waiting}</span> : null}
+            </a>
+          ) : (
+            <button type="button" className="nav-later nav-btn" onClick={() => goLogin('supplier')}>
+              받은 견적함 <span className="nav-tag">로그인</span>
+            </button>
+          )}
         </div>
         <div className="nav-group" role="group" aria-labelledby="ng-keep">
           <span className="nav-label" id="ng-keep">
             즐겨찾기
           </span>
-          <a href={toHash('favorites')} className={on('favorites')} aria-current={current('favorites')}>
-            리포트
-          </a>
-          <span className="nav-later" aria-disabled="true" title="도입 검토 기록 저장은 준비 중이에요">
-            도입 검토 기록 <NotYet />
-          </span>
+          {loggedIn ? (
+            <>
+              <a href={toHash('favorites')} className={on('favorites')} aria-current={current('favorites')}>
+                리포트
+              </a>
+              <a href={toHash('reviews', 'starred')} className={route.name === 'reviews' && route.itemId === 'starred' ? 'active' : undefined} aria-current={route.name === 'reviews' && route.itemId === 'starred' ? 'page' : undefined}>
+                도입 검토 기록
+              </a>
+            </>
+          ) : (
+            <>
+              <button type="button" className="nav-later nav-btn" onClick={() => goLogin('keep')}>
+                리포트 <span className="nav-tag">로그인</span>
+              </button>
+              <button type="button" className="nav-later nav-btn" onClick={() => goLogin('keep')}>
+                도입 검토 기록 <span className="nav-tag">로그인</span>
+              </button>
+            </>
+          )}
         </div>
         <div className="nav-group" role="group" aria-labelledby="ng-history">
           <span className="nav-label" id="ng-history">
             기록
           </span>
           <SideHistory route={route} />
-          <a href={toHash('history')} className={['nav-all', on('history')].filter(Boolean).join(' ')} aria-current={current('history')}>
-            전체 보기 ›
-          </a>
+          {loggedIn && (
+            <a href={toHash('history')} className={['nav-all', on('history')].filter(Boolean).join(' ')} aria-current={current('history')}>
+              전체 보기 ›
+            </a>
+          )}
         </div>
       </nav>
+      <div className="side-account">
+        {loggedIn ? (
+          <>
+            <span className="side-account__who">{ACCOUNT_NAME}님</span>
+            <button type="button" className="as-link" onClick={() => setLogin(false)}>
+              로그아웃
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn primary" onClick={() => goLogin('menu')}>
+              로그인
+            </button>
+          </>
+        )}
+      </div>
     </aside>
   );
 }
