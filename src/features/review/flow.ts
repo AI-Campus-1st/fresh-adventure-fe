@@ -216,3 +216,6 @@ export async function openMail(supplierId: string, supplierName: string, subject
     return e instanceof Error ? e.message : String(e);
   }
 }
+
+/** 견적 요청 글에서 단가·부가세·배송비 포함 여부와 함께 묻는 것(기획안 §4.9, fe #94 선진 리뷰 12/31). 우리 가격(목표 원가·행사가)은 먼저 알리지 않아요. */
+export const ASK_TERMS = '품종 · 원산지 · MOQ · 등급·크기 · 수확일과 출고일 · 유통기한 · 포장 단위 · 견적 유효 기간';

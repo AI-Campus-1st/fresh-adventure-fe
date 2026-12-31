@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { toHash } from '../../app/router';
 import type { Simulation } from '../../services/api/simulationTypes';
-import { openMail, priceOf, slotOf, sourceOf, useFlow, usePlan, useSims, type Pick, type SimAsk } from './flow';
+import { ASK_TERMS, openMail, priceOf, slotOf, sourceOf, useFlow, usePlan, useSims, type Pick, type SimAsk } from './flow';
 import { PALETTE, PALETTE_SOFT } from '../../components/charts/theme';
 import type { CSSProperties } from 'react';
 import { num, pct, unitWord, won, wonMan } from './labels';
@@ -61,8 +61,8 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
       c.source === 'own'
         ? `지난번 ${won(c.cur)}/${u}에 거래한 ${itemName} 건으로 연락드립니다. 이번 시즌 초도 물량 ${qty} 기준으로 견적 부탁드립니다.`
         : `온라인도매시장에 올리신 ${itemName} ${won(c.cur)}/${u} 보고 연락드립니다. 초도 물량 ${qty} 기준으로 견적 부탁드립니다.`;
-    const promoLine = hasPromo ? ` 행사(행사가 ${won(Number(promo))})를 진행하면 판촉비 분담이 가능할지도 알려 주세요.` : '';
-    return `${intro}${promoLine} 단가의 부가세·배송비 포함 여부 · MOQ · 등급·크기 · 수확일과 출고일 · 유통기한 · 포장 단위도 함께 알려 주세요.`;
+    const promoLine = hasPromo ? ' 행사를 진행하면 판촉비 분담이 가능할지도 알려 주세요.' : ''; // 행사가 금액은 알리지 않아요(fe #94 선진 리뷰)
+    return `${intro}${promoLine} 단가의 부가세·배송비 포함 여부와 ${ASK_TERMS}도 함께 알려 주세요.`;
   };
   const real = cols.filter((c) => !c.alt);
   // 12/31 혜인: 후보 비교 표처럼 공급사마다 색 열 (색은 고른 자리 slot을 따라가요, 조건 바꿔 본 열은 같은 공급사 색을 옅게)

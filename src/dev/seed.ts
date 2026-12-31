@@ -66,6 +66,7 @@ export async function seedIfAsked() {
   for (const k of Object.keys(localStorage)) if (k.startsWith('fa.review.')) localStorage.removeItem(k);
   for (const [id, f] of Object.entries(FLOWS)) localStorage.setItem(`fa.review.flow.${id}`, JSON.stringify(f));
   localStorage.setItem('fa.mock.login', '1');
+  localStorage.setItem('fa.demo', '1'); // 시연 모드: 받은 견적함 예시 회신을 이 브라우저에서만 켜요
   const byItem: Record<string, SavedRecord[]> = {};
   for (const r of RECS) {
     const d = restoreDraft({}, r.itemId);

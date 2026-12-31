@@ -112,7 +112,7 @@ export function AttachedReviews({ recs, name, onRemove }: { recs: RecordVersion[
     <div className="rp-att">
       <div className="rp-att__head">
         <strong>도입 검토 기록</strong>
-        <span className="small muted">MD가 붙인 기록이에요. AI가 쓴 글이 아니고, 저장할 때의 계산 결과 그대로예요.</span>
+        <span className="small muted">MD가 붙인 기록이에요. AI가 쓴 글이 아니고, 저장할 때의 계산 결과 그대로예요. MD가 넣은 값으로 계산한 결과이고 예측이 아니에요.</span>
       </div>
       <div className="table-wrap">
         <table className="data-table rp-att__table">

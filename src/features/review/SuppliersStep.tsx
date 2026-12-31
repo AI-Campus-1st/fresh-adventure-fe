@@ -3,7 +3,7 @@
 // 목록은 be #43 모양의 목업 응답이에요. 목표 원가와 차이·지역·MOQ·30일 넘음은 be #43에 없어 목업이 붙여요.
 import { useState } from 'react';
 import { toHash } from '../../app/router';
-import { addPick, MAX_PICKS, useFlow, usePlan, useSims, useSuppliers, type Pick } from './flow';
+import { addPick, ASK_TERMS, MAX_PICKS, useFlow, usePlan, useSims, useSuppliers, type Pick } from './flow';
 import { goLogin, useLogin } from '../auth/mockLogin';
 import { num, unitWord, won } from './labels';
 import { josa } from '../briefing/format';
@@ -83,7 +83,7 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
   const known = flow.picks.filter((p) => p.price !== null);
   const unknown = flow.picks.filter((p) => p.price === null);
   const ask = (name: string) =>
-    `${name} · ${itemName} 견적을 부탁드립니다. 초도 물량 ${qty}입니다. 1${u} 단가와 부가세·배송비 포함 여부 · MOQ · 등급·크기 · 수확일과 출고일 · 유통기한 · 포장 단위도 함께 알려 주세요.`; // 12/31: 목표 원가는 요청서에 넣지 않아요(기획안 4-9)
+    `${name} · ${itemName} 견적을 부탁드립니다. 초도 물량 ${qty}입니다. 1${u} 단가와 부가세·배송비 포함 여부, ${ASK_TERMS}도 함께 알려 주세요.`; // 12/31: 목표 원가는 요청서에 넣지 않아요(기획안 4-9)
 
   return (
     <>

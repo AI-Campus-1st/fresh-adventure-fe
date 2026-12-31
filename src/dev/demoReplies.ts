@@ -28,7 +28,18 @@ const R: Record<string, DemoReply> = {
   'ex-e': { on: '2026-12-30', via: '메일', price: 9500, vat: '부가세 포함', delivery: '배송비 포함', moq: '50kg', grade: '특', ship: '주 2회', shelf: '5일', pack: '2kg 상자', valid: '1월 12일까지' },
 };
 
+/** 시연 모드: 주소에 `?seed=1`을 붙여 연 브라우저에서만 켜져요(seed.ts가 표시를 남겨요). 실제 사용자에게는 예시 회신이 안 보여요(fe #94 선진 리뷰). */
+export const DEMO_KEY = 'fa.demo';
+export function demoOn(): boolean {
+  try {
+    return localStorage.getItem(DEMO_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function demoReply(supplierId: string): DemoReply | null {
+  if (!demoOn()) return null;
   return R[supplierId] ?? null;
 }
 
@@ -53,7 +64,7 @@ export function replyText(supplier: string, item: string, u: string, r: DemoRepl
   };
 }
 
-// 12/31 혜인: 내 브라우저에 예시 업체가 없어도 견적함에서 예시 회신을 볼 수 있게, 회신이 있는 예시 업체를 늘 함께 보여 줘요.
+// 12/31 혜인: 시연 모드에서는 내 브라우저에 예시 업체가 없어도 견적함에서 예시 회신을 볼 수 있게, 회신이 있는 예시 업체를 함께 보여 줘요.
 // [④에 넣기]를 누를 때만 그 품목의 공급사 목록에 예시 업체를 더해요(④에서 칸을 고를 수 있게).
 
 const DEMO_PICKS: Array<{ itemId: string; pick: Pick }> = [
@@ -64,6 +75,7 @@ const DEMO_PICKS: Array<{ itemId: string; pick: Pick }> = [
 ];
 
 export function withDemoRows<T extends { itemId: string; pick: Pick; quote: Quote | null }>(rows: T[]): Array<T | { itemId: string; pick: Pick; quote: null }> {
+  if (!demoOn()) return rows;
   const have = new Set(rows.map((r) => `${r.itemId}-${r.pick.id}`));
   const extra = DEMO_PICKS.filter((d) => !have.has(`${d.itemId}-${d.pick.id}`)).map((d) => ({ ...d, quote: null }));
   return [...rows, ...extra];

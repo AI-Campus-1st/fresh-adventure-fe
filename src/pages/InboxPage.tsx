@@ -1,7 +1,7 @@
 // 받은 견적함 (캔버스 시안에 없음 · 목업): ④ 요청·견적 받기에서 '요청 보냄'으로 표시한 곳과 넣은 견적을 품목을 넘어 한곳에 모아요.
 // 견적을 넣고 고치는 곳은 그대로 ④예요. 메일 본문·첨부를 읽어 채우는 기능은 없어요. 업체 메일 주소는 보여 주지 않아요.
 import { Fragment, useMemo, useState } from 'react';
-import { addDemoPick, demoReply, replyText, withDemoRows } from '../dev/demoReplies';
+import { addDemoPick, demoOn, demoReply, replyText, withDemoRows } from '../dev/demoReplies';
 import { PASTE_KEY, type PasteHandoff } from '../features/review/RequestStep';
 import { toHash } from '../app/router';
 import { PageHead } from '../components/common/PageHead';
@@ -29,7 +29,7 @@ export function InboxPage() {
   const replied = (r: (typeof rows)[number]) => !!r.quote || !!demoReply(r.pick.id);
   const waiting = rows.filter((r) => !replied(r)).length;
   const shown = rows.filter((r) => (f === 'all' ? true : f === 'waiting' ? !replied(r) : replied(r)));
-  const demoBanner = (
+  const demoBanner = demoOn() && (
     <div className="rv-demo" role="note">
       <strong>시연용 예시 회신이에요.</strong> 실제 공급사에서 온 메일이 아니에요. 시연 때문에 실제 업체에 메일을 보내지 않았어요. 실제 서비스는 메일함을 읽거나 회신을
       저장하지 않아요. MD가 받은 회신 글을 도입 검토 ④에 붙여 넣으면 칸을 미리 채우고, MD가 확인해 저장해요.
