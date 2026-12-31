@@ -45,9 +45,15 @@ const SEASONS: Array<[RegExp, number[], string]> = [
   [/가을/, [9, 10, 11], '가을(9~11월)'],
   [/겨울/, [12, 1, 2], '겨울(12~2월)'],
 ];
-/** 질문 속 계절이나 'n월'. 없으면 null. '다음 달'처럼 날짜가 필요한 말은 잡지 않아요(오늘 날짜로 정하면 같은 질문이 날마다 달라져요). */
-export function askedMonths(text: string): Parsed['months'] {
+/**
+ * 질문 속 계절이나 'n월'. 없으면 null. '다음 달'처럼 날짜가 필요한 말은 잡지 않아요(오늘 날짜로 정하면 같은 질문이 날마다 달라져요).
+ * '지금·이번 달 출하·제철'은 `now`(이번 브리핑 기준 주, YYYY-MM-DD)가 있을 때만 그 주의 달로 봐요(12/31, 브리핑 칩).
+ */
+export function askedMonths(text: string, now?: string | null): Parsed['months'] {
   const group = /과일/.test(text) ? 'Fruit' : /채소|야채/.test(text) ? 'Vegetable' : null;
+  const nm = now ? Number(now.slice(5, 7)) : NaN;
+  if (nm >= 1 && nm <= 12 && /지금|이번 ?달|요즘/.test(text) && /출하|제철/.test(text))
+    return { months: [nm], label: `이번 브리핑 기준 주(${now!.slice(5, 7).replace(/^0/, '')}/${now!.slice(8, 10).replace(/^0/, '')})가 속한 ${nm}월`, group };
   for (const [re, months, label] of SEASONS) if (re.test(text)) return { months, label, group };
   const m = /(^|[^0-9])(1[0-2]|[1-9])\s*월/.exec(text);
   if (m) {
@@ -57,7 +63,7 @@ export function askedMonths(text: string): Parsed['months'] {
   return null;
 }
 
-export function parse(text: string): Parsed {
+export function parse(text: string, now?: string | null): Parsed {
   let rest = text;
   const found: Array<{ id: string; at: number }> = [];
   const notes: string[] = [];
@@ -103,7 +109,7 @@ export function parse(text: string): Parsed {
         : null;
   const criteria = sig && /기준|어떻게 (골라|뽑|정해)|왜 (비어|비었|없|안 나)/.test(text) ? sig : null;
   const explore = ids.length === 0 && /과일|채소|품목|뭐|무엇|어떤|팔면|팔까|다음 달|요즘/.test(text);
-  return { ids, focus, intent, hard, notes, explore, criteria, months: askedMonths(text) };
+  return { ids, focus, intent, hard, notes, explore, criteria, months: askedMonths(text, now) };
 }
 
 export interface Ctx {
@@ -116,6 +122,8 @@ export interface Ctx {
   name: (id: string) => string;
   /** 열리는 품목인지 (main #82). 없으면 모두 열려요. */
   isOpen?: (id: string) => boolean;
+  /** 이번 브리핑 기준 주(YYYY-MM-DD). '지금 출하 중인' 질문의 달을 정해요. 없으면 그 질문은 리포트로 가요. */
+  now?: string | null;
 }
 
 export type Plan =
@@ -142,7 +150,7 @@ export const SEND_LABEL: Record<Plan['kind'], string> = {
 };
 
 export function plan(text: string, s: Ctx): Plan {
-  const p = parse(text);
+  const p = parse(text, s.now);
   const cur = s.cur;
   const names = (ids: string[]) => ids.map(s.name).join('·');
   if (s.view === 'compare' && s.askOne && cur.length === 1) {

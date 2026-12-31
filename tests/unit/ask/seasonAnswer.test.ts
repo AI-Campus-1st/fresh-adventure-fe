@@ -35,6 +35,12 @@ describe('계절·달 질문', () => {
     expect(a.text).toContain('출하 시기 정보가 없는 품목 1개');
     expect(seasonAnswer(ITEMS, [1], '1월').ids).toEqual(['F01']);
   });
+  it("reads '지금 출하 중인' as the month of this briefing week, only when the week is known (12/31 브리핑 칩)", () => {
+    const p = plan('지금 출하 중인 과일 보여 줘', { ...ctx, now: '2026-12-21' });
+    expect(p).toMatchObject({ kind: 'season', months: [12], group: 'Fruit', label: '이번 브리핑 기준 주(12/21)가 속한 12월' });
+    expect(plan('지금 출하 중인 과일 보여 줘', ctx).kind).toBe('report');
+    expect(askedMonths('지금 딸기 어때', '2026-12-21')).toBeNull();
+  });
   it('keeps only fruit or vegetables when asked', () => {
     expect(seasonAnswer(ITEMS, [6, 7, 8], '여름(6~8월)', 'Vegetable').ids).toEqual([]);
     expect(seasonAnswer(ITEMS, [6, 7, 8], '여름(6~8월)', 'Fruit').text).toContain('출하되는 과일은');

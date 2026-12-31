@@ -85,7 +85,7 @@ function AiSourcingHome() {
       });
   };
   const briefing = load.state === 'ok' ? load.body.data : null;
-  const ctx: Ctx = { view: 'home', cur: [], name, isOpen };
+  const ctx: Ctx = { view: 'home', cur: [], name, isOpen, now: briefing?.reference_week ?? null };
   const ask2 = (q: string) => {
     const p = plan(q, ctx);
     if (p.kind === 'criteria') setOpen(p.sig);
