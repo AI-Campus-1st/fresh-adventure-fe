@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Flow, Pick, Quote } from '../review/flow';
 import { loadRecords, type SavedRecord } from '../review/RecordStep';
-import { accountKey, useAccount } from '../auth/login';
+import { accountKey, accountPrefix, useAccount } from '../auth/login';
 
 export const DECISION_LABEL: Record<SavedRecord['decision'], string> = { adopt: '도입', hold: '보류', drop: '포기' };
 
@@ -33,7 +33,7 @@ function keysWith(prefix: string): string[] {
 export function readAllRecords(): ItemRecords[] {
   let ids: string[] = [];
   try {
-    ids = keysWith('fa.review.records.');
+    ids = keysWith(accountPrefix('fa.review.records.'));
   } catch {
     return [];
   }
@@ -107,14 +107,14 @@ export function readInbox(): InboxRow[] {
   const out: InboxRow[] = [];
   let ids: string[] = [];
   try {
-    ids = keysWith('fa.review.flow.');
+    ids = keysWith(accountPrefix('fa.review.flow.'));
   } catch {
     return [];
   }
   for (const itemId of ids) {
     let f: Partial<Flow> = {};
     try {
-      f = JSON.parse(localStorage.getItem(`fa.review.flow.${itemId}`) ?? '{}') as Partial<Flow>;
+      f = JSON.parse(localStorage.getItem(`${accountPrefix('fa.review.flow.')}${itemId}`) ?? '{}') as Partial<Flow>;
     } catch {
       continue;
     }

@@ -2,7 +2,7 @@
 // 숫자 계산은 하지 않아요: 공급사별 마진·차이·손익분기는 POST /v1/simulations를 공급사마다 불러 받아요(useSims).
 import { useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost } from '../../services/api/client';
-import { refreshLogin, useLogin } from '../auth/login';
+import { accountPrefix, refreshLogin, useAccount, useLogin } from '../auth/login';
 import type { Simulation, SimulationBody, TargetPlan, TargetPlanBody } from '../../services/api/simulationTypes';
 import { toAssumptions, type Draft } from './useSimulation';
 
@@ -58,7 +58,8 @@ export interface Flow {
 }
 
 const EMPTY: Flow = { picks: [], requested: [], quotes: {}, alt: null, detail: null };
-const key = (id: string) => `fa.review.flow.${id}`;
+// 계정마다 따로예요(accountPrefix): 로그아웃하거나 다른 계정으로 바꾸면 앞 계정이 고른 공급사가 보이지 않아요.
+const key = (id: string) => `${accountPrefix('fa.review.flow.')}${id}`;
 const EVT = 'fa-flow';
 
 function load(itemId: string): Flow {
@@ -75,12 +76,13 @@ export const loadFlowOf = (itemId: string): Flow => load(itemId);
 
 export function useFlow(itemId: string) {
   const [flow, setFlow] = useState<Flow>(() => load(itemId));
+  const loginId = useAccount().login_id; // 로그인·로그아웃하면 그 계정의 흐름으로 다시 읽어요
   useEffect(() => {
     setFlow(load(itemId));
     const on = () => setFlow(load(itemId));
     window.addEventListener(EVT, on);
     return () => window.removeEventListener(EVT, on);
-  }, [itemId]);
+  }, [itemId, loginId]);
   const change = (fn: (f: Flow) => Flow) => {
     const next = fn(load(itemId));
     try {

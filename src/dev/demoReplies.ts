@@ -5,6 +5,7 @@
 
 import type { Flow, Pick, Quote } from '../features/review/flow';
 import { addPick } from '../features/review/flow';
+import { accountPrefix } from '../features/auth/login';
 import { DEMO_PRICES, demoSupplier } from './demoSuppliers';
 
 export interface DemoReply {
@@ -88,7 +89,7 @@ export function withDemoRows<T extends { itemId: string; pick: Pick; quote: Quot
 
 export function addDemoPick(itemId: string, pick: Pick): void {
   if (!demoReply(pick.id)) return;
-  const k = `fa.review.flow.${itemId}`;
+  const k = `${accountPrefix('fa.review.flow.')}${itemId}`;
   try {
     const raw = localStorage.getItem(k);
     const f: Flow = { picks: [], requested: [], quotes: {}, alt: null, detail: null, ...(raw ? (JSON.parse(raw) as Partial<Flow>) : {}) };

@@ -4,7 +4,7 @@ import { toHash } from '../../app/router';
 import { useApi } from '../../hooks/useApi';
 import type { ItemsBody } from '../../services/api/intelTypes';
 import type { Flow } from '../review/flow';
-import { goLogin, useLogin } from '../auth/login';
+import { accountPrefix, goLogin, useLogin } from '../auth/login';
 import type { SavedRecord } from '../review/RecordStep';
 import { startTour, TOUR_ITEM } from '../tour/TourBar';
 
@@ -19,7 +19,8 @@ export function readTodos(): Todo[] {
   const out: Todo[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i) ?? '';
-    const rec = k.match(/^fa\.review\.records\.(.+)$/);
+    const pre = accountPrefix('fa.review.records.'); // 계정마다 따로
+    const rec = k.startsWith(pre) ? [k, k.slice(pre.length)] : null;
     if (rec) {
       const list = JSON.parse(localStorage.getItem(k) ?? '[]') as SavedRecord[];
       const last = list[0];

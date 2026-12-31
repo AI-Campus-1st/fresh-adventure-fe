@@ -5,6 +5,7 @@ import { useBriefing } from '../briefing/useBriefing';
 import { useApi } from '../../hooks/useApi';
 import type { ReportListResponse } from '../../services/api/researchTypes';
 import { TOUR_ITEM } from '../tour/TourBar';
+import { accountPrefix } from '../auth/login';
 
 // 12/31 혜인: 둘러보기 예시 품목(딸기)과 도입 검토 기록이 있는 품목도 열려요.
 function recordItems(): string[] {
@@ -12,7 +13,8 @@ function recordItems(): string[] {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i) ?? '';
-      if (k.startsWith('fa.review.records.')) out.push(k.slice('fa.review.records.'.length));
+      const pre = accountPrefix('fa.review.records.');
+      if (k.startsWith(pre)) out.push(k.slice(pre.length));
     }
   } catch {
     /* storage blocked */
