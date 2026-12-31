@@ -16,10 +16,14 @@ import { KpiBoard } from '../intel/Kpi';
 import '../intel/intel.css';
 import { isoWeekThursday, weekOfMonthLabel } from '../../components/charts/adapters';
 
-/** ISO week (MK02 onset) as an MD reads it: '10월 넷째 주', placed in this year. */
-function onsetText(week: number): string {
+/**
+ * ISO week (MK02 onset) as an MD reads it: '10월 넷째 주'. 해는 응답의 `meta.as_of` 해예요(출하 달력 C5와 같은 기준).
+ * 오늘 해를 쓰면 1/1부터 일부 주가 한 주 밀려요(fe #94 선진 리뷰 12/31 3번, 예: 36주 9월 첫째 주 → 둘째 주).
+ */
+export function onsetText(week: number, year: number): string {
+  if (!Number.isInteger(year)) return `${week}주차`;
   try {
-    const d = isoWeekThursday(new Date().getFullYear(), week);
+    const d = isoWeekThursday(year, week);
     return `${d.getUTCMonth() + 1}월 ${weekOfMonthLabel(d.getUTCDate())}`;
   } catch {
     return `${week}주차`;
@@ -63,12 +67,16 @@ function useTargetPlan(itemId: string, draft: Draft, promo: string, ad: string, 
 
 /** 관심 시작 주 (MK02 onset) and the item's shipping months, for the 행사 참고 and 시즌 lines. */
 function useItemFacts(itemId: string) {
-  const [onset, setOnset] = useState<number | null>(null);
+  const [onset, setOnset] = useState<{ week: number; year: number } | null>(null);
   const [item, setItem] = useState<ItemApi | null>(null);
   useEffect(() => {
     const ctrl = new AbortController();
-    apiGet<{ data: { onset_week: number | null } }>(`/items/${encodeURIComponent(itemId)}/onset`, { signal: ctrl.signal })
-      .then((b) => setOnset(b.data.onset_week))
+    apiGet<{ data: { onset_week: number | null }; meta: { as_of: string | null } }>(`/items/${encodeURIComponent(itemId)}/onset`, { signal: ctrl.signal })
+      .then((b) => {
+        const year = Number((b.meta.as_of ?? '').slice(0, 4));
+        // as_of가 없으면 주를 달로 바꾸지 않아요('n주차'로): 해를 모르는 채 오늘 해로 놓지 않으려고요.
+        setOnset(b.data.onset_week === null ? null : { week: b.data.onset_week, year: Number.isInteger(year) && year > 2000 ? year : NaN });
+      })
       .catch(() => setOnset(null));
     apiGet<{ data: ItemApi[] }>('/items', { signal: ctrl.signal })
       .then((b) => setItem(b.data.find((i) => i.item_id === itemId) ?? null))
@@ -152,7 +160,7 @@ export function TargetStep({ itemId, itemName, draft, update, promo, setPromo, t
               value: o?.retail ? `${won(Math.round(o.retail.price))}/${o.retail.unit ?? u}` : '-',
               foot: 'KAMIS 소매',
             },
-            { label: '시즌', value: seasonText ?? '-', foot: onset ? `관심은 ${onsetText(onset)}쯤부터` : null },
+            { label: '시즌', value: seasonText ?? '-', foot: onset ? `관심은 ${onsetText(onset.week, onset.year)}쯤부터` : null },
           ]}
         />
       </section>

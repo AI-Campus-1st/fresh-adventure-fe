@@ -114,7 +114,7 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
         void refreshLogin();
         return goLogin('save');
       }
-      setSaved(`저장하지 못했어요. ${String(e)}`);
+      setSaved(`저장하지 못했어요. ${e instanceof Error ? e.message : String(e)}`); // "ApiError:" 없이 서버 문구만(민지 리뷰 12/31 3번)
     }
   };
 

@@ -124,7 +124,7 @@ export function usePlan(itemId: string, draft: Draft, promo: string, target: str
     const ctrl = new AbortController();
     apiPost<TargetPlanBody>('/simulations/target-plan', JSON.parse(body), { signal: ctrl.signal })
       .then((b) => setGot({ body, plan: b.data, err: null }))
-      .catch((e: unknown) => !ctrl.signal.aborted && setGot({ body, plan: null, err: String(e) }));
+      .catch((e: unknown) => !ctrl.signal.aborted && setGot({ body, plan: null, err: e instanceof Error ? e.message : String(e) }));
     return () => ctrl.abort();
   }, [body]);
   const cur = got?.body === body ? got : null;
@@ -150,14 +150,17 @@ export interface SimAsk {
  * '배송비·포장비 별도', '배송비/포장비 별도', '배송비, 부가세 별도', '택배비 착불', '배송비 상자당 3,000원 별도' → 별도.
  * '배송비 포함 / 부가세 별도', '부가세 별도, 배송비 포함' → 아님.
  */
-const SHIP_WORD = /배송비|택배비|운임|운송비|물류비/g;
+const SHIP_WORD = /배송비|배송료|택배비|택배료|운임|운송비|물류비/g;
 // '무료'는 포함처럼 별도가 아니에요(12/31 혜인): '배송비 무료' → 아님. '배송비 별도, 3만 원 이상 무료'는 앞의 '별도'가 먼저라 별도.
 // '포함 안 됨'·'포함되지 않음'은 미포함이에요(민지 리뷰 12/31 11:11 2번): 부정이 붙은 '포함'을 맨 '포함'보다 먼저 봐요.
 const SHIP_STATE = /미포함|불포함|포함\s*(?:안|않|되지\s*않|하지\s*않|아님|X|x)|포함|무료|별도|착불/;
 // '배송비 없음'은 별도가 아니에요(같은 리뷰). '없음'은 다른 조건에도 흔해서('반품 없음') 배송비 말 바로 뒤에 올 때만 봐요.
 const SHIP_NONE = /^\s*[:은는이가]?\s*(?:없|0원)/;
+// 그냥 '배송'은 '당일 배송', '무료배송'처럼 비용이 아닌 말에도 흔해서, 바로 뒤에 별도·착불 같은 말이 붙을 때만 별도로 봐요(선진 리뷰 12/31 4번).
+const SHIP_BARE = /(?<!무료\s?)배송\s*(?:별도|미포함|불포함|착불|포함\s*(?:안|않|되지\s*않|하지\s*않|아님))/;
 export const shipExtra = (terms?: string | null): boolean => {
   if (!terms) return false;
+  if (SHIP_BARE.test(terms)) return true;
   for (const m of terms.matchAll(SHIP_WORD)) {
     const rest = terms.slice((m.index ?? 0) + m[0].length);
     if (SHIP_NONE.test(rest)) continue;
