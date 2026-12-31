@@ -15,6 +15,7 @@ import {
   memoLabel,
   noteLimit,
   saveMemos,
+  touchesNoMemo,
   type Memo,
 } from '../../../src/features/memo/memoLogic';
 
@@ -111,5 +112,21 @@ describe('반영한 수정 메모', () => {
     expect(html).toContain('<span class="mq">“딸기 거래”</span> → 기간을 적어 줘');
     expect(html).toContain('<span class="mq mq-all">초안 전체</span> → 더 짧게');
     expect(renderToStaticMarkup(<ReportIntro question="q" understood="u" period={null} />)).not.toContain('반영한 수정 메모');
+  });
+});
+
+describe('메모로 담지 않는 구역', () => {
+  const zone = {} as Node;
+  const other = {} as Node;
+  const range = (hits: Node[]) => ({ intersectsNode: (n: Node) => hits.includes(n) });
+
+  it('blocks a selection that touches a [data-no-memo] zone (11번가 글), even partly', () => {
+    expect(touchesNoMemo(range([zone]), [zone])).toBe(true);
+    expect(touchesNoMemo(range([other, zone]), [other, zone])).toBe(true);
+  });
+
+  it('keeps other selections, and pages with no such zone', () => {
+    expect(touchesNoMemo(range([other]), [zone])).toBe(false);
+    expect(touchesNoMemo(range([other]), [])).toBe(false);
   });
 });

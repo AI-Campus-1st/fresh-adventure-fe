@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toHash } from '../../app/router';
 import { startRevision, startErrorText } from '../research/startDraft';
 import { findQuote, QuotePop, type Spot } from './MemoLayer';
-import { cleanQuote, loadMemos, MAX_MEMOS, memoEntries, saveMemos, type Memo } from './memoLogic';
+import { cleanQuote, loadMemos, MAX_MEMOS, memoEntries, saveMemos, type Memo, touchesNoMemo } from './memoLogic';
 
 export interface FromReport {
   id: string;
@@ -87,7 +87,10 @@ export function ReportFocus({ screen, basketKey, sections, defaultOn, head, make
         const node = sel?.anchorNode ?? null;
         const el = node instanceof Element ? node : node?.parentElement;
         const sec = el?.closest('.intel-sec');
-        if (!sel || text.length < 2 || !sel.rangeCount || !sec) {
+        // [data-no-memo] 구역(11번가 글)에 조금이라도 걸치면 메모로 담지 않아요(#194 선진 12/31 고칠 것 1번).
+        const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+        const blocked = !!range && touchesNoMemo(range, Array.from(document.querySelectorAll('[data-no-memo]')));
+        if (!sel || text.length < 2 || !sel.rangeCount || !sec || blocked) {
           setFab(null);
           return;
         }

@@ -106,3 +106,11 @@ export function questionParts(q: string): { head: string; focus: string[]; memos
 
 /** 기록 제목용: 질문의 첫 문장. */
 export const questionHead = (q: string | null): string | null => (q ? questionParts(q).head : q);
+
+/**
+ * 고른 글이 메모로 담으면 안 되는 구역(`[data-no-memo]`, 예: 11번가 글)에 조금이라도 걸치는지.
+ * 11번가 자료는 저장·전송 금지라(약관 제6조 ④) 브라우저 메모나 AI 질문으로 보내지 않아요(#194 선진 12/31).
+ */
+export function touchesNoMemo(range: Pick<Range, 'intersectsNode'>, zones: Node[]): boolean {
+  return zones.some((z) => range.intersectsNode(z));
+}

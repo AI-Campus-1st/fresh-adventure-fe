@@ -55,7 +55,7 @@ export function PromoMarket({ itemId, itemName }: { itemId: string; itemName: st
   const time = d?.fetched_at ? new Date(d.fetched_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
 
   return (
-    <section id="ts-promo-ref" className="ts-card ts-card--promo ts-flat" aria-label={`실시간 11번가 판매 현황 · ${itemName}`}>
+    <section id="ts-promo-ref" data-no-memo className="ts-card ts-card--promo ts-flat" aria-label={`실시간 11번가 판매 현황 · ${itemName}`}>
       <div className="pm-head">
         <h2>실시간 11번가 판매 현황</h2>
         {time && <span>{time}</span>}
@@ -141,11 +141,13 @@ export function PromoMarket({ itemId, itemName }: { itemId: string; itemName: st
               </table>
             </div>
           )}
-          <p
-            className="ts-muted pm-src"
-            title={`저장하지 않고 열 때마다 불러와요. ${d.dropped_count ? `관련 없어 보이는 상품 ${d.dropped_count}개는 상품명으로 걸렀어요(완벽하지 않아요). ` : ''}할인 폭은 정가 대비 할인가로 셌고, 60% 넘는 할인은 뺐어요. 행사가 칸은 채우지 않아요.`}
-          >
-            출처 11번가 · 검색어 "{d.keyword}" · 판매순이지 판매량이 아니고, 쇼핑몰 한 곳이라 시장 전체를 대표하지 않아요 <span aria-hidden="true">ⓘ</span>
+          {/* 거른 규칙은 마우스를 올리지 않아도 보이게 (#194 선진 12/31 09:26 고칠 것 2번) */}
+          <p className="ts-muted pm-src">
+            출처 11번가 · 검색어 "{d.keyword}" · 판매순이지 판매량이 아니고, 쇼핑몰 한 곳이라 시장 전체를 대표하지 않아요.
+          </p>
+          <p className="ts-muted pm-src">
+            {d.dropped_count ? `관련 없어 보이는 상품 ${d.dropped_count}개는 상품명으로 걸렀어요(완벽하지 않아요). ` : '상품명으로 걸렀어요(완벽하지 않아요). '}
+            할인 폭은 정가 대비 할인가로 셌고, 60% 넘는 할인은 뺐어요. 저장하지 않고 열 때마다 불러와요. 행사가 칸은 채우지 않아요.
           </p>
         </>
       )}
@@ -162,7 +164,8 @@ export function PromoTags({ itemId, itemName }: { itemId: string; itemName: stri
   const d = s.state === 'ok' ? s.d : null;
   const time = d?.fetched_at ? new Date(d.fetched_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
   return (
-    <div className="pm-intel">
+    // data-no-memo: 11번가 글은 수정 메모로 담지 않아요(브라우저 저장·AI 질문으로 가지 않게, 약관 제6조 ④, #194 선진 12/31 고칠 것 1번).
+    <div className="pm-intel" data-no-memo>
       <div className="pm-head">
         <h3>상품명에 자주 쓴 말 · 11번가 {itemName}</h3>
         {time && <span>{time}</span>}
@@ -186,7 +189,9 @@ export function PromoTags({ itemId, itemName }: { itemId: string; itemName: stri
             <p className="ts-muted">자주 쓴 말이 없어요.</p>
           )}
           <p className="ts-muted small">
-            잘 팔리는 순 상위 {d.sample_count}개 상품명에서 센 개수예요. 쇼핑몰 한 곳의 결과라 시장 전체를 대표하지 않고, 이 말을 쓰라는 뜻은 아니에요.
+            잘 팔리는 순 상위 {d.sample_count}개 상품명에서 센 개수예요.{' '}
+            {d.dropped_count ? `관련 없어 보이는 상품 ${d.dropped_count}개는 상품명으로 걸렀어요(완벽하지 않아요). ` : '상품명으로 걸렀어요(완벽하지 않아요). '}
+            쇼핑몰 한 곳의 결과라 시장 전체를 대표하지 않고, 이 말을 쓰라는 뜻은 아니에요.
           </p>
         </>
       )}
