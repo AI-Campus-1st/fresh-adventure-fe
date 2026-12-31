@@ -35,6 +35,26 @@ interface Parsed {
   notes: string[];
   explore: boolean;
   criteria: Sig | null;
+  /** 계절·달 질문(여름, 7월 등): 묻는 달과 화면에 쓸 이름. 품목 이름이 없을 때 출하 시기로 짧게 답해요(12/31). */
+  months: { months: number[]; label: string; group: 'Fruit' | 'Vegetable' | null } | null;
+}
+
+const SEASONS: Array<[RegExp, number[], string]> = [
+  [/봄/, [3, 4, 5], '봄(3~5월)'],
+  [/여름/, [6, 7, 8], '여름(6~8월)'],
+  [/가을/, [9, 10, 11], '가을(9~11월)'],
+  [/겨울/, [12, 1, 2], '겨울(12~2월)'],
+];
+/** 질문 속 계절이나 'n월'. 없으면 null. '다음 달'처럼 날짜가 필요한 말은 잡지 않아요(오늘 날짜로 정하면 같은 질문이 날마다 달라져요). */
+export function askedMonths(text: string): Parsed['months'] {
+  const group = /과일/.test(text) ? 'Fruit' : /채소|야채/.test(text) ? 'Vegetable' : null;
+  for (const [re, months, label] of SEASONS) if (re.test(text)) return { months, label, group };
+  const m = /(^|[^0-9])(1[0-2]|[1-9])\s*월/.exec(text);
+  if (m) {
+    const n = Number(m[2]);
+    return { months: [n], label: `${n}월`, group };
+  }
+  return null;
 }
 
 export function parse(text: string): Parsed {
@@ -83,7 +103,7 @@ export function parse(text: string): Parsed {
         : null;
   const criteria = sig && /기준|어떻게 (골라|뽑|정해)|왜 (비어|비었|없|안 나)/.test(text) ? sig : null;
   const explore = ids.length === 0 && /과일|채소|품목|뭐|무엇|어떤|팔면|팔까|다음 달|요즘/.test(text);
-  return { ids, focus, intent, hard, notes, explore, criteria };
+  return { ids, focus, intent, hard, notes, explore, criteria, months: askedMonths(text) };
 }
 
 export interface Ctx {
@@ -104,6 +124,7 @@ export type Plan =
   | { kind: 'stayOne'; preview: string }
   | { kind: 'criteria'; sig: Sig; preview: string }
   | { kind: 'report'; ids: string[]; preview: string }
+  | { kind: 'season'; months: number[]; label: string; group: 'Fruit' | 'Vegetable' | null; preview: string }
   | { kind: 'quote'; id: string; why: string; preview: string }
   | { kind: 'msg'; msg: string; preview: string }
   | { kind: 'focus'; focus: Focus | null; preview: string };
@@ -115,6 +136,7 @@ export const SEND_LABEL: Record<Plan['kind'], string> = {
   stayOne: '보내기 ↑',
   criteria: 'AI에게 묻기 ↑',
   report: '리포트 쓰기 ↑',
+  season: '답 보기 ↑',
   quote: '도입 검토로 ↑',
   msg: '보내기 ↑',
 };
@@ -135,6 +157,9 @@ export function plan(text: string, s: Ctx): Plan {
       sig: p.criteria,
       preview: `→ AI가 짧게 답해요 (리포트 아님, 15초쯤) · 브리핑 '${SIG_TITLE[p.criteria]}' 카드 기준도 같이 펼쳐요 · 기록에 남아요`,
     };
+  // 품목 없이 계절·달만 물으면 리포트 대신 출하 시기로 짧게 답해요(12/31 혜인). '정리해 줘'처럼 리포트를 바라면 리포트.
+  if (p.months && !p.ids.length && p.intent !== 'report')
+    return { kind: 'season', months: p.months.months, label: p.months.label, group: p.months.group, preview: `→ ${p.months.label}에 출하되는 품목을 짧게 알려 줘요 (서버 출하 시기 기준 · 추천 아님)` };
   if (p.intent === 'report' || p.explore || (!p.ids.length && !(p.focus && cur.length) && !['remove', 'detail', 'cost', 'quote'].includes(p.intent))) {
     const rids = p.ids.length ? p.ids : p.intent === 'report' ? cur : [];
     return {
@@ -211,4 +236,42 @@ export function plan(text: string, s: Ctx): Plan {
     };
   }
   return { kind: 'focus', focus: p.focus, preview: `→ 지금 화면에서 ${p.focus ? FOCUS_NAMES[p.focus] : ''} 부분으로 가요` };
+}
+
+interface SeasonItem {
+  item_id: string;
+  item_name_ko: string;
+  item_group?: string;
+  shipping_season: { season_type?: string | null; season_start_month?: number | null; season_end_month?: number | null } | null;
+}
+const inSpan = (m: number, a: number, b: number) => (a <= b ? m >= a && m <= b : m >= a || m <= b);
+
+/**
+ * 계절·달 질문의 짧은 답(12/31): 서버 `/v1/items`의 출하 시기(shipping_season)가 묻는 달에 걸리는 품목만 모아요.
+ * 품목을 고르거나 순위를 매기지 않아요(PTS §11.2). 연중 출하·정보 없는 품목은 따로 셉니다.
+ */
+export function seasonAnswer(items: SeasonItem[], months: number[], label: string, group: 'Fruit' | 'Vegetable' | null = null): { text: string; ids: string[] } {
+  const hit: string[] = [];
+  const ids: string[] = [];
+  let yearRound = 0;
+  let none = 0;
+  const word = group === 'Fruit' ? '과일' : group === 'Vegetable' ? '채소' : '품목';
+  for (const i of items) {
+    if (group && i.item_group !== group) continue;
+    const s = i.shipping_season;
+    if (s?.season_type === 'year_round') yearRound += 1;
+    else if (s?.season_start_month && s.season_end_month) {
+      const a = s.season_start_month;
+      const b = s.season_end_month;
+      if (months.some((m) => inSpan(m, a, b))) {
+        hit.push(`${i.item_name_ko}(출하 ${a}~${b}월)`);
+        ids.push(i.item_id);
+      }
+    } else none += 1;
+  }
+  const head = hit.length
+    ? `${label}에 출하되는 ${word}은 ${hit.join(' · ')}예요.`
+    : `${label}에 출하 시기가 걸리는 ${word}이 없어요.`;
+  const rest = [yearRound ? `연중 출하 ${word} ${yearRound}개는 뺐어요.` : '', none ? `출하 시기 정보가 없는 ${word} ${none}개도 뺐어요.` : ''].filter(Boolean).join(' ');
+  return { text: `${head} 서버의 출하 시기 기준이고, 소싱 추천이 아니에요. ${rest}`.trim(), ids };
 }

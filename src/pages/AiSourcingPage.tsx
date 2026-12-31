@@ -5,7 +5,9 @@
 // `mode: "draft"`, be #35) and the screen moves to the report page, which shows `탐험 중`, the outline (구성안) and
 // `리포트 생성하기` (DESIGN §13.2·§14.6; 12/23 혜인 decision). The AI01 answer thread under the box is no longer used here.
 import { TodoZone } from '../features/briefing/TodoZone';
-import { plan, SEND_LABEL, type Ctx, type Sig } from '../features/ask/askPlan';
+import { plan, seasonAnswer, SEND_LABEL, type Ctx, type Sig } from '../features/ask/askPlan';
+import { useApi } from '../hooks/useApi';
+import type { ItemsBody } from '../services/api/intelTypes';
 import { HOME_RESET, runPlan, useAsk } from '../features/ask/askState';
 import { useItemName } from '../features/ask/AskNext';
 import { useOpenItems } from '../features/ask/openItems';
@@ -63,6 +65,7 @@ export function AiSourcingPage() {
 
 function AiSourcingHome() {
   const load = useBriefing();
+  const items = useApi<ItemsBody>('/items');
   const ask = useAsk();
   const name = useItemName();
   const { isOpen } = useOpenItems();
@@ -90,7 +93,7 @@ function AiSourcingHome() {
   };
   const describe = (q: string) => {
     const p = plan(q, ctx);
-    const screen = ['go', 'focus', 'quote'].includes(p.kind);
+    const screen = ['go', 'focus', 'quote', 'season'].includes(p.kind);
     return {
       preview: p.preview,
       label: SEND_LABEL[p.kind],
@@ -122,6 +125,15 @@ function AiSourcingHome() {
       {/* 답은 질문 칸 위에 (12/31). 대화처럼: 내 질문은 오른쪽 말풍선, AI 답은 왼쪽에 AI 표시·생각 중 점·글이 써지는 효과. */}
       {ask.crit && (
         <AiChat key={ask.critQ} q={ask.critQ} text={critAnswer(ask.crit, briefing)} more={{ label: 'AI 리포트로 더 알아보기 →', onClick: () => send(ask.critQ) }} />
+      )}
+      {/* 계절·달 질문(12/31): 리포트 대신 서버 출하 시기로 짧게. 숫자를 만들지 않고 품목을 고르지 않아요. */}
+      {ask.season && items.state === 'ok' && (
+        <AiChat
+          key={`s-${ask.critQ}`}
+          q={ask.critQ}
+          text={seasonAnswer(items.body.data, ask.season.months, ask.season.label, ask.season.group ?? null).text}
+          more={{ label: 'AI 리포트로 더 알아보기 →', onClick: () => send(ask.critQ) }}
+        />
       )}
       <AskZone
         chipsLabel={open ? `'${SIGNAL_TITLE[open]}' 브리핑으로 질문하기` : '이번 주 브리핑으로 질문하기'}
