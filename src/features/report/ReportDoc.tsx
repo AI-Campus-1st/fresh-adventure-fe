@@ -21,6 +21,7 @@ import type {
 } from '../../services/api/researchTypes';
 import { dataYear, isoWeekText } from '../../components/charts/adapters';
 import { GRADE_HIDDEN, GRADE_MEANING, GradeBadge, INPUT_NAME, gradeView, pctText, valueText } from '../intel/GradeSection';
+import { screeningLine, screenLabel } from '../intel/Screening';
 import { EvidenceTable, NOT_ADVICE, NOT_VALIDATED, Refs, evidenceNumbers, type EvidenceStatusCell } from '../research/ResearchView';
 import { ReportBands } from './ReportBands';
 import { orderSections, periodText } from './reportLogic';
@@ -360,6 +361,7 @@ function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
     if (g?.state === 'ok') {
       g.body.meta.notes?.forEach((n) => notes.add(n));
       if (!gradeView(g.body.data.cohort).grade) hidden = true;
+      if (screeningLine(g.body.data)) notes.add(screenLabel(g.body.data));
       const why = g.body.data.cohort.display_reason;
       if (why) reasons.add(why);
     }
@@ -399,6 +401,7 @@ function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
                   {d.item_name_ko}
                 </a>
                 <span className="small">{d.status === 'na' ? (d.na_reason ?? '입력 지표가 모자라요.') : inputsLine(d.components)}</span>
+                {screeningLine(d) ? <span className="small">{screeningLine(d)}</span> : null}
               </li>
             );
           }

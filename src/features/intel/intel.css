@@ -98,6 +98,14 @@
 .grade.lg::before { left: 16%; top: 9%; width: 44%; height: 36%; }
 @media print { .grade:not(.grade-NA) { background: var(--g-2); box-shadow: none; } .grade::before { display: none; } }
 .grade__cohort { margin: 8px 0 6px; }
+/* 소싱 기준 충족·소싱 유형 (main #190, be #38): one neutral look for every level, so it does not read as a grade colour. */
+.screening { display: grid; gap: 6px; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.screening p { margin: 0; }
+.screening__head { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.screening__head b { font-size: 16px; }
+.screening__type { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.screening__conds { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.screening__conds li { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .grade-table th[scope="row"] { text-align: left; font-weight: 600; }
 .grade-table td, .grade-table th { font-variant-numeric: tabular-nums; }
 
