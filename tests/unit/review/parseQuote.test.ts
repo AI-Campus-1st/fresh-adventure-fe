@@ -8,6 +8,7 @@ describe('readPrice: 한 단위 값 하나일 때만', () => {
     ['12,000원/kg', 12000],
     ['12000원 / kg (부가세 별도)', 12000],
     ['12,000원/1kg', 12000],
+    ['29,500원/kg (부가세 별도, 배송비 별도(상자당 3,000원))', 29500],
   ])('%s → %s', (v, n) => expect(readPrice(v)).toBe(n));
 
   it.each([
@@ -22,6 +23,7 @@ describe('readPrice: 한 단위 값 하나일 때만', () => {
     '12,000원',
     '12,000',
     'kg당 12,000원 또는 상자당 22,000원',
+    '12,000원/kg (대과 13,000원/kg)',
   ])('%s → 비워 둬요', (v) => expect(readPrice(v)).toBeNull());
 
   it('수박은 원/개만 읽어요', () => {
@@ -46,6 +48,10 @@ describe('parseQuote 단가 칸', () => {
     const got = parseQuote(`${line}\n- 배송비: 상자당 3,000원 별도`);
     expect(got.price).toBeUndefined();
     expect(got.terms).toBe('배송비 상자당 3,000원 별도');
+  });
+
+  it('reads the 시연 B 회신 단가 line (괄호 안 배송비 금액은 단가가 아니에요)', () => {
+    expect(parseQuote('- 단가: 29,500원/kg (부가세 별도, 배송비 별도(상자당 3,000원))')).toMatchObject({ price: '29500', terms: '부가세 별도, 배송비 별도(상자당 3,000원)' });
   });
 
   it('without a 단가 line, takes the one 원/kg value in the text, but not when there are two', () => {

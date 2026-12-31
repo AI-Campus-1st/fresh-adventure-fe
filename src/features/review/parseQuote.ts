@@ -42,7 +42,12 @@ const PRICE_RE = /(\d[\d,]*(?:\.\d+)?)\s*(만|천)?\s*원(?:\s*\/\s*([\d.]*\s*(?
  */
 export function readPrice(v: string, unit: QuoteUnit = 'kg'): number | null {
   if (/\d[\d,.]*\s*(만|천)?\s*원?\s*[~～〜\-–—]\s*\d[\d,.]*\s*(만|천)?\s*원/.test(v)) return null; // 금액 범위
-  const hits = [...v.matchAll(PRICE_RE)];
+  // 괄호 안 금액은 부대 조건이에요('(배송비 별도, 상자당 3,000원)'): 가격 조건 칸으로 따로 읽어서 단가 후보에서 빼요(12/31 시연 화면 확인).
+  let bare = v;
+  for (let prev = ''; prev !== bare; ) [prev, bare] = [bare, bare.replace(/\([^()]*\)/g, ' ')];
+  // 괄호 안에도 같은 단위 단가가 있으면('(대과 13,000원/kg)') 어느 값인지 몰라 비워요.
+  if ([...v.matchAll(PRICE_RE)].filter((h) => PER[unit].test((h[3] ?? '').trim())).length > 1) return null;
+  const hits = [...bare.matchAll(PRICE_RE)];
   if (hits.length !== 1) return null;
   const [, num = '', mult, per = ''] = hits[0]!;
   if (mult || num.includes('.') || !PER[unit].test(per.trim())) return null;

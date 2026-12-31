@@ -21,13 +21,13 @@ describe('시연용 예시 회신', () => {
   it('is hidden for a real user: no demo rows, no demo reply', () => {
     stubStorage(false);
     expect(withDemoRows([])).toEqual([]);
-    expect(demoReply('ex-a')).toBeNull();
+    expect(demoReply('S901')).toBeNull();
   });
 
   it('shows only in a browser opened with ?seed=1', () => {
     stubStorage(true);
     expect(withDemoRows([]).length).toBeGreaterThan(0);
-    expect(demoReply('ex-a')).not.toBeNull();
+    expect(demoReply('S901')).not.toBeNull();
   });
 });
 

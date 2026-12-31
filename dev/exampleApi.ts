@@ -11,21 +11,13 @@
 // be API가 생기면(be #43 공급사, 목표 원가 target-plan, 행사 promo-market) 그 경로를 여기서 지우면 돼요.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
+import { DEMO_PRICES, DEMO_SUPPLIERS, demoSupplier } from '../src/dev/demoSuppliers';
 
 const NOTE = '예시 모드: be에 아직 없는 API라 개발 서버가 예시로 답해요.';
 const meta = (notes: string[] = []) => ({ as_of: null, sources: ['예시 모드(지어낸 데이터)'], notes: [NOTE, ...notes] });
 
-// ---- 예시 공급사 (be #43 응답 모양, 이름·지역·메일은 지어낸 것) ----
-// [이름, 업체 유형, 메일 있음, KAMIS 도매가 대비 배수(null = 가격 없음), 등록일(MM-DD), 지역, MOQ]
-const FAKE = [
-  ['예시 A 농원', '농업법인·농협', true, 1.06, '12-22', '충남', 100],
-  ['예시 B 청과', '도매시장 법인', true, 1.13, '12-18', '서울', 30],
-  ['예시 C 유통', '그 밖의 업체', true, 1.02, '12-21', '경남', 300],
-  ['예시 D 영농조합', '농업법인·농협', false, 0.96, '12-19', '경남', 500],
-  ['예시 E 공판장', '도매시장 법인', true, null, '12-15', '전북', null],
-  ['예시 F 푸드', '그 밖의 업체', true, 0.88, '11-20', '전북', 50],
-  ['예시 G 농협', '농업법인·농협', true, 1.21, '11-28', '경북', 20],
-] as const;
+// ---- 예시 공급사 (be #43 응답 모양) ----
+// 이름·번호·단가는 src/dev/demoSuppliers.ts 한 곳에서 와요: `?seed=1` 예시 기록·받은 견적함과 같은 업체예요(fe #94 선진 리뷰 4).
 
 type Assum = Record<string, unknown>;
 type SimData = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -51,10 +43,11 @@ export function exampleApi(api: string): Plugin {
     }
     const k = typeof d.kamis_reference_price === 'number' ? d.kamis_reference_price : null;
     const count = d.base_unit === 'count';
-    const rows = FAKE.map(([name, type, hasEmail, f, day, region, moq], i) => {
-      const unit = f === null || k === null ? null : Math.round((k * f) / 10) * 10;
+    const fixed = DEMO_PRICES[itemId] ?? {};
+    const rows = DEMO_SUPPLIERS.map(({ id, name, type, hasEmail, factor: f, day, region, moq }, i) => {
+      const unit = fixed[id] ?? (f === null || k === null ? null : Math.round((k * f) / 10) * 10);
       return {
-        supplier_id: `S9${String(i + 1).padStart(2, '0')}`,
+        supplier_id: id,
         supplier_name: name,
         supplier_type: type,
         has_email: hasEmail,
@@ -89,7 +82,7 @@ export function exampleApi(api: string): Plugin {
         suppliers: rows,
         units: { max_price: 'krw', unit_price: 'krw', pack_price: 'krw', pack_kg: 'kg' },
       },
-      meta: meta(['예시 업체예요. 단가는 KAMIS 도매가에 임의 배수를 곱한 지어낸 값이에요.']),
+      meta: meta(['예시 업체예요. 단가는 지어낸 값이에요(시연 품목은 고정값, 나머지는 KAMIS 도매가 × 임의 배수).']),
     };
   }
 
@@ -217,12 +210,11 @@ export function exampleApi(api: string): Plugin {
           }
           const em = url.pathname.match(/^\/v1\/suppliers\/(S9\d\d)\/email$/);
           if (m === 'GET' && em) {
-            const i = Number(em[1]!.slice(2)) - 1;
-            const f = FAKE[i];
+            const f = demoSupplier(em[1]!);
             if (!f) return send(res, 404, { code: 'supplier_not_found', message: '없는 업체예요.' });
-            if (!f[2]) return send(res, 404, { code: 'email_not_found', message: '메일 정보 없음' });
+            if (!f.hasEmail) return send(res, 404, { code: 'email_not_found', message: '메일 정보 없음' });
             return send(res, 200, {
-              data: { supplier_id: em[1], supplier_name: f[0], email: `supplier${i + 1}@example.com`, email_source: '예시 모드', email_checked_at: null },
+              data: { supplier_id: f.id, supplier_name: f.name, email: `supplier${f.id.slice(2)}@example.com`, email_source: '예시 모드', email_checked_at: null },
               meta: meta(['지어낸 예시 주소예요. 실제로 보내지 마세요.']),
             });
           }

@@ -2,39 +2,44 @@
 // 결과 숫자는 지어내지 않고 서버 계산(POST /v1/simulations)으로 받아 넣어요.
 import { apiPost } from '../services/api/client';
 import type { SimulationBody } from '../services/api/simulationTypes';
-import type { Flow, Quote } from '../features/review/flow';
+import type { Flow, Pick, Quote } from '../features/review/flow';
 import type { SavedRecord } from '../features/review/RecordStep';
 import { restoreDraft, toAssumptions } from '../features/review/useSimulation';
+import { DEMO_PRICES, demoSupplier } from './demoSuppliers';
 
 const q = (price: number, on: string, extra: Partial<Quote> = {}): Quote => ({
   price, terms: '부가세 별도, 배송비 포함', moq: '100kg', grade: '특', ship: '주 2회', shelf: '5일', pack: '2kg 상자', promoShare: '', via: '메일', on, ...extra,
 });
 
+// ② 목록에 있는 예시 업체는 demoSuppliers.ts의 번호·이름·단가 그대로(②에서 체크된 채로 보여요).
+const listed = (itemId: string, id: string): Pick => {
+  const s = demoSupplier(id)!;
+  return { id, name: s.name, type: s.type, price: DEMO_PRICES[itemId]?.[id] ?? null, source: 'listed', hasEmail: s.hasEmail };
+};
+
 const FLOWS: Record<string, Flow> = {
+  // 딸기: 판매가 42,900원/kg·목표 마진 25%면 목표 원가 약 27,145원/kg(로컬 be 계산, 비용 시작값). A·B는 목표 원가보다 높고 기존 거래처 C는 낮아요.
   F01: {
     picks: [
-      { id: 'ex-a', name: '예시 A 농원', type: '생산자', price: 11000, source: 'listed', hasEmail: true },
-      { id: 'ex-b', name: '예시 B 영농조합', type: '영농조합', price: 12500, source: 'listed', hasEmail: true },
-      { id: 'ex-c', name: '예시 C 상회', type: '도매', price: 10500, source: 'own', hasEmail: false },
+      listed('F01', 'S901'),
+      listed('F01', 'S902'),
+      { id: 'own-c', name: '예시 C 상회', type: '도매', price: 26900, source: 'own', hasEmail: false },
     ],
-    requested: ['ex-a', 'ex-b'],
-    quotes: { 'ex-a': q(10800, '2026-12-29') },
+    requested: ['S901', 'S902'],
+    quotes: { S901: q(28500, '2026-12-29') },
     alt: null,
     detail: null,
   },
   F05: {
-    picks: [
-      { id: 'ex-d', name: '예시 D 농장', type: '생산자', price: 9000, source: 'listed', hasEmail: true },
-      { id: 'ex-e', name: '예시 E 작목반', type: '작목반', price: 9800, source: 'listed', hasEmail: true },
-    ],
-    requested: ['ex-d', 'ex-e'],
-    quotes: { 'ex-d': q(8700, '2026-12-28', { moq: '200kg', grade: '상', shelf: '7일' }), 'ex-e': q(9500, '2026-12-30', { moq: '50kg' }) },
+    picks: [listed('F05', 'S903'), listed('F05', 'S904')],
+    requested: ['S903', 'S904'],
+    quotes: { S903: q(8700, '2026-12-28', { moq: '200kg', grade: '상', shelf: '7일' }), S904: q(9500, '2026-12-30', { moq: '50kg', terms: '부가세 포함, 배송비 포함' }) },
     alt: null,
     detail: null,
   },
   V03: {
-    picks: [{ id: 'ex-f', name: '예시 F 산지유통', type: '산지유통인', price: 2100, source: 'listed', hasEmail: true }],
-    requested: ['ex-f'],
+    picks: [listed('V03', 'S905')],
+    requested: ['S905'],
     quotes: {},
     alt: null,
     detail: null,
@@ -56,9 +61,9 @@ interface RecAsk {
 }
 // 오래된 것부터: 저장 순서대로 앞에 쌓여요.
 const RECS: RecAsk[] = [
-  { itemId: 'F01', at: '2026-12-22', decision: 'hold', supplierId: 'ex-b', supplierName: '예시 B 영농조합', price: 12500, selling: 19900, qty: 300, target: '25', condition: '', memo: '첫 등록가로는 목표 마진에 못 미쳐요.' },
-  { itemId: 'F01', at: '2026-12-29', decision: 'hold', supplierId: 'ex-a', supplierName: '예시 A 농원', price: 10800, selling: 19900, qty: 300, target: '25', condition: '예시 A 농원 10,000원/kg 이하', memo: '1월 첫 주 견적 다시 받기.' },
-  { itemId: 'F05', at: '2026-12-30', decision: 'adopt', supplierId: 'ex-d', supplierName: '예시 D 농장', price: 8700, selling: 15900, qty: 500, target: '20', condition: '', memo: '설 선물 기획전 전 소량 테스트.' },
+  { itemId: 'F01', at: '2026-12-22', decision: 'hold', supplierId: 'S902', supplierName: '예시 B 영농조합', price: 30960, selling: 42900, qty: 300, target: '25', condition: '', memo: '첫 등록가로는 목표 마진에 못 미쳐요.' },
+  { itemId: 'F01', at: '2026-12-29', decision: 'hold', supplierId: 'S901', supplierName: '예시 A 농원', price: 28500, selling: 42900, qty: 300, target: '25', condition: '예시 A 농원 27,100원/kg 이하', memo: '1월 첫 주 견적 다시 받기.' },
+  { itemId: 'F05', at: '2026-12-30', decision: 'adopt', supplierId: 'S903', supplierName: '예시 D 농장', price: 8700, selling: 15900, qty: 500, target: '20', condition: '', memo: '설 선물 기획전 전 소량 테스트.' },
 ];
 
 export async function seedIfAsked() {
