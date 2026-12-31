@@ -252,8 +252,8 @@ describe('SimResult', () => {
 
 describe('pointText', () => {
   it('puts input names first for P1 and P7', () => {
-    expect(pointText({ id: 'P1', inputs: ['purchase_price', 'quantity'] })).toBe('매입가, 예상 판매량: 내 추정이에요');
-    expect(pointText({ id: 'P7', inputs: ['quantity'] })).toBe('예상 판매량: 확인한 지 30일이 지났어요');
+    expect(pointText({ id: 'P1', inputs: ['purchase_price', 'quantity'] })).toBe('매입가, 초도 물량: 내 추정이에요');
+    expect(pointText({ id: 'P7', inputs: ['quantity'] })).toBe('초도 물량: 확인한 지 30일이 지났어요');
     expect(pointText({ id: 'P5', inputs: [] })).toBe('매입가가 도매가와 30% 이상 차이 나요');
   });
 });
@@ -372,7 +372,7 @@ describe('SimInputs errors', () => {
         onChange={() => {}}
         sim={null}
         current={false}
-        errors={{ selling_price: '판매가: 1 이상의 정수만 쓸 수 있음', fixed_cost: '고정비: 0 이상의 정수만 쓸 수 있음', quantity: '예상 판매량: 확인 날짜가 미래임' }}
+        errors={{ selling_price: '판매가: 1 이상의 정수만 쓸 수 있음', fixed_cost: '고정비: 0 이상의 정수만 쓸 수 있음', quantity: '초도 물량: 확인 날짜가 미래임' }}
         marketNote={null}
         picker={null}
         points={null}
