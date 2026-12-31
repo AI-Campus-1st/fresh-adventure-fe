@@ -148,12 +148,13 @@ export interface SimAsk {
  * '배송비 포함 / 부가세 별도', '부가세 별도, 배송비 포함' → 아님.
  */
 const SHIP_WORD = /배송비|택배비|운임|운송비|물류비/g;
-const SHIP_STATE = /미포함|불포함|포함|별도|착불/;
+// '무료'는 포함처럼 별도가 아니에요(12/31 혜인): '배송비 무료' → 아님. '배송비 별도, 3만 원 이상 무료'는 앞의 '별도'가 먼저라 별도.
+const SHIP_STATE = /미포함|불포함|포함|무료|별도|착불/;
 export const shipExtra = (terms?: string | null): boolean => {
   if (!terms) return false;
   for (const m of terms.matchAll(SHIP_WORD)) {
     const st = terms.slice((m.index ?? 0) + m[0].length).match(SHIP_STATE)?.[0];
-    if (st !== '포함') return true;
+    if (st !== '포함' && st !== '무료') return true;
   }
   return false;
 };
