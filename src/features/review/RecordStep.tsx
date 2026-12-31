@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { toHash } from '../../app/router';
 import { ApiError, apiPost } from '../../services/api/client';
-import type { Simulation } from '../../services/api/simulationTypes';
+import type { Simulation, TargetPlan } from '../../services/api/simulationTypes';
 import { priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, sourceOf, useFlow, usePlan, useSims, type Quote } from './flow';
 import { num, pct, unitWord, won, wonMan } from './labels';
+import { QuoteReport } from './QuoteReport';
 import type { FlowProps } from './SuppliersStep';
-import { toAssumptions } from './useSimulation';
+import { toAssumptions, type Draft } from './useSimulation';
 import { accountPrefix, goLogin, refreshLogin, useLogin } from '../auth/login';
 import { seoulDate } from '../report/reportLogic';
 
@@ -56,6 +57,26 @@ function summary(name: string, itemName: string, price: number, s: Simulation | 
   return `${itemName} · ${name} ${won(price)}/${u} 기준 마진율 ${s.net_margin_pct !== null ? pct(s.net_margin_pct) : '-'} (목표 ${target || '-'}%) · ${be} · 총 매입 ${s.order_amount != null ? wonMan(s.order_amount) : '-'}. 넣은 값으로 한 계산이에요.`;
 }
 
+/** 보고서의 '계산에 쓴 값'. 비운 비용은 '미반영'으로 적어요(BUSINESS_ANALYTICS §5.1). 행사가는 행사 목표 원가(서버 값)까지만. */
+function reportInputs(d: Draft, promo: string, target: string, u: string, plan: TargetPlan | null): Array<[string, string]> {
+  const n = (s: string, unit: string, empty = '미반영') => (/^\d+$/.test(s.trim()) ? `${num(Number(s))}${unit}` : s.trim() || empty);
+  const out: Array<[string, string]> = [
+    ['판매가', n(d.selling_price.value, `원/${u}`, '-')],
+    ['목표 마진', target ? `${target}%` : '-'],
+    ['초도 물량', n(d.quantity.value, u, '-')],
+    ['수수료', d.commission_pct.value ? `${d.commission_pct.value}%` : '미반영'],
+    ['배송비', n(d.shipping_cost.value, '원/상자')],
+    ['포장비', n(d.packaging_cost.value, '원/상자')],
+    ['한 상자 양', n(d.units_per_box.value, u, '비어 있음 · 배송비·포장비 미반영')],
+    ['고정비', n(d.fixed_cost.value, '원')],
+  ];
+  if (promo.trim() !== '' && plan?.promo) {
+    out.push(['행사가', n(promo, `원/${u}`)]);
+    out.push(['행사 목표 원가', plan.promo.max_purchase_price === null ? '-' : `${won(plan.promo.max_purchase_price)}/${u} 이하`]);
+  }
+  return out;
+}
+
 export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps) {
   const [flow] = useFlow(itemId);
   const { plan } = usePlan(itemId, draft, promo, target);
@@ -66,10 +87,11 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
   const [condition, setCondition] = useState('');
   const [memo, setMemo] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
+  const [report, setReport] = useState(false);
   const loggedIn = useLogin();
   const chosen = cols.find((c) => c.id === pick) ?? cols[0];
   const price = chosen ? (priceOf(chosen, flow) as number) : null;
-  const simSt = useSims(itemId, draft, target, chosen && price !== null ? [{ key: chosen.id, price }] : []);
+  const simSt = useSims(itemId, draft, target, cols.map((c) => ({ key: c.id, price: priceOf(c, flow) as number })));
   const s = chosen ? simSt.sims[chosen.id] : undefined;
   const extraShip = chosen ? shipExtra(flow.quotes[chosen.id]?.terms) : false;
   const text = chosen && price !== null ? summary(chosen.name, itemName, price, s, u, target) : '';
@@ -184,10 +206,41 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
               <button type="button" className="btn fl-self" onClick={() => void navigator.clipboard?.writeText(text)}>
                 요약 복사
               </button>
+              <button type="button" className="btn primary fl-self" onClick={() => (loggedIn ? setReport(true) : goLogin('supplier'))}>
+                {loggedIn ? '견적 비교 보고서 만들기' : '견적 비교 보고서 만들기 · 로그인'}
+              </button>
             </div>
           </section>
         </div>
         </section>
+      )}
+
+      {report && loggedIn && chosen && (
+        <QuoteReport
+          onClose={() => setReport(false)}
+          data={{
+            itemName,
+            unit: u,
+            date: seoulDate(),
+            decision: DECISION_LABEL[decision],
+            chosenId: chosen.id,
+            condition: decision === 'hold' ? condition.trim() : '',
+            memo: memo.trim(),
+            target,
+            targetCost: plan?.regular?.max_purchase_price ?? null,
+            inputs: reportInputs(draft, promo, target, u, plan),
+            suppliers: cols.map((c) => ({
+              id: c.id,
+              name: c.name,
+              source: sourceOf(c, flow),
+              price: priceOf(c, flow) as number,
+              quote: flow.quotes[c.id] ?? null,
+              sim: simSt.sims[c.id],
+              wait: simWait(simSt, c.id),
+            })),
+            waiting: flow.picks.filter((p) => flow.requested.includes(p.id) && !flow.quotes[p.id]).map((p) => p.name),
+          }}
+        />
       )}
 
       {records.length > 0 && (
