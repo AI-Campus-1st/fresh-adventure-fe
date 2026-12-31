@@ -282,6 +282,10 @@ function CostRangeRows({ sim }: { sim: Simulation }) {
         ]
       : [];
   const netNote = note(sim, 'net_margin');
+  // 12/31 혜인: 지수 기준은 평년(2021~2025 같은 달 평균)이라, 최근 24개월이 모두 평년보다 비싼 품목(딸기·포도)은
+  // '낮을 때'도 입력값보다 높아요(BUSINESS_ANALYTICS §5.6). 숫자는 서버 값 그대로 두고 이유만 한 줄 붙여요.
+  const lowAbove = rows.length > 0 && c !== null && cr.low!.purchase_price > c;
+  const highBelow = rows.length > 0 && c !== null && cr.high!.purchase_price < c;
   const qty = q === null ? '' : `${num(q)}${u}`;
   return (
     <div className="sim-var">
@@ -325,15 +329,22 @@ function CostRangeRows({ sim }: { sim: Simulation }) {
           </table>
         </>
       )}
-      {(note(sim, 'cost_range') || (cr.caution && cr.caution_reason)) && (
+      {(note(sim, 'cost_range') || (cr.caution && cr.caution_reason) || lowAbove || highBelow) && (
         <p className="sim-foot">
           {note(sim, 'cost_range')}
+          {lowAbove && <> {COST_RANGE_LOW_ABOVE}</>}
+          {highBelow && <> {COST_RANGE_HIGH_BELOW}</>}
           {cr.caution && cr.caution_reason && <b> {cr.caution_reason}</b>}
         </p>
       )}
     </div>
   );
 }
+
+export const COST_RANGE_LOW_ABOVE =
+  "최근 24개월은 가장 쌌던 달도 평년(2021~2025년 같은 달 평균)보다 비쌌어요. 그래서 '낮을 때'도 입력값보다 높아요.";
+export const COST_RANGE_HIGH_BELOW =
+  "최근 24개월은 가장 비쌌던 달도 평년(2021~2025년 같은 달 평균)보다 쌌어요. 그래서 '높을 때'도 입력값보다 낮아요.";
 
 /** 매입가별 이익 표 한 줄 (12/31 혜인). 숫자는 모두 서버 값. */
 function VRow({ t, s, mine, u, qty }: { t: string; s: Scenario; mine: boolean; u: string; qty: string }) {

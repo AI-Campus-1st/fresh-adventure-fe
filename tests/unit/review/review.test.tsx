@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { ReviewMole } from '../../../src/features/review/ReviewMole';
 import { costStart, pointText } from '../../../src/features/review/labels';
 import { SimInputs } from '../../../src/features/review/SimInputs';
-import { SimHead, SimResult } from '../../../src/features/review/SimResult';
+import { COST_RANGE_HIGH_BELOW, COST_RANGE_LOW_ABOVE, SimHead, SimResult } from '../../../src/features/review/SimResult';
 import { restoreDraft, type Draft } from '../../../src/features/review/useSimulation';
 import type { Simulation } from '../../../src/services/api/simulationTypes';
 
@@ -211,6 +211,18 @@ describe('SimResult', () => {
     expect(html).toContain('2,138원/kg');
     expect(html).toContain('509kg<span class="sim-vtable__sub"> · 500kg으로는 못 미침');
     expect(html).toContain('최근 24개월 도매가 변동 폭을 적용한 참고 계산');
+  });
+
+  it("explains why '낮을 때' is above the entered price when the whole 24 months sat above 평년 (딸기·포도)", () => {
+    const cr = base.cost_range!;
+    const esc = (t: string) => t.replace(/'/g, '&#x27;'); // renderToStaticMarkup이 ' 를 바꿔 써요
+    const above: Simulation = { ...base, cost_range: { ...cr, low: { ...cr.low!, purchase_price: 2002 } } };
+    expect(renderToStaticMarkup(<SimResult sim={above} />)).toContain(esc(COST_RANGE_LOW_ABOVE));
+    const below: Simulation = { ...base, cost_range: { ...cr, high: { ...cr.high!, purchase_price: 1990 } } };
+    expect(renderToStaticMarkup(<SimResult sim={below} />)).toContain(esc(COST_RANGE_HIGH_BELOW));
+    const plain = renderToStaticMarkup(<SimResult sim={base} />);
+    expect(plain).not.toContain(esc(COST_RANGE_LOW_ABOVE));
+    expect(plain).not.toContain(esc(COST_RANGE_HIGH_BELOW));
   });
 
   it('says a scenario cannot recover the costs when its rate is null', () => {
