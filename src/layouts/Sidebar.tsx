@@ -3,7 +3,6 @@ import type { Route } from '../app/router';
 import { toHash } from '../app/router';
 import { BrandHelmet } from './BrandHelmet';
 import { resetHome } from '../features/ask/askState';
-import { SideHistory } from './SideHistory';
 import { goLogin, logOut, useAccount } from '../features/auth/login';
 import { readInbox } from '../features/records/reviewRecords';
 import { demoReply, withDemoRows } from '../dev/demoReplies';
@@ -20,6 +19,7 @@ export function Sidebar({ route }: { route: Route }) {
   const current = (name: Route['name']) => (route.name === name ? ('page' as const) : undefined);
   const account = useAccount();
   const loggedIn = account.logged_in;
+  const reportsOn = ['history', 'favorites', 'chat', 'report'].includes(route.name);
   // 견적 기다리는 건수는 받은 견적함 옆에 (12/31: 전체 보기 옆 보류 건수는 뺌).
   let waiting = 0;
   try {
@@ -72,16 +72,18 @@ export function Sidebar({ route }: { route: Route }) {
             </button>
           )}
         </div>
-        <div className="nav-group" role="group" aria-labelledby="ng-keep">
-          <span className="nav-label" id="ng-keep">
-            즐겨찾기
+        {/* 12/31 혜인(멘토 테스트): 기록을 찾으러 '즐겨찾기'로 들어가서, 이 묶음을 '기록'으로 바꾸고 전체를 보여 줘요.
+            즐겨찾기한 것은 각 화면 맨 위에 와요. 아래에 따로 있던 '기록'(최근 대화·전체 보기)은 뺐어요(b안). */}
+        <div className="nav-group" role="group" aria-labelledby="ng-records">
+          <span className="nav-label" id="ng-records">
+            기록
           </span>
           {loggedIn ? (
             <>
-              <a href={toHash('favorites')} className={on('favorites')} aria-current={current('favorites')}>
+              <a href={toHash('history')} className={reportsOn ? 'active' : undefined} aria-current={route.name === 'history' || route.name === 'favorites' ? 'page' : undefined}>
                 리포트
               </a>
-              <a href={toHash('reviews', 'starred')} className={route.name === 'reviews' && route.itemId === 'starred' ? 'active' : undefined} aria-current={route.name === 'reviews' && route.itemId === 'starred' ? 'page' : undefined}>
+              <a href={toHash('reviews')} className={on('reviews')} aria-current={current('reviews')}>
                 도입 검토 기록
               </a>
             </>
@@ -94,17 +96,6 @@ export function Sidebar({ route }: { route: Route }) {
                 도입 검토 기록 <span className="nav-tag">로그인</span>
               </button>
             </>
-          )}
-        </div>
-        <div className="nav-group" role="group" aria-labelledby="ng-history">
-          <span className="nav-label" id="ng-history">
-            기록
-          </span>
-          <SideHistory route={route} />
-          {loggedIn && (
-            <a href={toHash('history')} className={['nav-all', on('history')].filter(Boolean).join(' ')} aria-current={current('history')}>
-              전체 보기 ›
-            </a>
           )}
         </div>
       </nav>

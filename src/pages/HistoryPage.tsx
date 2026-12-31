@@ -1,8 +1,9 @@
-// 기록 전체 보기 (DESIGN §13.1·§14.6; prototype-v2 `screenHistory`): the conversations, latest change first, as a table —
+// 기록 › 리포트 (12/31 혜인: '즐겨찾기 › 리포트' 자리에 전체를, 즐겨찾기는 맨 위에; DESIGN §13.1·§14.6, prototype-v2 `screenHistory`).
+// The favorite reports first, then the conversations, latest change first, as a table —
 // the question (opens the 대화 screen), the newest report in it, how many reports (drafts), and the latest date — with a
 // search box over the questions. Conversations are grouped from GET /v1/reports (layouts/conversations.ts, the latest 100
 // records) until there is a conversation API. Not here yet: 이름 바꾸기 and 삭제.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { EmptyScene } from '../components/common/EmptyScene';
 import { PageHead } from '../components/common/PageHead';
 import { SearchPill } from '../components/common/SearchPill';
@@ -13,12 +14,15 @@ import { useConversations } from '../layouts/useConversations';
 import '../features/intel/intel.css';
 import '../features/report/report.css';
 import '../features/records/records.css';
-import { readAllRecords, type ItemRecords } from '../features/records/reviewRecords';
+import '../features/review/review.css';
+import '../features/favorites/favorites.css';
+import type { ItemRecords } from '../features/records/reviewRecords';
 import { DecisionPill } from './ReviewsPage';
 import { pct } from '../features/review/labels';
 import { useApi } from '../hooks/useApi';
-import type { ItemsBody } from '../services/api/intelTypes';
-import { useLogin } from '../features/auth/login';
+import type { ReportListResponse } from '../services/api/researchTypes';
+import { useFavorites } from '../features/favorites/favorites';
+import { FavoriteRows, favoriteNames } from './FavoritesPage';
 
 /** Conversations whose question contains the search text (spaces ignored at the ends). */
 export function filterConvs(convs: Conversation[], q: string): Conversation[] {
@@ -97,11 +101,10 @@ export function HistoryTable({ convs, reviews = [], nameOf = (id) => id }: { con
 export function HistoryPage() {
   const { convs, error } = useConversations('history');
   const [q, setQ] = useState('');
-  const loggedIn = useLogin();
-  const items = useApi<ItemsBody>('/items');
-  const nameOf = (id: string) => (items.state === 'ok' ? items.body.data.find((i) => i.item_id === id)?.item_name_ko : null) ?? id;
-  const reviews = loggedIn ? readAllRecords() : [];
-  const head = <PageHead icon="spiral_notepad.png" title="기록" description="AI 소싱에서 시작한 대화와 리포트, 도입 검토에서 저장한 기록이에요." />;
+  const favorites = useFavorites();
+  const list = useApi<ReportListResponse>(favorites.list.length ? '/reports?limit=100' : null);
+  const names = useMemo(() => favoriteNames(favorites.list, list.state === 'ok' ? list.body : null), [favorites.list, list]);
+  const head = <PageHead icon="spiral_notepad.png" title="리포트" description="AI 소싱에서 시작한 대화와 리포트예요. 보석을 눌러 즐겨찾기한 리포트가 맨 위에 와요." />;
   if (convs === null) {
     return (
       <>
@@ -120,7 +123,7 @@ export function HistoryPage() {
       </>
     );
   }
-  if (convs.length === 0 && reviews.length === 0) {
+  if (convs.length === 0 && favorites.list.length === 0) {
     return (
       <>
         {head}
@@ -130,17 +133,33 @@ export function HistoryPage() {
       </>
     );
   }
+  const t = q.trim();
   const shown = filterConvs(convs, q);
-  const shownRev = reviews.filter((g) => !q.trim() || nameOf(g.itemId).includes(q.trim()));
+  const shownFavs = t
+    ? favorites.list.filter((f) => {
+        const n = names.get(f.research_id);
+        return [n?.conv, n?.name, f.title, f.question].some((x) => x?.includes(t));
+      })
+    : favorites.list;
   return (
     <>
       {head}
-      <SearchPill value={q} onChange={setQ} label="기록 찾기" placeholder={reviews.length ? '질문이나 품목으로 찾기' : '질문으로 찾기'} />
-      {shown.length || shownRev.length ? (
-        <HistoryTable convs={shown} reviews={shownRev} nameOf={nameOf} />
-      ) : (
-        <p className="rs-msg">{reviews.length ? '찾는 기록이 없어요.' : '찾는 대화가 없어요.'}</p>
+      <SearchPill value={q} onChange={setQ} label="리포트 찾기" placeholder="질문이나 리포트 제목으로 찾기" />
+      {/* 12/31 혜인(멘토 테스트): 즐겨찾기만 보던 화면 대신 전체를 보여 주고, 즐겨찾기한 리포트를 맨 위에 둬요. */}
+      {shownFavs.length > 0 && (
+        <section className="rv-sec" aria-label="즐겨찾기">
+          <h2 className="rv-sec__title">즐겨찾기</h2>
+          <FavoriteRows favs={shownFavs} names={names} onToggle={(f) => favorites.toggle(f)} />
+        </section>
       )}
+      <section className="rv-sec" aria-label="전체 대화">
+        <h2 className="rv-sec__title">전체</h2>
+        {shown.length ? (
+          <HistoryTable convs={shown} />
+        ) : (
+          <p className="rs-msg">{t ? '찾는 대화가 없어요.' : '아직 대화가 없어요.'}</p>
+        )}
+      </section>
     </>
   );
 }

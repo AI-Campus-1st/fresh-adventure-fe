@@ -1,17 +1,12 @@
-// 즐겨찾기 › 리포트 (DESIGN §13.1·§14.6): reports the MD marked with the gem, newest first. Kept in this browser
+// 즐겨찾기한 리포트 줄 (DESIGN §13.1·§14.6): reports the MD marked with the gem, newest first. 12/31부터 기록 › 리포트(HistoryPage) 맨 위에 보여요. Kept in this browser
 // (features/favorites, 12/23 혜인 decision A) until there is a favorites API. Rows: `대화 제목 › 리포트 n` (DESIGN §6 names
 // outside the conversation; conversations grouped from GET /v1/reports like the sidebar), the report title and the
 // date it was added, and the gem to take it out. The two-pane view with search (DESIGN §14.6) comes later.
-import { useMemo, useState } from 'react';
 import { questionHead } from '../features/memo/memoLogic';
-import { SearchPill } from '../components/common/SearchPill';
 import { toHash } from '../app/router';
-import { EmptyScene } from '../components/common/EmptyScene';
-import { PageHead } from '../components/common/PageHead';
 import { GemButton } from '../features/favorites/GemButton';
-import { useFavorites, type Favorite } from '../features/favorites/favorites';
+import type { Favorite } from '../features/favorites/favorites';
 import { dateTimeText } from '../features/report/reportLogic';
-import { useApi } from '../hooks/useApi';
 import { groupConversations, entryHolds } from '../layouts/conversations';
 import type { ReportListResponse } from '../services/api/researchTypes';
 import '../features/favorites/favorites.css';
@@ -58,36 +53,5 @@ export function FavoriteRows({ favs, names, onToggle }: { favs: Favorite[]; name
         );
       })}
     </ul>
-  );
-}
-
-export function FavoritesPage() {
-  const favorites = useFavorites();
-  const list = useApi<ReportListResponse>(favorites.list.length ? '/reports?limit=100' : null);
-  const names = useMemo(() => favoriteNames(favorites.list, list.state === 'ok' ? list.body : null), [favorites.list, list]);
-  const [q, setQ] = useState('');
-  const t = q.trim();
-  const shown = t
-    ? favorites.list.filter((f) => {
-        const n = names.get(f.research_id);
-        return [n?.conv, n?.name, f.title, f.question].some((x) => x?.includes(t));
-      })
-    : favorites.list;
-  return (
-    <>
-      <PageHead icon="package.png" title="즐겨찾기 · 리포트" description="보석을 눌러 즐겨찾기한 완성 리포트를 모아 봐요. 초안은 들어가지 않아요." />
-      {favorites.list.length === 0 ? (
-        <EmptyScene>{FAV_EMPTY}</EmptyScene>
-      ) : (
-        <>
-          <SearchPill value={q} onChange={setQ} label="즐겨찾기한 리포트 찾기" placeholder="리포트 제목·질문으로 찾기" />
-          {shown.length === 0 ? (
-            <p className="rs-msg">찾는 리포트가 없어요.</p>
-          ) : (
-            <FavoriteRows favs={shown} names={names} onToggle={(f) => favorites.toggle(f)} />
-          )}
-        </>
-      )}
-    </>
   );
 }
