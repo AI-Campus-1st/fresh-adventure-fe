@@ -56,8 +56,8 @@ export const RETAIL_LABEL = '대형마트 등 유통업체 판매가';
 const RETAIL_ALWAYS = '매장 판매가예요. 온라인 판매가와 다를 수 있어요.';
 /** Items whose KAMIS retail unit is pieces or heads (§5.5.1 Unit table): not comparable with a 1kg selling price. */
 const RETAIL_PIECE_ITEMS: ReadonlySet<string> = new Set(['사과', '감귤', '단감', '참외', '복숭아', '배추', '무']);
-const RETAIL_PIECE = '개·포기 단위 가격이라 1kg 판매가와 바로 비교할 수 없어요.';
-const RETAIL_PER_KG = '내가 넣은 무게로 계산한 1kg 가격이에요.';
+export const RETAIL_PIECE = '개·포기 단위 가격이라 1kg 판매가와 바로 비교할 수 없어요.';
+export const RETAIL_PER_KG = '내가 넣은 무게로 계산한 1kg 가격이에요.';
 const RETAIL_GARLIC = '대형마트 판매가는 품종을 나누지 않아요.';
 
 /** "(KAMIS, 2026년 11월)" part: the month of the value. */

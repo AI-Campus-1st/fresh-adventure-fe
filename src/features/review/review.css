@@ -786,3 +786,48 @@
 .fl-paste__say { margin: 0; font-size: 13px; color: #0f6b50; }
 .fl-paste__say.none { color: var(--text-2); }
 .fl-qform input.fl-auto { background: #ecfaf4; border-color: #7fd9c9; }
+
+/* ⑤ 견적 비교 보고서: 미리 보기 창과 A4 인쇄. 인쇄할 때는 body 바로 아래의 이 창만 남겨요. */
+.qr-back { position: fixed; inset: 0; z-index: 60; overflow: auto; padding: 0 16px 40px; background: rgba(29, 33, 37, .55); }
+.qr-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: min(860px, 100%); margin: 0 auto 16px; padding: 12px 16px; background: #fff; border-radius: 0 0 12px 12px; box-shadow: 0 6px 18px rgba(16, 24, 32, .18); }
+.qr-bar span { flex: 1 1 260px; font-size: 13px; color: var(--text-2); }
+.qr-sheet { width: min(860px, 100%); margin: 0 auto; padding: 40px 44px; background: #fff; color: var(--text); font-size: 13px; line-height: 1.6; display: flex; flex-direction: column; gap: 22px; }
+.qr-sheet p { margin: 0; }
+.qr-head { display: flex; flex-direction: column; gap: 4px; }
+.qr-head p { font-size: 12px; color: var(--text-2); }
+.qr-head h1 { margin: 0; font-size: 24px; }
+.qr-sheet h2 { margin: 0 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--text); font-size: 15px; }
+.qr-decision { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 16px; }
+.qr-decision b { font-size: 20px; }
+.qr-memo { white-space: pre-wrap; }
+.qr-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.qr-table th, .qr-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; overflow-wrap: anywhere; word-break: keep-all; font-variant-numeric: tabular-nums; }
+.qr-table tr > :first-child { width: 128px; font-weight: 500; color: var(--text-2); }
+.qr-table thead th { border-bottom: 1px solid var(--text); font-weight: 700; }
+.qr-table thead small { display: block; font-weight: 500; color: var(--text-2); }
+.qr-table .on { background: #f3f5f6; }
+.qr-table + p { margin-top: 8px; }
+.qr-inputs { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 16px; }
+.qr-inputs dt { font-size: 12px; color: var(--text-2); }
+.qr-inputs dd { margin: 0; font-weight: 600; }
+.qr-foot { padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+@page qr { size: A4; margin: 14mm; }
+@media print {
+  body:has(> .qr-back) > :not(.qr-back) { display: none !important; }
+  .qr-back { position: static; overflow: visible; padding: 0; background: none; }
+  .qr-bar { display: none; }
+  .qr-sheet { page: qr; width: auto; padding: 0; font-size: 11px; gap: 16px; }
+  .qr-table th, .qr-table td { padding: 4px 8px; }
+  .qr-foot { font-size: 10px; }
+  .qr-table tr, .qr-inputs > div { break-inside: avoid; }
+  .qr-table .on { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+/* ① 시세 참고: 개·포기 단위 품목의 1개 무게 → 1kg 대형마트 가격 (참고값) */
+.ts-weight { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; }
+.ts-weight label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ts-weight .ts-box { width: 130px; }
+.ts-weight .ts-box input { padding: 7px 0; width: 100%; }
+.ts-weight p { margin: 0; color: var(--text-2); }
+.ts-weight p.ts-err { color: var(--sim-loss, #b91c1c); }
+.ts-weight b { margin-right: 4px; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
