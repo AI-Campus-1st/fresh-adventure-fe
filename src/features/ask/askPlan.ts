@@ -123,8 +123,10 @@ export function parse(text: string, now?: string | null): Parsed {
         : null;
   const criteria = sig && /기준|어떻게 (골라|뽑|정해)|왜 (비어|비었|없|안 나)/.test(text) ? sig : null;
   // 품목 이름도 달도 없을 때만: '5월부터 관심이 오르는'처럼 달이 있으면 이번 주 카드가 답할 수 없어 리포트로 가요.
+  // 과일·채소를 묻거나('거래량 늘어난 과일') 반대로 물으면('인기 없는', '관심이 줄어든') 카드가 답이 아니라서 리포트로 가요(민지 리뷰 12/31 11:11 1번).
+  //   카드는 과일·채소를 가리지 않고, 관심도 함께 늘어난 품목만 골라서 '거래량 늘어난 과일'의 답이 아니에요.
   const trend: Sig | null =
-    ids.length || askedMonths(text, now)
+    ids.length || askedMonths(text, now) || /과일|채소|야채/.test(text) || TREND_DOWN.test(text)
       ? null
       : /뜨는|뜬 품목|인기|관심(이|도)?\s*(늘|오른|오르|올라|많이|높|급)/.test(text)
         ? 'interest_surge'
@@ -189,7 +191,8 @@ export function plan(text: string, s: Ctx): Plan {
       preview: `→ AI가 짧게 답해요 (리포트 아님, 15초쯤) · 브리핑 '${SIG_TITLE[p.criteria]}' 카드 기준도 같이 펼쳐요 · 기록에 남아요`,
     };
   // 브리핑 카드가 답하는 질문은 리포트 대신 그 카드를 펼치고 카드 품목을 말로 설명해요(12/31 혜인). '정리해 줘'면 리포트.
-  if (p.trend && p.intent !== 'report')
+  // 보고 있는 품목이 있으면(인텔리전스·후보 비교) 전처럼 그 화면의 관심·거래 부분으로 가요(민지 리뷰 12/31 11:11 1번).
+  if (p.trend && p.intent !== 'report' && !cur.length)
     return {
       kind: 'criteria',
       sig: p.trend,
@@ -278,6 +281,8 @@ export function plan(text: string, s: Ctx): Plan {
   return { kind: 'focus', focus: p.focus, preview: `→ 지금 화면에서 ${p.focus ? FOCUS_NAMES[p.focus] : ''} 부분으로 가요` };
 }
 
+/** 줄거나 없는 쪽을 묻는 말: 브리핑 카드(오르는 품목)로 답하지 않아요. */
+const TREND_DOWN = /없는|없어|없을|줄어|줄었|줄은|줄고|떨어|낮은|낮아|적은|하락|감소|식은|안 (팔|나가)/;
 const TREND_WORDS = /가격|시세|값|비싸|싸게|관심|인기|검색|거래|오른|오르|올라|늘어|늘었|줄어|줄었|내린|내려|떨어/;
 
 interface SeasonItem {
