@@ -822,3 +822,12 @@
   .qr-table tr, .qr-inputs > div { break-inside: avoid; }
   .qr-table .on { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* ① 시세 참고: 개·포기 단위 품목의 1개 무게 → 1kg 대형마트 가격 (참고값) */
+.ts-weight { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; }
+.ts-weight label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ts-weight .ts-box { width: 130px; }
+.ts-weight .ts-box input { padding: 7px 0; width: 100%; }
+.ts-weight p { margin: 0; color: var(--text-2); }
+.ts-weight p.ts-err { color: var(--sim-loss, #b91c1c); }
+.ts-weight b { margin-right: 4px; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }

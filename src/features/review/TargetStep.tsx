@@ -12,6 +12,7 @@ import { toAssumptions, type Draft, type DraftInput } from './useSimulation';
 import { num, unitWord, won } from './labels';
 import { InfoTitle } from '../../components/common/InfoTitle';
 import { PromoMarket } from './PromoMarket';
+import { pieceUnit, RetailWeight } from './RetailWeight';
 import { KpiBoard } from '../intel/Kpi';
 import '../intel/intel.css';
 import { isoWeekThursday, weekOfMonthLabel } from '../../components/charts/adapters';
@@ -117,6 +118,7 @@ export function TargetStep({ itemId, itemName, draft, update, promo, setPromo, t
   }, [p]);
   const o = ov?.id === itemId ? ov.v : null;
   const u = unitWord(p?.base_unit ?? (itemId === 'F02' ? 'count' : 'kg'));
+  const piece = pieceUnit(o?.retail, u);
   const tm = target.trim();
   const season = item?.shipping_season;
   const seasonText =
@@ -163,6 +165,7 @@ export function TargetStep({ itemId, itemName, draft, update, promo, setPromo, t
             { label: '시즌', value: seasonText ?? '-', foot: onset ? `관심은 ${onsetText(onset.week, onset.year)}쯤부터` : null },
           ]}
         />
+        {piece && <RetailWeight key={itemId} itemId={itemId} piece={piece} />}
       </section>
 
       <section className="ts-set" aria-labelledby="ts-set-title">
