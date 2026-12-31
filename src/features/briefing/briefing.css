@@ -81,3 +81,42 @@
 .todo__row small { font-size: 12px; color: var(--text-2); }
 .sig-nm__link { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #c9c3c0; }
 .sig-nm__link:hover { text-decoration-color: currentColor; }
+
+/* 브리핑 카드 아래: 품목별 선그래프와 예상 수익률 (민지, 2026-12-31). */
+/* Same card, gap and text sizes as .sig-card above, so the two rows line up. */
+.brief-charts { margin: 16px 0 0; font-variant-numeric: tabular-nums; }
+.brief-charts figure { margin: 0; }
+.brief-charts figcaption { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
+.brief-charts__title { margin: 0; }
+.brief-charts__title b { font-size: 15px; line-height: 1.55; font-weight: 600; }
+.brief-charts summary { width: fit-content; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.brief-charts details > div { overflow-x: auto; }
+.brief-charts details ul { margin: 8px 0 0; padding-left: 18px; }
+.brief-charts table { width: 100%; max-width: 680px; margin-top: 8px; border-collapse: collapse; font-size: 13px; color: var(--text); white-space: nowrap; }
+.brief-charts th, .brief-charts td { padding: 5px 8px; border-bottom: 1px solid var(--border-strong); text-align: right; }
+.brief-charts th:first-child { text-align: left; }
+.brief-trend__items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.brief-trend__col { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+.brief-trend__head { display: flex; justify-content: space-between; align-items: baseline; }
+.brief-trend__head p { margin: 0; font-size: 15px; font-weight: 700; }
+.brief-trend__head time { font-size: 12px; color: #64748b; }
+.brief-trend__item dl { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 4px 0 6px; font-size: 13px; }
+.brief-trend__item dl div { display: flex; align-items: center; gap: 6px; }
+.brief-trend__item dt { display: flex; align-items: center; gap: 5px; color: var(--text-2); }
+.brief-trend__item dt i { width: 12px; height: 3px; border-radius: 2px; }
+.brief-trend__item dd { margin: 0; font-size: 14px; font-weight: 700; }
+.brief-trend__plot { position: relative; cursor: crosshair; touch-action: pan-y; border-radius: 8px; }
+.brief-trend__plot:focus-visible { outline: 2px solid var(--mole-700); outline-offset: 2px; }
+.brief-trend__cursor { position: absolute; width: 1px; background: #64748b; pointer-events: none; }
+.brief-return { flex: 1; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; column-gap: 8px; padding: 14px 16px; border-radius: 12px; background: var(--cream-50); font-size: 13px; line-height: 20px; color: var(--text-2); }
+.brief-return span { font-size: 16px; line-height: 24px; font-weight: 700; color: var(--text); }
+.brief-return b { grid-area: 1 / 2 / span 3; font-size: 24px; line-height: 32px; font-weight: 700; color: var(--text); }
+.brief-return strong { font-size: 15px; line-height: 24px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.brief-return small { grid-column: 1; min-height: 18px; font-size: 12px; line-height: 18px; }
+.brief-return.pos { background: #eaf6f0; }
+.brief-return.pos b, .brief-return.pos strong { color: #14694a; }
+.brief-return.neg { background: #fef1ef; }
+.brief-return.neg b, .brief-return.neg strong { color: #b42318; }
+@media (max-width: 900px) {
+  .brief-trend__items { grid-template-columns: minmax(0, 1fr); }
+}
