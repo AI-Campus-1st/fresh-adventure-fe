@@ -82,7 +82,7 @@
 .sig-nm__link { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #c9c3c0; }
 .sig-nm__link:hover { text-decoration-color: currentColor; }
 
-/* 브리핑 카드 아래: 품목별 선그래프와 예상 수익률 (민지, 2026-12-31). */
+/* 브리핑 카드 아래: 품목별 선그래프와 시세로 계산한 마진율 (민지, 2026-12-31). */
 /* Same card, gap and text sizes as .sig-card above, so the two rows line up. */
 .brief-charts { margin: 16px 0 0; font-variant-numeric: tabular-nums; }
 .brief-charts figure { margin: 0; }
@@ -109,14 +109,23 @@
 .brief-trend__plot:focus-visible { outline: 2px solid var(--mole-700); outline-offset: 2px; }
 .brief-trend__cursor { position: absolute; width: 1px; background: #64748b; pointer-events: none; }
 .brief-return { flex: 1; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; column-gap: 8px; padding: 14px 16px; border-radius: 12px; background: var(--cream-50); font-size: 13px; line-height: 20px; color: var(--text-2); }
-.brief-return span { font-size: 16px; line-height: 24px; font-weight: 700; color: var(--text); }
+.brief-return span { font-size: 15px; line-height: 24px; font-weight: 700; color: var(--text); }
 .brief-return b { grid-area: 1 / 2 / span 3; font-size: 24px; line-height: 32px; font-weight: 700; color: var(--text); }
-.brief-return strong { font-size: 15px; line-height: 24px; font-weight: 700; color: var(--text); white-space: nowrap; }
-.brief-return small { grid-column: 1; min-height: 18px; font-size: 12px; line-height: 18px; }
+.brief-return strong { grid-column: 1; font-size: 15px; line-height: 24px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.brief-return small { font-size: 12px; line-height: 18px; }
+.brief-return em { font-style: normal; font-size: 13px; font-weight: 400; color: var(--text-2); }
+.brief-return small { grid-column: 1 / -1; min-height: 26px; }
+.brief-return label { display: inline-flex; align-items: center; gap: 5px; }
+.brief-return input { width: 64px; height: 26px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 6px; background: #fff; font: inherit; text-align: right; }
 .brief-return.pos { background: #eaf6f0; }
 .brief-return.pos b, .brief-return.pos strong { color: #14694a; }
 .brief-return.neg { background: #fef1ef; }
 .brief-return.neg b, .brief-return.neg strong { color: #b42318; }
+/* Narrow columns: the number goes under the name instead of beside it. */
+@media (min-width: 901px) and (max-width: 1240px) {
+  .brief-return { grid-template-columns: minmax(0, 1fr); }
+  .brief-return b { grid-area: auto; }
+}
 @media (max-width: 900px) {
   .brief-trend__items { grid-template-columns: minmax(0, 1fr); }
 }

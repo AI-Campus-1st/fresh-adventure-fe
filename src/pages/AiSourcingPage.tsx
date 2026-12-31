@@ -115,7 +115,7 @@ function AiSourcingHome() {
           <Mole size={180} />
         </div>
         <header className="mole-say">
-          <h1>어떤 소싱 기회를 찾고 계신가요?</h1>
+          <h1>이번 주엔 어떤 품목을 검토할까요?</h1>
           <p>이번 주 브리핑을 보고, 궁금한 품목을 물어보세요.</p>
         </header>
         <Paws />

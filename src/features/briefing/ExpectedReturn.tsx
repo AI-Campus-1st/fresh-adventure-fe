@@ -1,11 +1,11 @@
-// 예상 수익률 under each item's lines (민지, 2026-12-31): bought at the average wholesale price, sold at the average mart
-// price, with the starting costs of 도입 검토. The server works it out (POST /v1/simulations roi_pct); nothing is filled
+// 시세로 계산한 마진율 (예시) under each item's lines (민지, 2026-12-31; name and basis 선진, fe #101): bought at the average wholesale price, sold at the average mart
+// price, with the starting costs of 도입 검토. The server works it out (POST /v1/simulations net_margin_pct,
+// the same basis as the target margin of 도입 검토); nothing is filled
 // into 도입 검토. An example under market prices, not the MD's own prices: the assumption is always shown with it.
 import { useEffect, useState } from 'react';
 import { apiPost } from '../../services/api/client';
 import type { Simulation, SimulationBody } from '../../services/api/simulationTypes';
-import { signedPct } from '../intel/format';
-import { costStart } from '../review/labels';
+import { costStart, pct } from '../review/labels';
 
 /** Average KAMIS prices of the last 12 months, KRW per kg. */
 export interface AvgPrice {
@@ -13,8 +13,8 @@ export interface AvgPrice {
   retail: number;
   /** Pieces in the KAMIS retail unit when `retail` is for pieces, not 1kg (무 "1개" = 1). */
   pieces?: number;
-  /** Weight of one piece in kg. An assumption, always shown as one. */
-  weight?: string;
+  /** Its unit word, '개' or '포기'. */
+  unit?: string;
 }
 
 /** Everything is per 1kg. A price for pieces becomes per kg only with a weight (BUSINESS_ANALYTICS §5.5.1:
@@ -43,25 +43,40 @@ export function returnRequest(itemId: string, p: AvgPrice) {
   };
 }
 
-export type State = { state: 'none' | 'loading' | 'error' } | { state: 'ok'; sim: Pick<Simulation, 'roi_pct' | 'unit_breakdown'> };
+export type State = { state: 'none' | 'loading' | 'error' } | { state: 'ok'; sim: Pick<Simulation, 'net_margin_pct' | 'unit_breakdown'> };
 
 const won = (v: number) => `${Math.abs(Math.round(v)).toLocaleString('ko-KR')}원`;
 
-/** One number and one sentence; the prices behind it are in ReturnTable. */
-export function ExpectedReturnView({ s, assumed }: { s: State; assumed?: string }) {
+/** One number and one sentence; the prices behind it are in ReturnTable. An item sold by the piece shows its mart price
+ * for the piece until the MD types a weight: the margin turns from gain to loss with it, so no weight is assumed. */
+export function ExpectedReturnView({ s, price, name, weight = '', onWeight }: { s: State; price: AvgPrice | null; name: string; weight?: string; onWeight?: (w: string) => void }) {
+  const byPiece = price?.pieces !== undefined;
   const u = s.state === 'ok' ? s.sim.unit_breakdown : null;
-  if (s.state !== 'ok' || s.sim.roi_pct === null || !u) {
-    return <div className="brief-return">{s.state === 'loading' ? '계산 중…' : s.state === 'error' ? '수익률을 계산하지 못했어요.' : '가격 자료가 없어요.'}</div>;
-  }
-  const left = Math.round(u.profit);
-  const [tone, word] = left < 0 ? ['neg', '손해'] : left > 0 ? ['pos', '이익'] : ['even', ''];
+  const margin = s.state === 'ok' && u ? s.sim.net_margin_pct : null;
+  const left = Math.round(u?.profit ?? 0);
+  const [tone, word] = margin === null || left === 0 ? ['', ''] : left < 0 ? ['neg', '손해'] : ['pos', '이익'];
+  let line = '가격 자료가 없어요.';
+  if (margin !== null) line = word ? `1kg당 ${won(left)} ${word}` : '이익도 손해도 없어요';
+  else if (s.state === 'loading') line = '계산 중…';
+  else if (s.state === 'error') line = '마진율을 계산하지 못했어요.';
+  else if (byPiece) line = `마트 평균 ${price.pieces}${price.unit ?? '개'} ${won(price.retail)}`;
   return (
     <div className={`brief-return ${tone}`}>
-      <span>예상 수익률</span>
-      <b>{signedPct(s.sim.roi_pct)}</b>
-      <strong>{word ? `1kg당 ${won(left)} ${word}` : '이익도 손해도 없어요'}</strong>
-      {/* Empty without an assumption, but always there, so the three boxes line up. */}
-      <small>{assumed}</small>
+      <span>
+        시세로 계산한 마진율 <em>(예시)</em>
+      </span>
+      {margin !== null && <b>{pct(margin)}</b>}
+      <strong>{line}</strong>
+      {/* Always there, so the three boxes line up. */}
+      <small>
+        {byPiece && (
+          <label>
+            1{price.unit ?? '개'} 무게
+            <input inputMode="decimal" value={weight} placeholder="예: 1.5" aria-label={`${name} 1${price.unit ?? '개'} 무게 (kg)`} onChange={(e) => onWeight?.(e.target.value)} />
+            kg{margin === null && s.state === 'none' ? '을 넣으면 계산해요' : ''}
+          </label>
+        )}
+      </small>
     </div>
   );
 }
@@ -70,16 +85,16 @@ export interface ReturnItem {
   id: string;
   name: string;
   price: AvgPrice | null;
+  /** Weight of one piece in kg, typed by the MD. */
+  weight?: string;
 }
-
-export const assumedText = (p: AvgPrice | null) => (p?.pieces !== undefined && p.weight ? `1개 ${p.weight}kg으로 가정` : undefined);
 
 /** Each item's result from the server, asked once per price. */
 export function useReturns(items: readonly ReturnItem[]): Record<string, State> {
   const [all, setAll] = useState<Record<string, State>>({});
   const key = JSON.stringify(
     items.flatMap((i) => {
-      const p = i.price && perKg(i.price, i.price.weight ?? '');
+      const p = i.price && perKg(i.price, i.weight ?? '');
       return p ? [[i.id, returnRequest(i.id, p)]] : [];
     }),
   );
@@ -103,9 +118,9 @@ export function useReturns(items: readonly ReturnItem[]): Record<string, State> 
 export function ReturnTable({ items, results }: { items: readonly ReturnItem[]; results: Readonly<Record<string, State>> }) {
   const rows = items.flatMap((i) => {
     const s = results[i.id];
-    const p = i.price && perKg(i.price, i.price.weight ?? '');
+    const p = i.price && perKg(i.price, i.weight ?? '');
     const u = s?.state === 'ok' ? s.sim.unit_breakdown : null;
-    return p && u ? [{ ...i, p, assumed: assumedText(i.price), u }] : [];
+    return p && u ? [{ ...i, p, assumed: i.price?.pieces === undefined ? undefined : `1${i.price.unit ?? '개'} ${i.weight?.trim()}kg일 때`, u }] : [];
   });
   if (rows.length === 0) return null;
   return (

@@ -56,5 +56,5 @@ export const TREND_PREVIEW: Record<string, TrendPoint[]> = {
 export const PRICE_PREVIEW: Record<string, AvgPrice | null> = {
   V05: { wholesale: 1054, retail: 1967 },
   V02: { wholesale: 7817, retail: 19757 },
-  V03: { wholesale: 774, retail: 1847, pieces: 1, weight: '1' },
+  V03: { wholesale: 774, retail: 1847, pieces: 1, unit: '개' },
 };

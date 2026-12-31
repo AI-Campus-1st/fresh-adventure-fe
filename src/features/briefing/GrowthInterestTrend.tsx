@@ -6,7 +6,7 @@ import { EChart } from '../../components/charts/EChart';
 import type { ChartOption } from '../../components/charts/options';
 import type { GrowthSignal } from '../../services/api/briefingTypes';
 import { signedPct } from '../intel/format';
-import { type AvgPrice, assumedText, ExpectedReturnView, ReturnTable, useReturns } from './ExpectedReturn';
+import { type AvgPrice, ExpectedReturnView, ReturnTable, useReturns } from './ExpectedReturn';
 
 export interface TrendPoint {
   ym: string;
@@ -175,7 +175,8 @@ export function GrowthInterestTrend({
     [s.items, trend],
   );
   const scale = useMemo(() => sharedScale(items.map((i) => i.points)), [items]);
-  const priced = items.map((i) => ({ id: i.id, name: i.name, price: price[i.id] ?? null }));
+  const [weights, setWeights] = useState<Record<string, string>>({}); // kept only while the page is open
+  const priced = items.map((i) => ({ id: i.id, name: i.name, price: price[i.id] ?? null, weight: weights[i.id] }));
   const results = useReturns(priced);
   if (items.length === 0) return null;
   return (
@@ -187,12 +188,18 @@ export function GrowthInterestTrend({
         {items.map((i) => (
           <div key={i.id} className="brief-trend__col">
             <ItemLines name={i.name} points={i.points} scale={scale} />
-            <ExpectedReturnView s={results[i.id] ?? { state: 'none' }} assumed={assumedText(price[i.id] ?? null)} />
+            <ExpectedReturnView
+              s={results[i.id] ?? { state: 'none' }}
+              price={price[i.id] ?? null}
+              name={i.name}
+              weight={weights[i.id]}
+              onWeight={(w) => setWeights((old) => ({ ...old, [i.id]: w }))}
+            />
           </div>
         ))}
       </div>
       <figcaption>
-        예상 수익률은 도매 평균가에 사서 마트 평균가에 팔았다고 가정했어요.
+        최근 12개월 도매 평균가에 사서 마트 평균가에 판다고 가정했어요. 실제 매입가와 판매가는 달라요.
         <details>
           <summary>가격과 계산 기준 보기</summary>
           <div>
@@ -201,8 +208,8 @@ export function GrowthInterestTrend({
           <ul>
             <li>거래: 최근 12개월 거래량을 1년 전과 비교해요. 0%보다 위면 늘었어요.</li>
             <li>관심: 최근 3개월 관심을 1년 전, 다른 품목과 비교해요. 0%보다 위면 다른 품목보다 앞서요.</li>
-            <li>예상 수익률: 1kg 기준, 최근 12개월 평균 가격이에요. 수수료 10%, 10kg 상자에 배송·포장비 7,400원으로 계산해요.</li>
-            <li>광고비·폐기·반품·부가세는 빠져 있고, 실제 매입가·판매가와 달라요.</li>
+            <li>마진율: 판매가에서 비용을 빼고 남는 돈의 비율이에요. 1kg 기준이고, 수수료 10%, 10kg 상자에 배송·포장비 7,400원으로 계산해요.</li>
+            <li>광고비·폐기·반품·부가세는 빠져 있어요.</li>
             <li>출처: aT 공영도매시장 정산정보, 네이버 데이터랩, KAMIS</li>
           </ul>
         </details>

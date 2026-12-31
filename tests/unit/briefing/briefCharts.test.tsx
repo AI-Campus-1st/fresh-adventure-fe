@@ -1,11 +1,11 @@
-// Charts under the three briefing cards: each item's lines and 예상 수익률. Values as delivered.
+// Charts under the three briefing cards: each item's lines and 시세로 계산한 마진율. Values as delivered.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { BriefCharts } from '../../../src/features/briefing/BriefCharts';
 import { BRIEFING_EXAMPLE } from '../../../src/features/briefing/briefingExample';
 import { BriefingZone } from '../../../src/features/briefing/BriefingZone';
-import { assumedText, ExpectedReturnView, perKg, returnRequest, ReturnTable } from '../../../src/features/briefing/ExpectedReturn';
+import { ExpectedReturnView, perKg, returnRequest, ReturnTable } from '../../../src/features/briefing/ExpectedReturn';
 import { GrowthInterestTrend, matchesCard, monthAt, monthByKey, sharedScale, trendOption } from '../../../src/features/briefing/GrowthInterestTrend';
 
 const b = BRIEFING_EXAMPLE.data;
@@ -68,7 +68,7 @@ describe('charts under the cards', () => {
   });
 });
 
-describe('예상 수익률', () => {
+describe('시세로 계산한 마진율 (예시)', () => {
   const price = { wholesale: 1054, retail: 1967 };
 
   it('asks the server with the average prices and the starting costs', () => {
@@ -87,33 +87,37 @@ describe('예상 수익률', () => {
   });
 
   it('shows one number and one sentence, with the prices in the table', () => {
-    const sim = { roi_pct: -2.2, unit_breakdown: { purchase: 1054, commission: 197, delivery: 740, fixed: 0, profit: -24 } };
+    const sim = { net_margin_pct: -1.2, unit_breakdown: { purchase: 1054, commission: 197, delivery: 740, fixed: 0, profit: -24 } };
     const ok = { state: 'ok' as const, sim };
-    const html = renderToStaticMarkup(<ExpectedReturnView s={ok} />).replaceAll('<!-- -->', '');
-    for (const v of ['−2.2%', '1kg당 24원 손해', 'brief-return neg']) expect(html).toContain(v);
+    const html = renderToStaticMarkup(<ExpectedReturnView s={ok} price={price} name="양파" />).replaceAll('<!-- -->', '');
+    for (const v of ['시세로 계산한 마진율', '(예시)', '−1.2%', '1kg당 24원 손해', 'brief-return neg']) expect(html).toContain(v);
     expect(html).not.toContain('1,967원');
     const table = renderToStaticMarkup(<ReturnTable items={[{ id: 'V05', name: '양파', price }]} results={{ V05: ok }} />).replaceAll('<!-- -->', '');
     for (const v of ['양파', '1,967원', '1,054원', '937원', '−24원']) expect(table).toContain(v);
   });
 
-  it('turns a price per piece into 1kg only with a weight, and says it is assumed', () => {
+  it('turns a price per piece into 1kg only with a typed weight', () => {
     const mu = { wholesale: 774, retail: 1847, pieces: 1 };
     expect(perKg(mu, '1.5')).toEqual({ wholesale: 774, retail: 1231 });
     expect(perKg({ ...mu, pieces: 10 }, '0.5')?.retail).toBe(369);
     for (const w of ['', '0', '-1', 'abc', '1.2345']) expect(perKg(mu, w)).toBeNull();
     expect(perKg(price, '')).toBe(price);
-    expect(assumedText({ ...mu, weight: '1' })).toBe('1개 1kg으로 가정');
-    expect(assumedText(price)).toBeUndefined();
+    const empty = renderToStaticMarkup(<ExpectedReturnView s={{ state: 'none' }} price={mu} name="무" />).replaceAll('<!-- -->', '');
+    for (const v of ['마트 평균 1개 1,847원', '무 1개 무게 (kg)', '을 넣으면 계산해요']) expect(empty).toContain(v);
+    expect(empty).not.toContain('%');
+    const sim = { net_margin_pct: -110.9, unit_breakdown: { purchase: 774, commission: 123, delivery: 740, fixed: 0, profit: -406 } };
+    const items = [{ id: 'V03', name: '무', price: mu, weight: '1.5' }];
+    expect(renderToStaticMarkup(<ReturnTable items={items} results={{ V03: { state: 'ok', sim } }} />)).toContain('1개 1.5kg일 때');
   });
 
   it('is neither gain nor loss at 0 won', () => {
-    const sim = { roi_pct: 0, unit_breakdown: { purchase: 1000, commission: 0, delivery: 0, fixed: 0, profit: 0 } };
-    const html = renderToStaticMarkup(<ExpectedReturnView s={{ state: 'ok', sim }} />);
-    expect(html).toContain('brief-return even');
+    const sim = { net_margin_pct: 0, unit_breakdown: { purchase: 1000, commission: 0, delivery: 0, fixed: 0, profit: 0 } };
+    const html = renderToStaticMarkup(<ExpectedReturnView s={{ state: 'ok', sim }} price={price} name="양파" />);
+    expect(html).not.toMatch(/brief-return (pos|neg)/);
     expect(html).toContain('이익도 손해도 없어요');
   });
 
   it('shows no number without a result', () => {
-    for (const state of ['none', 'loading', 'error'] as const) expect(renderToStaticMarkup(<ExpectedReturnView s={{ state }} />)).not.toContain('%');
+    for (const state of ['none', 'loading', 'error'] as const) expect(renderToStaticMarkup(<ExpectedReturnView s={{ state }} price={price} name="양파" />)).not.toContain('%');
   });
 });
