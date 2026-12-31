@@ -1,5 +1,5 @@
 // Report page rules that do not depend on the report's section shape (fe #64, DESIGN §14.6): which items the report
-// is about, the `근거 상태` of each evidence row, the "data refreshed since the report" check, and history labels.
+// is about, the `자료 충실도` of each evidence row, the "data refreshed since the report" check, and history labels.
 // Values are shown as the API returns them; nothing here recomputes an analytical result (CLAUDE.md).
 import { chartEvidence, type EvidenceResponse } from '../../components/charts';
 import { EVIDENCE_LABEL } from '../intel/format';
@@ -17,7 +17,7 @@ import type {
 export const REFRESHED_NOTE = '리포트 작성 뒤 데이터가 갱신됐어요.';
 
 /** Under the evidence table: the status column is today's data, not the report's (fe #64). */
-export const STATUS_NOW_NOTE = '근거 상태는 지금 데이터 기준이에요.';
+export const STATUS_NOW_NOTE = '자료 충실도는 지금 데이터 기준이에요.';
 
 /**
  * Items of a report, in reading order: candidates first (the order the AI gave), then the question's items, then items
@@ -53,9 +53,9 @@ export function indicatorOfEvidence(e: EvidenceEntry): string | null {
 }
 
 /**
- * `근거 상태` cell for one evidence row, from that item's GET /evidence. The same rule as the charts: an MK01 partial
+ * `자료 충실도` cell for one evidence row, from that item's GET /evidence. The same rule as the charts: an MK01 partial
  * that comes only from the low-volume caution is not shown as partial (CHART_INTERFACE §5, main #119 D2), so it reads
- * `충분`, with its `evidence_note` kept for the tooltip. No indicator, or the item's evidence not loaded → null (`—`).
+ * `충분`, with its `evidence_note` kept under it. No indicator, or the item's evidence not loaded → null (`—`).
  */
 export function evidenceStatusCell(e: EvidenceEntry, evidence: EvidenceResponse | null): EvidenceStatusCell | null {
   const indicator = indicatorOfEvidence(e);
@@ -63,10 +63,11 @@ export function evidenceStatusCell(e: EvidenceEntry, evidence: EvidenceResponse 
   const row = evidence.data.rows.find((r) => r.indicator_id === indicator);
   if (!row) return null;
   const badge = chartEvidence(row);
-  // Caution-only MK01 partial reads 충분 but keeps its note (the low-volume sentence) in the tooltip, so the table
-  // does not drop it (김민지 fe #77 review). A plain 충분 row has an empty note.
+  // Caution-only MK01 partial reads 충분 but keeps its note (the low-volume sentence), so the table does not drop it
+  // (김민지 fe #77 review). A plain 충분 row shows the server's `evidence_note` too ("관측 24/24개월"): why it is 충분.
   if (!badge) return { text: EVIDENCE_LABEL.sufficient, note: row.evidence_note || null };
-  const note = badge.status === 'partial' ? badge.note : badge.status === 'sufficient' ? null : (badge.naReason ?? badge.note);
+  const note =
+    badge.status === 'partial' ? badge.note : badge.status === 'sufficient' ? row.evidence_note || null : (badge.naReason ?? badge.note);
   return { text: EVIDENCE_LABEL[badge.status], note: note ?? null };
 }
 

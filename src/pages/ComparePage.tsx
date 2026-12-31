@@ -73,7 +73,7 @@ function gradeCell(c: CandidateData | undefined): Cell {
 
 function evidenceCell(c: CandidateData | undefined): Cell {
   if (!c || c.evidence.state === 'loading') return wait;
-  if (c.evidence.state === 'error') return dash('근거 상태를 불러오지 못했어요');
+  if (c.evidence.state === 'error') return dash('자료 충실도를 불러오지 못했어요');
   const rows = c.evidence.body.data.rows;
   const order: EvidenceStatus[] = ['sufficient', 'partial', 'insufficient', 'not_applicable'];
   const counts = order.map((s) => [s, rows.filter((r) => r.evidence_status === s).length] as const).filter(([, n]) => n > 0);
@@ -144,7 +144,7 @@ export const ROWS: Row[] = [
     },
   },
   { label: '출하 시기', cell: (_c, item) => ({ text: item ? shippingText(item.shipping_season) : '…' }) },
-  { label: '근거 상태', cell: (c) => evidenceCell(c) },
+  { label: '자료 충실도', cell: (c) => evidenceCell(c) },
 ];
 
 /**

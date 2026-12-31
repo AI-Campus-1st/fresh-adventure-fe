@@ -14,7 +14,7 @@ export function EvidenceTable({ rows }: { rows: EvidenceRowFull[] }) {
         <thead>
           <tr>
             <th scope="col">지표</th>
-            <th scope="col">근거 상태</th>
+            <th scope="col">자료 충실도</th>
             <th scope="col" className="num">
               커버리지
             </th>
