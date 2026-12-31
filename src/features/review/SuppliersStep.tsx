@@ -3,7 +3,7 @@
 // 목록은 be #43 모양의 목업 응답이에요. 목표 원가와 차이·지역·MOQ·30일 넘음은 be #43에 없어 목업이 붙여요.
 import { useState } from 'react';
 import { toHash } from '../../app/router';
-import { addPick, ASK_TERMS, MAX_PICKS, useFlow, usePlan, useSims, useSuppliers, type Pick } from './flow';
+import { addPick, ASK_TERMS, listedDay, MAX_PICKS, useFlow, usePlan, useSims, useSuppliers, type Pick } from './flow';
 import { goLogin, useLogin } from '../auth/login';
 import { num, unitWord, won } from './labels';
 import { josa } from '../briefing/format';
@@ -17,7 +17,6 @@ export interface FlowProps {
   target: string;
 }
 
-const day = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${num(Math.abs(v))}원`;
 
 export function Baseline({ itemId, draft, promo, target }: Omit<FlowProps, 'itemName'>) {
@@ -84,6 +83,9 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
   const full = flow.picks.length >= MAX_PICKS;
 
   const rows = (list?.data.suppliers ?? []).filter((r) => !onlyWithin || r.within);
+  // 실제 목록(be #43)에는 MOQ·30일 넘음이 없어요: 값이 있을 때만 칸과 안내를 둬요(fe #96 민지 3번, 예시 모드에는 있어요).
+  const hasMoq = rows.some((r) => r.moq);
+  const hasStale = rows.some((r) => r.stale);
   const known = flow.picks.filter((p) => p.price !== null);
   const unknown = flow.picks.filter((p) => p.price === null);
   const ask = (name: string) =>
@@ -110,7 +112,7 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
         {!loggedIn && (
           <div className="ask-answer">
             <p>
-              공급사 <b>{list?.data.supplier_count ?? 0}곳</b> · 공급사 이름 · 등록 단가 · 최소 주문은 로그인하면 보여요.
+              공급사 <b>{list?.data.supplier_count ?? 0}곳</b> · 공급사 이름과 등록 단가는 로그인하면 보여요.
             </p>
             <button type="button" className="btn primary ask-answer__more" onClick={() => goLogin('supplier')}>
               로그인하고 공급사 보기
@@ -127,7 +129,7 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
                 <th>등록 단가 (1{u} 환산)</th>
                 <th>목표 원가와 차이</th>
                 <th>판매 단위</th>
-                <th>MOQ</th>
+                {hasMoq && <th>MOQ</th>}
                 <th>등록일</th>
               </tr>
             </thead>
@@ -176,9 +178,9 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
                     <td>{r.unit_price !== null ? won(r.unit_price) : <span className="ts-muted">단가 모름</span>}</td>
                     <td className={r.price_gap == null ? '' : r.price_gap > 0 ? 'over' : 'under'}>{r.price_gap == null ? '—' : signed(r.price_gap)}</td>
                     <td>{r.pack_kg ? `${num(r.pack_kg)}kg 상자` : '—'}</td>
-                    <td>{r.moq ? `${num(r.moq)}${u}` : '—'}</td>
+                    {hasMoq && <td>{r.moq ? `${num(r.moq)}${u}` : '—'}</td>}
                     <td>
-                      {day(r.last_listed_on)}
+                      {listedDay(r.last_listed_on)}
                       {r.stale && <span className="fl-pill">30일 넘음</span>}
                     </td>
                   </tr>
@@ -224,8 +226,7 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
         ))}
         <p className="ts-muted">
           등록 단가는 공급사가 올린 <b>판매 희망가</b>예요. 실제 거래가나 견적이 아니라서, 목표 원가보다 높아도 협상 여지가 있고 낮아도 그 값에 산다는 뜻은
-          아니에요. 순서는 최근 등록순이고 <b>추천 순위가 아니에요</b>. ✓는 [이 등록 단가로 비교]를 누른 곳이에요 (자동으로 넣지 않아요). 30일 넘은 등록은
-          흐리게 보여요.
+          아니에요. 순서는 최근 등록순이고 <b>추천 순위가 아니에요</b>. ✓는 [이 등록 단가로 비교]를 누른 곳이에요 (자동으로 넣지 않아요).{hasStale ? ' 30일 넘은 등록은 흐리게 보여요.' : ''}
         </p>
         {adding ? (
           <form

@@ -1,6 +1,6 @@
 // 시연·화면 사진용 `?seed=1`(주소에 붙였을 때만 실행): 둘러보기·화면 사진용 예시 데이터(도입 검토 기록·요청·견적)를 이 브라우저에 채워요. 업체 이름은 가짜 예시예요.
 // 결과 숫자는 지어내지 않고 서버 계산(POST /v1/simulations)으로 받아 넣어요.
-import { accountKey, refreshLogin } from '../features/auth/login';
+import { accountKey, accountPrefix, refreshLogin } from '../features/auth/login';
 import { apiPost } from '../services/api/client';
 import type { SimulationBody } from '../services/api/simulationTypes';
 import type { Flow, Pick, Quote } from '../features/review/flow';
@@ -69,9 +69,10 @@ const RECS: RecAsk[] = [
 
 export async function seedIfAsked() {
   if (!new URLSearchParams(window.location.search).has('seed')) return;
+  // 흐름·기록·즐겨찾기는 계정마다 따로라, 지금 로그인한 계정 칸에 넣어요(로그인 전이면 로그인 전 칸).
+  await refreshLogin();
   for (const k of Object.keys(localStorage)) if (k.startsWith('fa.review.')) localStorage.removeItem(k);
-  for (const [id, f] of Object.entries(FLOWS)) localStorage.setItem(`fa.review.flow.${id}`, JSON.stringify(f));
-  localStorage.setItem('fa.mock.login', '1');
+  for (const [id, f] of Object.entries(FLOWS)) localStorage.setItem(`${accountPrefix('fa.review.flow.')}${id}`, JSON.stringify(f));
   localStorage.setItem('fa.demo', '1'); // 시연 모드: 받은 견적함 예시 회신을 이 브라우저에서만 켜요
   const byItem: Record<string, SavedRecord[]> = {};
   for (const r of RECS) {
@@ -98,9 +99,7 @@ export async function seedIfAsked() {
     localStorage.setItem(`fa.review.draft.${r.itemId}`, JSON.stringify(d));
     localStorage.setItem(`fa.review.target.${r.itemId}`, r.target);
   }
-  for (const [id, list] of Object.entries(byItem)) localStorage.setItem(`fa.review.records.${id}`, JSON.stringify(list));
-  // 즐겨찾기는 계정마다 따로라, 지금 로그인한 계정 칸에 넣어요(로그인 전이면 로그인 전 칸).
-  await refreshLogin();
+  for (const [id, list] of Object.entries(byItem)) localStorage.setItem(`${accountPrefix('fa.review.records.')}${id}`, JSON.stringify(list));
   localStorage.setItem(accountKey('fa.review.fav'), JSON.stringify(['F01']));
   const u = new URL(window.location.href);
   u.searchParams.delete('seed');

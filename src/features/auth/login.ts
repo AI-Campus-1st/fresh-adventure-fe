@@ -10,7 +10,8 @@ const WHY = 'fa.login.why';
 export type LoginWhy = 'menu' | 'keep' | 'supplier' | 'save';
 export const LOGIN_WHY: Record<LoginWhy, string> = {
   menu: '로그인하면 이런 걸 더 쓸 수 있어요. 로그인하면 보던 화면으로 바로 돌아가요.',
-  keep: '로그인하면 질문 기록과 즐겨찾기가 계정에 남아요. 다음에 와도 그대로 열 수 있어요. 로그인하면 보던 화면으로 바로 돌아가요.',
+  // 기록 목록·즐겨찾기는 서버가 아니라 이 브라우저에 계정별로 남아요(fe #94 선진 리뷰 12/31 2번): 다른 PC에서는 안 보여요.
+  keep: '로그인하면 즐겨찾기와 도입 검토 기록이 이 브라우저에 계정별로 남아요. 다음에 와도 그대로 열 수 있어요. 로그인하면 보던 화면으로 바로 돌아가요.',
   supplier: '공급사 이름과 등록가는 로그인하면 보여요. 로그인하면 보던 화면으로 바로 돌아가요.',
   save: '도입 검토 저장과 다시 검토는 로그인하면 쓸 수 있어요. 로그인하면 보던 화면으로 바로 돌아가요.',
 };
@@ -73,6 +74,12 @@ export const useLogin = () => useAccount().logged_in;
  * 이 브라우저에 남기는 값을 계정마다 나눌 때 쓰는 저장 키예요(즐겨찾기, #202 한승님 요청 12/31).
  * 로그인하면 `{base}:{login_id}`, 로그인 전이면 `base` 그대로예요(로그인 전에 남긴 것은 로그인한 계정으로 옮기지 않아요).
  */
+/**
+ * 품목마다 키가 하나씩인 값(도입 검토 흐름 `fa.review.flow.{품목}`, 기록 `fa.review.records.{품목}`)을 계정마다 나눌 때 쓰는 앞부분이에요.
+ * 로그인하면 `fa.review.flow@{login_id}.`, 로그인 전이면 `fa.review.flow.` 그대로예요. 앞부분으로 찾아도 서로 섞이지 않아요.
+ * 로그아웃하면 앞 계정이 고른 공급사·기록이 보이지 않아요(fe #94 선진·민지 리뷰 12/31).
+ */
+export const accountPrefix = (base: string): string => (state.login_id ? `${base.replace(/\.$/, '')}@${state.login_id}.` : base);
 export const accountKey = (base: string): string => (state.login_id ? `${base}:${state.login_id}` : base);
 
 /** `POST /v1/auth/login`. 틀리면 401 `invalid_credentials`, 너무 자주면 429 `rate_limited`(ApiError로 던져요). */

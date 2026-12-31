@@ -4,7 +4,7 @@ import type { CostName, InputName, ReviewPoint, Simulation } from '../../service
 export const INPUT_LABEL: Record<InputName, string> = {
   selling_price: '판매가',
   purchase_price: '매입가',
-  quantity: '예상 판매량',
+  quantity: '초도 물량', // 처음 살 양(main #202 12/31 민지·한승·혜인): ①~⑤ 화면과 같은 이름
   fixed_cost: '고정비',
 };
 

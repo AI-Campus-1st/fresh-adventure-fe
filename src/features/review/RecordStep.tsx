@@ -8,7 +8,7 @@ import { priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, sourceOf, useFlow, usePla
 import { num, pct, unitWord, won, wonMan } from './labels';
 import type { FlowProps } from './SuppliersStep';
 import { toAssumptions } from './useSimulation';
-import { goLogin, refreshLogin, useLogin } from '../auth/login';
+import { accountPrefix, goLogin, refreshLogin, useLogin } from '../auth/login';
 import { seoulDate } from '../report/reportLogic';
 
 type Decision = 'adopt' | 'hold' | 'drop';
@@ -41,7 +41,7 @@ export interface SavedRecord {
   orderAmount?: number | null;
   maxPurchase?: number | null;
 }
-const recKey = (id: string) => `fa.review.records.${id}`;
+const recKey = (id: string) => `${accountPrefix('fa.review.records.')}${id}`; // 계정마다 따로
 export function loadRecords(itemId: string): SavedRecord[] {
   try {
     return JSON.parse(localStorage.getItem(recKey(itemId)) ?? '[]') as SavedRecord[];
@@ -114,7 +114,7 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
         void refreshLogin();
         return goLogin('save');
       }
-      setSaved(`저장하지 못했어요. ${String(e)}`);
+      setSaved(`저장하지 못했어요. ${e instanceof Error ? e.message : String(e)}`); // "ApiError:" 없이 서버 문구만(민지 리뷰 12/31 3번)
     }
   };
 

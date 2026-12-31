@@ -8,7 +8,7 @@ import { AskAnswer, AskNext, useStartReport } from '../features/ask/AskNext';
 import { useOpenItems } from '../features/ask/openItems';
 import { clearAsk, setAsk, useAsk } from '../features/ask/askState';
 import { goLogin, useLogin } from '../features/auth/login';
-import { useSuppliers } from '../features/review/flow';
+import { listedDay, SUPPLIER_SOURCE, supplierCounts, useSuppliers } from '../features/review/flow';
 import type { Focus } from '../features/ask/askPlan';
 import { ReportFocus } from '../features/memo/ReportFocus';
 import { NextSplit } from '../components/common/NextSplit';
@@ -151,9 +151,11 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
   const cands = loadCandidates();
   const showBack = ask.back && cands.length > 1;
   const supRows = sup?.data.suppliers ?? [];
-  const byType = Object.entries(
-    supRows.reduce<Record<string, number>>((a, r) => ((a[r.supplier_type] = (a[r.supplier_type] ?? 0) + 1), a), {}),
-  );
+  // 로그인 전에는 서버가 목록을 비워 보내요(be #46): 업체 수는 supplier_count·type_counts로(fe #96 민지 1번).
+  const { count: supCount, byType } = supplierCounts(sup?.data);
+  const supLocked = !loggedIn || !!sup?.data.locked;
+  const hasMoq = supRows.some((r) => r.moq); // 실제 목록(be #43)에는 최소 주문이 없어요: 값이 있을 때만 칸을 둬요(fe #96 3번)
+  const hasStale = supRows.some((r) => r.stale);
   const ship = shippingText(item?.shipping_season ?? null);
   const onsetWeek = onset.state === 'ok' ? onset.body.data.onset_week : null;
   function focusAnswer(): string {
@@ -168,11 +170,11 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
       case 'season':
         return `${nm} 출하 시기가 ${ship}이고, ${onsetWeek ? `예년엔 ${onsetWeek}주차부터 관심이 오르기 시작해요.` : '관심이 오르기 시작하는 주는 계산되지 않았어요.'} 들일지는 판매가와 매입가로 따져 봐요.`;
       case 'supplier':
-        return supRows.length
-          ? loggedIn
-            ? `온라인도매시장에 ${name}${josa(name, '을', '를')} 올린 공급사 목록이에요 (예시 데이터, 최근 등록순). 등록가는 판매 희망가라 실제 거래가가 아니에요. 고르는 건 직접 해요.`
-            : `${name}${josa(name, '을', '를')} 올린 공급사는 ${supRows.length}곳이에요 (예시 데이터). 공급사 이름과 등록가는 로그인하면 보여요.`
-          : `${nm} 공급사 목록 예시는 아직 없어요.`;
+        return supCount
+          ? !supLocked
+            ? `온라인도매시장에 ${name}${josa(name, '을', '를')} 올린 공급사 ${supCount}곳이에요 (최근 등록순). 등록가는 판매 희망가라 실제 거래가가 아니에요. 고르는 건 직접 해요.`
+            : `${name}${josa(name, '을', '를')} 온라인도매시장에 올린 공급사는 ${supCount}곳이에요. 공급사 이름과 등록가는 로그인하면 보여요.`
+          : `${nm} 온라인도매시장에 올린 공급사가 없어요.`;
       default:
         return `${summary.length ? sentence() : ''} 궁금한 부분(가격·시기·관심)을 물으면 그 부분으로 바로 가요.`;
     }
@@ -188,7 +190,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
       case 'season':
         return '출하: KAMIS·도매시장 정산 · 관심 시작 주: NAVER 데이터랩 여러 해 평균';
       case 'supplier':
-        return '공급사 목록: 온라인도매시장 등록 (예시 데이터) · 등록가 ≠ 거래가';
+        return `공급사 목록: ${SUPPLIER_SOURCE} · 등록가 ≠ 거래가`;
       default:
         return dataMonth ? `데이터 기준월 ${dataMonth}` : '';
     }
@@ -324,10 +326,12 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
 
       <Section id="sec-supplier" title="공급사" icon="package.png">
         <div id="ask-supplier" className={fx('supplier')}>
-          <p className="small muted">온라인도매시장 등록 공급사 · 최근 등록순 · 예시 데이터</p>
-          {!supRows.length ? (
-            <Pending>이 품목의 공급사 목록은 아직 없어요.</Pending>
-          ) : loggedIn ? (
+          <p className="small muted">{SUPPLIER_SOURCE} · 최근 등록순</p>
+          {!sup ? (
+            <Pending>공급사 목록을 불러오는 중이에요.</Pending>
+          ) : !supCount ? (
+            <Pending>온라인도매시장에 이 품목을 올린 공급사가 없어요.</Pending>
+          ) : !supLocked ? (
             <>
               <div className="table-wrap">
                 <table className="data-table">
@@ -339,7 +343,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
                         등록가 (1kg 환산)
                       </th>
                       <th scope="col">판매 단위</th>
-                      <th scope="col">최소 주문</th>
+                      {hasMoq && <th scope="col">최소 주문</th>}
                       <th scope="col">등록일</th>
                     </tr>
                   </thead>
@@ -353,27 +357,27 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
                         </td>
                         <td className="num">{r.unit_price != null ? `${r.unit_price.toLocaleString('ko-KR')}원` : '단가 모름'}</td>
                         <td>{r.pack_kg ? `${r.pack_kg}kg 상자` : '—'}</td>
-                        <td>{r.moq ? `${r.moq}kg` : '—'}</td>
-                        <td>{`${Number(r.last_listed_on.slice(5, 7))}/${Number(r.last_listed_on.slice(8, 10))}`}</td>
+                        {hasMoq && <td>{r.moq ? `${r.moq}kg` : '—'}</td>}
+                        <td>{listedDay(r.last_listed_on)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <p className="small muted">등록가는 공급사가 올린 판매 희망가예요. 실제 거래가나 견적이 아니에요. 30일 넘은 등록은 흐리게 보여요.</p>
+              <p className="small muted">등록가는 공급사가 올린 판매 희망가예요. 실제 거래가나 견적이 아니에요.{hasStale ? ' 30일 넘은 등록은 흐리게 보여요.' : ''}</p>
             </>
           ) : (
             <div className="ask-lock">
               <div className="ask-lock__blur table-wrap" aria-hidden="true">
                 <table className="data-table">
                   <tbody>
-                    {supRows.map((r) => (
-                      <tr key={r.supplier_id}>
+                    {/* 로그인 전에는 목록이 비어 와서 자리만 그려요(이름·가격은 서버가 보내지 않아요) */}
+                    {Array.from({ length: Math.min(supCount, 6) }, (_, i) => (
+                      <tr key={i}>
                         <th>공급사 이름</th>
-                        <td>{r.supplier_type}</td>
+                        <td>구분</td>
                         <td>00,000원</td>
                         <td>상자</td>
-                        <td>00kg</td>
                       </tr>
                     ))}
                   </tbody>
@@ -382,9 +386,10 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
               <div className="ask-lock__over">
                 <div className="ask-answer">
                   <p>
-                    {name}{josa(name, '을', '를')} 올린 공급사 <b>{supRows.length}곳</b> · {byType.map(([t, n]) => `${t} ${n}`).join(' · ')}
+                    {name}{josa(name, '을', '를')} 올린 공급사 <b>{supCount}곳</b>
+                    {byType.length ? ` · ${byType.map(([t, n]) => `${t} ${n}`).join(' · ')}` : ''}
                   </p>
-                  <span className="small muted">공급사 이름 · 등록가 · 최소 주문은 로그인하면 보여요.</span>
+                  <span className="small muted">공급사 이름과 등록가는 로그인하면 보여요.</span>
                   <button type="button" className="btn primary ask-answer__more" onClick={() => goLogin('supplier')}>
                     로그인하고 공급사 보기
                   </button>

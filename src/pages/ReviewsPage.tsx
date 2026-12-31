@@ -37,7 +37,7 @@ function resultLine(r: RecordVersion): string {
 function LoginBox() {
   return (
     <section className="fl-box">
-      <p className="ts-muted">도입 검토 기록은 로그인하면 볼 수 있어요. 저장한 입력값·결과·의견이 계정에 남아요.</p>
+      <p className="ts-muted">도입 검토 기록은 로그인하면 볼 수 있어요. 저장한 입력값·결과·의견이 이 브라우저에 계정별로 남아요.</p>
       <button type="button" className="btn primary fl-self" onClick={() => goLogin('keep')}>
         로그인
       </button>

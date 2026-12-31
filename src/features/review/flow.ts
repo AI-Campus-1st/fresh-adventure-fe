@@ -2,7 +2,7 @@
 // 숫자 계산은 하지 않아요: 공급사별 마진·차이·손익분기는 POST /v1/simulations를 공급사마다 불러 받아요(useSims).
 import { useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost } from '../../services/api/client';
-import { refreshLogin, useLogin } from '../auth/login';
+import { accountPrefix, refreshLogin, useAccount, useLogin } from '../auth/login';
 import type { Simulation, SimulationBody, TargetPlan, TargetPlanBody } from '../../services/api/simulationTypes';
 import { toAssumptions, type Draft } from './useSimulation';
 
@@ -58,7 +58,8 @@ export interface Flow {
 }
 
 const EMPTY: Flow = { picks: [], requested: [], quotes: {}, alt: null, detail: null };
-const key = (id: string) => `fa.review.flow.${id}`;
+// 계정마다 따로예요(accountPrefix): 로그아웃하거나 다른 계정으로 바꾸면 앞 계정이 고른 공급사가 보이지 않아요.
+const key = (id: string) => `${accountPrefix('fa.review.flow.')}${id}`;
 const EVT = 'fa-flow';
 
 function load(itemId: string): Flow {
@@ -75,12 +76,13 @@ export const loadFlowOf = (itemId: string): Flow => load(itemId);
 
 export function useFlow(itemId: string) {
   const [flow, setFlow] = useState<Flow>(() => load(itemId));
+  const loginId = useAccount().login_id; // 로그인·로그아웃하면 그 계정의 흐름으로 다시 읽어요
   useEffect(() => {
     setFlow(load(itemId));
     const on = () => setFlow(load(itemId));
     window.addEventListener(EVT, on);
     return () => window.removeEventListener(EVT, on);
-  }, [itemId]);
+  }, [itemId, loginId]);
   const change = (fn: (f: Flow) => Flow) => {
     const next = fn(load(itemId));
     try {
@@ -122,7 +124,7 @@ export function usePlan(itemId: string, draft: Draft, promo: string, target: str
     const ctrl = new AbortController();
     apiPost<TargetPlanBody>('/simulations/target-plan', JSON.parse(body), { signal: ctrl.signal })
       .then((b) => setGot({ body, plan: b.data, err: null }))
-      .catch((e: unknown) => !ctrl.signal.aborted && setGot({ body, plan: null, err: String(e) }));
+      .catch((e: unknown) => !ctrl.signal.aborted && setGot({ body, plan: null, err: e instanceof Error ? e.message : String(e) }));
     return () => ctrl.abort();
   }, [body]);
   const cur = got?.body === body ? got : null;
@@ -148,14 +150,17 @@ export interface SimAsk {
  * '배송비·포장비 별도', '배송비/포장비 별도', '배송비, 부가세 별도', '택배비 착불', '배송비 상자당 3,000원 별도' → 별도.
  * '배송비 포함 / 부가세 별도', '부가세 별도, 배송비 포함' → 아님.
  */
-const SHIP_WORD = /배송비|택배비|운임|운송비|물류비/g;
+const SHIP_WORD = /배송비|배송료|택배비|택배료|운임|운송비|물류비/g;
 // '무료'는 포함처럼 별도가 아니에요(12/31 혜인): '배송비 무료' → 아님. '배송비 별도, 3만 원 이상 무료'는 앞의 '별도'가 먼저라 별도.
 // '포함 안 됨'·'포함되지 않음'은 미포함이에요(민지 리뷰 12/31 11:11 2번): 부정이 붙은 '포함'을 맨 '포함'보다 먼저 봐요.
 const SHIP_STATE = /미포함|불포함|포함\s*(?:안|않|되지\s*않|하지\s*않|아님|X|x)|포함|무료|별도|착불/;
 // '배송비 없음'은 별도가 아니에요(같은 리뷰). '없음'은 다른 조건에도 흔해서('반품 없음') 배송비 말 바로 뒤에 올 때만 봐요.
 const SHIP_NONE = /^\s*[:은는이가]?\s*(?:없|0원)/;
+// 그냥 '배송'은 '당일 배송', '무료배송'처럼 비용이 아닌 말에도 흔해서, 바로 뒤에 별도·착불 같은 말이 붙을 때만 별도로 봐요(선진 리뷰 12/31 4번).
+const SHIP_BARE = /(?<!무료\s?)배송\s*(?:별도|미포함|불포함|착불|포함\s*(?:안|않|되지\s*않|하지\s*않|아님))/;
 export const shipExtra = (terms?: string | null): boolean => {
   if (!terms) return false;
+  if (SHIP_BARE.test(terms)) return true;
   for (const m of terms.matchAll(SHIP_WORD)) {
     const rest = terms.slice((m.index ?? 0) + m[0].length);
     if (SHIP_NONE.test(rest)) continue;
@@ -251,7 +256,21 @@ export interface SupplierList {
   within_count: number | null;
   /** 로그인 전이면 true: 업체 수만 오고 `suppliers`는 비어 있어요(be #46). */
   locked?: boolean;
+  /** 구분별 업체 수 (be #46, 로그인 전에도 와요). */
+  type_counts?: Record<string, number>;
   suppliers: SupplierRow[];
+}
+
+/** 공급사 목록 출처 (DATA_SPEC 0.8 §4.7, fe #96 민지 12/31): 실제 데이터라 '예시 데이터'라고 적지 않아요. */
+export const SUPPLIER_SOURCE = 'aT 온라인도매시장 상품정보 · 2025-07-31~2026-07-31 등록분';
+/** 등록일에 해를 넣어요: 2025년 등록이 '9/24'로만 보이면 최근 등록처럼 읽혀요(fe #96 민지 4번). '2025.9.24' */
+export const listedDay = (d: string): string => `${d.slice(0, 4)}.${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
+/** 업체 수와 구분별 수: 로그인 전에는 목록이 비어 있어서 서버가 주는 수(`supplier_count`·`type_counts`)를 써요(fe #96 민지 1번). */
+export function supplierCounts(d: SupplierList | undefined): { count: number; byType: Array<[string, number]> } {
+  if (!d) return { count: 0, byType: [] };
+  const fromRows = d.suppliers.reduce<Record<string, number>>((a, r) => ((a[r.supplier_type] = (a[r.supplier_type] ?? 0) + 1), a), {});
+  const types = d.type_counts ?? fromRows;
+  return { count: d.supplier_count ?? d.suppliers.length, byType: Object.entries(types).filter(([, n]) => n > 0) };
 }
 
 export function useSuppliers(itemId: string, maxPrice: number | null) {

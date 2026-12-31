@@ -5,6 +5,9 @@ import { BrandHelmet } from '../layouts/BrandHelmet';
 import { backFromLogin, logIn } from '../features/auth/login';
 import { ApiError } from '../services/api/client';
 
+/** 가입 API(#202 12/31 제안, 한승님 답 대기)가 들어오면 true로: 그전에는 가입 화면이 계정을 만들지 못해서 링크를 숨겨요(fe #94 선진 리뷰 12/31 5번). */
+const SIGNUP_READY = false;
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginPage() {
@@ -193,12 +196,14 @@ export function LoginPage() {
                 <button type="button" className="btn primary" onClick={() => void login()} disabled={busy}>
                   {busy ? '로그인하는 중…' : '로그인'}
                 </button>
+                {SIGNUP_READY && (
                 <p className="login-switch">
                   계정이 없나요?{' '}
                   <button type="button" className="as-link" onClick={() => switchTo('signup')}>
                     회원가입
                   </button>
                 </p>
+                )}
               </>
             ) : (
               <>
