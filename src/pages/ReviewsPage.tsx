@@ -6,7 +6,7 @@ import { PageHead } from '../components/common/PageHead';
 import { SearchPill } from '../components/common/SearchPill';
 import { EmptyScene } from '../components/common/EmptyScene';
 import { GemButton } from '../features/favorites/GemButton';
-import { goLogin, useLogin } from '../features/auth/mockLogin';
+import { goLogin, useLogin } from '../features/auth/login';
 import { DECISION_LABEL, findRecord, readAllRecords, recordId, useReviewFavs, type RecordVersion } from '../features/records/reviewRecords';
 import { num, pct, unitWord, won, wonMan } from '../features/review/labels';
 import { loadFlowOf } from '../features/review/flow';

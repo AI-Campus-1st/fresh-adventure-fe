@@ -10,7 +10,7 @@ import type { Route } from '../app/router';
 import { toHash } from '../app/router';
 import { convOpen, entryHolds, type Conversation } from './conversations';
 import { useConversations, useRowDetails } from './useConversations';
-import { useLogin } from '../features/auth/mockLogin';
+import { useLogin } from '../features/auth/login';
 import { DECISION_LABEL, readAllRecords, type ItemRecords } from '../features/records/reviewRecords';
 import { useApi } from '../hooks/useApi';
 import type { ItemsBody } from '../services/api/intelTypes';

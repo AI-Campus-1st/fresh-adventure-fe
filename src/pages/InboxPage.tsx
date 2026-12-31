@@ -6,7 +6,7 @@ import { PASTE_KEY, type PasteHandoff } from '../features/review/RequestStep';
 import { toHash } from '../app/router';
 import { PageHead } from '../components/common/PageHead';
 import { EmptyScene } from '../components/common/EmptyScene';
-import { goLogin, useLogin } from '../features/auth/mockLogin';
+import { goLogin, useLogin } from '../features/auth/login';
 import { readInbox } from '../features/records/reviewRecords';
 import { startTour, TOUR_ITEM } from '../features/tour/TourBar';
 import { unitWord, won } from '../features/review/labels';

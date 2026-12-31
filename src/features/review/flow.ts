@@ -2,6 +2,7 @@
 // 숫자 계산은 하지 않아요: 공급사별 마진·차이·손익분기는 POST /v1/simulations를 공급사마다 불러 받아요(useSims).
 import { useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost } from '../../services/api/client';
+import { refreshLogin, useLogin } from '../auth/login';
 import type { Simulation, SimulationBody, TargetPlan, TargetPlanBody } from '../../services/api/simulationTypes';
 import { toAssumptions, type Draft } from './useSimulation';
 
@@ -243,19 +244,25 @@ export interface SupplierList {
   supplier_count: number;
   priced_count: number;
   within_count: number | null;
+  /** 로그인 전이면 true: 업체 수만 오고 `suppliers`는 비어 있어요(be #46). */
+  locked?: boolean;
   suppliers: SupplierRow[];
 }
 
 export function useSuppliers(itemId: string, maxPrice: number | null) {
   const [list, setList] = useState<{ data: SupplierList; notes: string[] } | null>(null);
+  const loggedIn = useLogin(); // 로그인·로그아웃하면 다시 불러요
   useEffect(() => {
     const ctrl = new AbortController();
     const q = maxPrice === null ? '' : `?max_price=${maxPrice}`;
     apiGet<{ data: SupplierList; meta: { notes: string[] } }>(`/items/${encodeURIComponent(itemId)}/suppliers${q}`, { signal: ctrl.signal })
-      .then((b) => setList({ data: b.data, notes: b.meta.notes }))
+      .then((b) => {
+        setList({ data: b.data, notes: b.meta.notes });
+        if (loggedIn && b.data.locked) void refreshLogin(); // 화면은 로그인인데 서버는 아니라고 하면(로그인 만료) 다시 물어요
+      })
       .catch(() => !ctrl.signal.aborted && setList(null));
     return () => ctrl.abort();
-  }, [itemId, maxPrice]);
+  }, [itemId, maxPrice, loggedIn]);
   return list;
 }
 
@@ -267,6 +274,10 @@ export function useSuppliers(itemId: string, maxPrice: number | null) {
 export async function openMail(itemId: string, supplierName: string, subject: string, text: string): Promise<string | null> {
   try {
     const list = await apiGet<{ data: SupplierList }>(`/items/${encodeURIComponent(itemId)}/suppliers`);
+    if (list.data.locked) {
+      void refreshLogin();
+      return '로그인이 끝나서 메일을 열지 않았어요. 다시 로그인해 주세요.';
+    }
     const same = list.data.suppliers.filter((r) => r.supplier_name === supplierName);
     if (same.length === 0) return '지금 공급사 목록에 이 이름이 없어서 메일을 열지 않았어요. ②에서 다시 골라 주세요.';
     if (same.length > 1) return '같은 이름의 공급사가 여럿이라 어느 곳인지 알 수 없어 메일을 열지 않았어요.';

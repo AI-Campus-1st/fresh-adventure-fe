@@ -1,14 +1,16 @@
-// 로그인 화면 (캔버스 시안 Ask `isLogin`). 발표용 시연 계정을 하나 둬요(#202 §5).
-// 12/31 혜인: 아이디 → 이메일, 가입 화면은 시연용으로만 (#202 §5 '가입 화면 없음'과 달라 팀 공유 필요).
-// 목업: 이메일·비밀번호를 서버에 보내지도, 저장하지도 않고 칸이 채워졌는지만 봐요.
+// 로그인 화면 (캔버스 시안 Ask `isLogin`). 로그인은 be `POST /v1/auth/login`(be #44)에 붙어요: 아이디는 `demo` 같은 영어 아이디예요.
+// 가입: 가입 API를 만들자고 #202에 제안했어요(12/31 혜인, 닉네임·이메일, 인증 없음). 서버가 생기기 전까지 가입 화면은 계정을 만들지 않아요.
 import { useState } from 'react';
 import { BrandHelmet } from '../layouts/BrandHelmet';
-import { backFromLogin, setLogin } from '../features/auth/mockLogin';
+import { backFromLogin, logIn } from '../features/auth/login';
+import { ApiError } from '../services/api/client';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [loginId, setLoginId] = useState('');
+  const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [name, setName] = useState('');
@@ -32,15 +34,20 @@ export function LoginPage() {
     setErr('');
   };
   const clear = () => setErr('');
-  const enter = () => {
-    setLogin(true);
-    backFromLogin();
-  };
-  const login = (demo: boolean) => {
-    if (demo) return enter();
-    if (!email.trim() || !pw) return setErr('이메일과 비밀번호를 넣어 주세요.');
-    if (!EMAIL_RE.test(email.trim())) return setErr('이메일 형식을 확인해 주세요.');
-    enter();
+  const login = async () => {
+    if (busy) return;
+    if (!loginId.trim() || !pw) return setErr('아이디와 비밀번호를 넣어 주세요.');
+    setBusy(true);
+    try {
+      await logIn(loginId, pw);
+      setPw('');
+      backFromLogin();
+    } catch (e) {
+      // 401·429는 서버 문구 그대로("아이디나 비밀번호가 맞지 않아요." 등). 그 밖에는 서버에 닿지 못한 거예요.
+      setErr(e instanceof ApiError && (e.status === 401 || e.status === 429) ? e.message : '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    } finally {
+      setBusy(false);
+    }
   };
   const signup = () => {
     if (!email.trim() || !name.trim() || !pw || !pw2) return setErr('모든 칸을 채워 주세요.');
@@ -49,7 +56,7 @@ export function LoginPage() {
     if (pw !== pw2) return setErr('비밀번호가 서로 달라요.');
     if (!verified) return setErr('이메일 인증을 마쳐 주세요.');
     if (!agree) return setErr('개인정보 수집·이용에 동의해 주세요.');
-    enter();
+    setErr('가입은 서버가 준비되면 열려요. 지금은 팀이 만든 계정으로 로그인해 주세요.');
   };
   const switchTo = (m: 'login' | 'signup') => {
     setMode(m);
@@ -74,6 +81,21 @@ export function LoginPage() {
           </b>
         </div>
             {mode === 'signup' && <h1 className="login-title">회원가입</h1>}
+            {mode === 'login' && (
+              <label>
+                아이디
+                <input
+                  value={loginId}
+                  onChange={(e) => (setLoginId(e.target.value), clear())}
+                  onKeyDown={(e) => e.key === 'Enter' && void login()}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="demo"
+                />
+              </label>
+            )}
+            {mode === 'signup' && (
             <label>
               이메일
               <span className="login-row">
@@ -81,9 +103,9 @@ export function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => (setEmail(e.target.value), setSent(false), setVerified(false), clear())}
-                  autoComplete={mode === 'login' ? 'username' : 'email'}
+                  autoComplete="email"
                   placeholder="name@company.com"
-                  readOnly={mode === 'signup' && verified}
+                  readOnly={verified}
                 />
                 {mode === 'signup' && (
                   <button type="button" className="btn" onClick={sendCode} disabled={verified}>
@@ -92,6 +114,7 @@ export function LoginPage() {
                 )}
               </span>
             </label>
+            )}
             {mode === 'signup' && sent && !verified && (
               <label>
                 인증 코드
@@ -138,7 +161,7 @@ export function LoginPage() {
                 type="password"
                 value={pw}
                 onChange={(e) => (setPw(e.target.value), clear())}
-                onKeyDown={(e) => mode === 'login' && e.key === 'Enter' && login(false)}
+                onKeyDown={(e) => mode === 'login' && e.key === 'Enter' && void login()}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 placeholder={mode === 'signup' ? '8자 이상' : undefined}
               />
@@ -167,11 +190,8 @@ export function LoginPage() {
             )}
             {mode === 'login' ? (
               <>
-                <button type="button" className="btn primary" onClick={() => login(false)}>
-                  로그인
-                </button>
-                <button type="button" className="btn" onClick={() => login(true)}>
-                  시연용 계정으로 들어가기
+                <button type="button" className="btn primary" onClick={() => void login()} disabled={busy}>
+                  {busy ? '로그인하는 중…' : '로그인'}
                 </button>
                 <p className="login-switch">
                   계정이 없나요?{' '}

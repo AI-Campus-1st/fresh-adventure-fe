@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { toHash } from '../../app/router';
 import { addPick, ASK_TERMS, MAX_PICKS, useFlow, usePlan, useSims, useSuppliers, type Pick } from './flow';
-import { goLogin, useLogin } from '../auth/mockLogin';
+import { goLogin, useLogin } from '../auth/login';
 import { num, unitWord, won } from './labels';
 import { josa } from '../briefing/format';
 import type { Draft } from './useSimulation';
@@ -61,7 +61,8 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
   const list = useSuppliers(itemId, max);
   const [flow, change] = useFlow(itemId);
   const [onlyWithin, setOnlyWithin] = useState(false);
-  const loggedIn = useLogin();
+  // 서버가 잠갔다고 하면(로그인 만료 등) 화면도 잠근 모양으로 그려요.
+  const loggedIn = useLogin() && !list?.data.locked;
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: '', type: '', price: '' });
   const [copied, setCopied] = useState<string | null>(null);

@@ -9,7 +9,7 @@ import { PALETTE, PALETTE_SOFT } from '../../components/charts/theme';
 import type { CSSProperties } from 'react';
 import { num, pct, unitWord, won, wonMan } from './labels';
 import type { FlowProps } from './SuppliersStep';
-import { goLogin, useLogin } from '../auth/mockLogin';
+import { goLogin, useLogin } from '../auth/login';
 
 const EMAIL_NOTE = '공정위 통신판매사업자 신고 주소예요. 지금 쓰지 않는 주소일 수 있어요.';
 

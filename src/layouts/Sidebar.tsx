@@ -4,7 +4,7 @@ import { toHash } from '../app/router';
 import { BrandHelmet } from './BrandHelmet';
 import { resetHome } from '../features/ask/askState';
 import { SideHistory } from './SideHistory';
-import { ACCOUNT_NAME, goLogin, setLogin, useLogin } from '../features/auth/mockLogin';
+import { goLogin, logOut, useAccount } from '../features/auth/login';
 import { readInbox } from '../features/records/reviewRecords';
 import { demoReply, withDemoRows } from '../dev/demoReplies';
 
@@ -18,7 +18,8 @@ const Sparkle = () => (
 export function Sidebar({ route }: { route: Route }) {
   const on = (name: Route['name']) => (route.name === name ? 'active' : undefined);
   const current = (name: Route['name']) => (route.name === name ? ('page' as const) : undefined);
-  const loggedIn = useLogin();
+  const account = useAccount();
+  const loggedIn = account.logged_in;
   // 견적 기다리는 건수는 받은 견적함 옆에 (12/31: 전체 보기 옆 보류 건수는 뺌).
   let waiting = 0;
   try {
@@ -110,8 +111,8 @@ export function Sidebar({ route }: { route: Route }) {
       <div className="side-account">
         {loggedIn ? (
           <>
-            <span className="side-account__who">{ACCOUNT_NAME}님</span>
-            <button type="button" className="as-link" onClick={() => setLogin(false)}>
+            <span className="side-account__who">{account.display_name || account.login_id}님</span>
+            <button type="button" className="as-link" onClick={() => void logOut()}>
               로그아웃
             </button>
           </>

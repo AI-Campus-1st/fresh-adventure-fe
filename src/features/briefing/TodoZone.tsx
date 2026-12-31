@@ -4,7 +4,7 @@ import { toHash } from '../../app/router';
 import { useApi } from '../../hooks/useApi';
 import type { ItemsBody } from '../../services/api/intelTypes';
 import type { Flow } from '../review/flow';
-import { goLogin, useLogin } from '../auth/mockLogin';
+import { goLogin, useLogin } from '../auth/login';
 import type { SavedRecord } from '../review/RecordStep';
 import { startTour, TOUR_ITEM } from '../tour/TourBar';
 

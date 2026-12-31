@@ -2,13 +2,13 @@
 // 저장은 POST /v1/reviews (목업: 메모리) + 이 브라우저 localStorage(다시 검토가 읽어요). 숫자는 서버 값만 써요.
 import { useState } from 'react';
 import { toHash } from '../../app/router';
-import { apiPost } from '../../services/api/client';
+import { ApiError, apiPost } from '../../services/api/client';
 import type { Simulation } from '../../services/api/simulationTypes';
 import { priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, sourceOf, useFlow, usePlan, useSims, type Quote } from './flow';
 import { num, pct, unitWord, won, wonMan } from './labels';
 import type { FlowProps } from './SuppliersStep';
 import { toAssumptions } from './useSimulation';
-import { goLogin, useLogin } from '../auth/mockLogin';
+import { goLogin, refreshLogin, useLogin } from '../auth/login';
 import { seoulDate } from '../report/reportLogic';
 
 type Decision = 'adopt' | 'hold' | 'drop';
@@ -110,6 +110,10 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
       localStorage.setItem(recKey(itemId), JSON.stringify([rec, ...loadRecords(itemId)]));
       setSaved(`저장했어요 (${loadRecords(itemId).length}차 검토).`);
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'login_required') {
+        void refreshLogin();
+        return goLogin('save');
+      }
       setSaved(`저장하지 못했어요. ${String(e)}`);
     }
   };

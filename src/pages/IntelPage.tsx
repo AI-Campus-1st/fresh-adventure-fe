@@ -7,7 +7,7 @@ import { addCandidate, loadCandidates } from '../features/compare/pending';
 import { AskAnswer, AskNext, useStartReport } from '../features/ask/AskNext';
 import { useOpenItems } from '../features/ask/openItems';
 import { clearAsk, setAsk, useAsk } from '../features/ask/askState';
-import { goLogin, useLogin } from '../features/auth/mockLogin';
+import { goLogin, useLogin } from '../features/auth/login';
 import { useSuppliers } from '../features/review/flow';
 import type { Focus } from '../features/ask/askPlan';
 import { ReportFocus } from '../features/memo/ReportFocus';

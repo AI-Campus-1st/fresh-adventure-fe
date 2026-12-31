@@ -42,4 +42,18 @@ describe('openMail', () => {
     stub([row('S001', '예시 A 농원', false)]);
     expect(await openMail('F01', '예시 A 농원', 's', 't')).toBe('메일 정보 없음');
   });
+
+  it('does not open when the server says the list is locked (login ended)', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        calls.push(url);
+        if (url.endsWith('/auth/me')) return json({ data: { logged_in: false, login_id: null, display_name: null }, meta: {} });
+        return json({ data: { locked: true, supplier_count: 50, suppliers: [] }, meta: { notes: [] } });
+      }),
+    );
+    expect(await openMail('F01', '예시 A 농원', 's', 't')).toContain('다시 로그인');
+    expect(calls.some((u) => /\/email$/.test(u))).toBe(false);
+  });
 });

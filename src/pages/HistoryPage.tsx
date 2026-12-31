@@ -18,7 +18,7 @@ import { DecisionPill } from './ReviewsPage';
 import { pct } from '../features/review/labels';
 import { useApi } from '../hooks/useApi';
 import type { ItemsBody } from '../services/api/intelTypes';
-import { useLogin } from '../features/auth/mockLogin';
+import { useLogin } from '../features/auth/login';
 
 /** Conversations whose question contains the search text (spaces ignored at the ends). */
 export function filterConvs(convs: Conversation[], q: string): Conversation[] {
