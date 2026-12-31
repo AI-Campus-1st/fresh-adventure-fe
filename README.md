@@ -57,6 +57,7 @@ npm run dev        # http://localhost:5173
 ```
 
 - 화면은 API를 상대 경로 `/v1`로 부르고, 개발 서버가 `API_PROXY_TARGET`(기본 `http://localhost:8000`)으로 넘깁니다. backend는 data 레포의 공유 Compose로 띄웁니다.
+- `npm run dev:demo`: **예시 모드**. be에 아직 없는 API(① 목표 원가 `target-plan`, ② 공급사 be #43, 행사 11번가 `promo-market`)만 개발 서버가 지어낸 예시로 답하고, 나머지는 그대로 backend로 넘깁니다. 로컬 backend는 켜 두세요(목표 원가 숫자는 backend 계산). 공급사는 `예시 A 농원` 같은 가짜 업체이고 메일은 `example.com`이에요. 11번가는 부르지 않아요. 주소 끝에 `?seed=1`을 붙이면 도입 검토 기록·요청·견적 예시가 이 브라우저에 채워져요(예: `http://localhost:5173/?seed=1#/review/F01`). 코드는 `dev/exampleApi.ts`, 빌드에는 들어가지 않아요.
 - `npm run build`: 타입 검사 후 `dist/`에 빌드. `npm run typecheck`: 타입 검사만(`src/`, `tests/`).
 - `npm test`: 단위 테스트 한 번 실행. `npm run test:watch`: 파일이 바뀔 때마다 다시 실행.
 
