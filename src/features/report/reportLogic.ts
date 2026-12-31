@@ -44,7 +44,7 @@ const INDICATOR_BY_API: Record<string, string> = {
   'price-volatility': 'bs02',
   'prices/monthly': 'bs02',
   'price-index/monthly': 'bs02',
-  interest: 'mk01_rel', // the screens read MK01 as 지속 관심 (다른 품목 대비), DESIGN §14.4
+  interest: 'mk01_rel', // the screens read MK01 as 지속 관심 (3개월), DESIGN §14.4
   onset: 'mk02_onset',
 };
 

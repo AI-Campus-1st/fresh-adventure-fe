@@ -25,7 +25,7 @@ export const ERROR_TEXT: Record<ResearchErrorCode, string> = {
 
 /** Screen names for the analytical APIs the AI read (`/v1/items/{id}/<path>`, `/v1/items`, `/v1/briefing`). */
 const API_NAME: Record<string, string> = {
-  market: '시장 거래량·성장률',
+  market: '거래량·거래 성장률',
   'price-volatility': '가격 변동성',
   'price-index/monthly': '월별 가격 지수',
   interest: '지속 관심',
