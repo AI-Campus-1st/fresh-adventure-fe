@@ -121,7 +121,7 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
           <button type="button" className="btn primary" onClick={() => startReport(`${nm} 알려 줘`)}>
             AI에게 {nm} 물어보기 →
           </button>
-          <span className="small muted">리포트 초안이 끝나면 {nm} 화면이 열려요.</span>
+          <span className="small muted">AI가 리포트 구성을 잡으면 {nm} 화면이 열려요.</span>
           {reportErr && <p className="load-error">{reportErr}</p>}
         </div>
       </>
