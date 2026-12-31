@@ -1,4 +1,4 @@
-/* 즐겨찾기 보석 (prototype-v2 mascot.css). */
+/* 즐겨찾기 별 (12/31 보석→별). */
 .star-btn { border: 0; background: transparent; cursor: pointer; line-height: 1; padding: 4px; border-radius: var(--radius-pill); vertical-align: middle; }
 .star-btn:hover { background: var(--cream-50); }
 .star-btn:focus-visible { outline: 2px solid var(--mole-700); outline-offset: 1px; }

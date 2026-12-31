@@ -1,19 +1,16 @@
-// 즐겨찾기 보석 (DESIGN §6 `.star-btn` v0.7; prototype-v2 `favGem`): before = a white gem with a dashed outline, after =
-// the violet gem (#a66cf2 — 12/31 혜인: 차트 공통 색 바꾸며 분홍→보라, 한색 화면에서 튀게; the gem the mole digs up in the loader, `#fa-gem`). A short bounce when added (none with
-// reduced motion). Hover text `즐겨찾기에 넣기 / 빼기`, screen-reader name `즐겨찾기`.
+// 즐겨찾기 별 (DESIGN §6 `.star-btn`): 12/31 혜인 — 보석 대신 흔히 쓰는 별로. before = 회색 테두리 빈 별, after = 노란
+// 별(#f5b301). A short bounce when added (none with reduced motion). Hover text `즐겨찾기에 넣기 / 빼기`, screen-reader
+// name `즐겨찾기`. 이름(Gem·GemButton·fav-gem)은 쓰는 곳이 많아 그대로 둬요.
 import { useState } from 'react';
 import './favorites.css';
 
-const GEM_PATH = 'M8 15l6-8h12l6 8-12 18z';
+const STAR_PATH = 'M20 5.5l4.4 9 9.9 1.4-7.2 7 1.7 9.8L20 28.1l-8.8 4.6 1.7-9.8-7.2-7 9.9-1.4z';
+export const STAR_ON = '#f5b301';
 
 export function Gem({ on, pop = false }: { on: boolean; pop?: boolean }) {
-  return on ? (
-    <svg className={pop ? 'fav-gem on pop' : 'fav-gem on'} viewBox="0 0 40 40" aria-hidden="true">
-      <use width="40" height="40" href="#fa-gem" style={{ ['--gc' as string]: '#a66cf2' }} />
-    </svg>
-  ) : (
-    <svg className="fav-gem" viewBox="0 0 40 40" aria-hidden="true">
-      <path d={GEM_PATH} fill="#fff" stroke="#b5aaa4" strokeWidth="2" strokeDasharray="3.2 2.6" strokeLinejoin="round" />
+  return (
+    <svg className={`fav-gem${on ? ' on' : ''}${pop ? ' pop' : ''}`} viewBox="0 0 40 40" aria-hidden="true">
+      <path d={STAR_PATH} fill={on ? STAR_ON : '#fff'} stroke={on ? '#d99a00' : '#b5aaa4'} strokeWidth="2" strokeLinejoin="round" />
     </svg>
   );
 }

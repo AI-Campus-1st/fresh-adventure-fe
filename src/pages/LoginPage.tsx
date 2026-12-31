@@ -7,6 +7,11 @@ import { ApiError } from '../services/api/client';
 
 /** 가입 API(#202 12/31 제안, 한승님 답 대기)가 들어오면 true로: 그전에는 가입 화면이 계정을 만들지 못해서 링크를 숨겨요(fe #94 선진 리뷰 12/31 5번). */
 const SIGNUP_READY = false;
+/** 12/31 혜인: 팀 확인·시연용 간편 로그인. 각자 `.env.local`에 넣은 값이 있을 때만, 개발 서버·시연 모드에서만 보여요.
+ *  배포 빌드(PROD)에서는 이 식이 false로 정해져 값과 버튼이 빌드 결과물에 들어가지 않아요. 비밀번호는 레포에 두지 않아요. */
+const QUICK = import.meta.env.DEV && import.meta.env.VITE_DEMO_LOGIN_ID && import.meta.env.VITE_DEMO_PASSWORD
+  ? { id: import.meta.env.VITE_DEMO_LOGIN_ID, pw: import.meta.env.VITE_DEMO_PASSWORD }
+  : null;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -37,12 +42,12 @@ export function LoginPage() {
     setErr('');
   };
   const clear = () => setErr('');
-  const login = async () => {
+  const login = async (quick?: { id: string; pw: string }) => {
     if (busy) return;
-    if (!loginId.trim() || !pw) return setErr('아이디와 비밀번호를 넣어 주세요.');
+    if (!quick && (!loginId.trim() || !pw)) return setErr('아이디와 비밀번호를 넣어 주세요.');
     setBusy(true);
     try {
-      await logIn(loginId, pw);
+      await logIn(quick?.id ?? loginId, quick?.pw ?? pw);
       setPw('');
       backFromLogin();
     } catch (e) {
@@ -196,6 +201,11 @@ export function LoginPage() {
                 <button type="button" className="btn primary" onClick={() => void login()} disabled={busy}>
                   {busy ? '로그인하는 중…' : '로그인'}
                 </button>
+                {QUICK && (
+                  <button type="button" className="btn" onClick={() => void login(QUICK)} disabled={busy}>
+                    시연 계정으로 들어가기
+                  </button>
+                )}
                 {SIGNUP_READY && (
                 <p className="login-switch">
                   계정이 없나요?{' '}

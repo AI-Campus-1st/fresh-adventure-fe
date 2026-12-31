@@ -1,4 +1,4 @@
-// 도입 검토 기록 (DESIGN v0.7.16 §14.6, main #186 (a)): 목록 `#/reviews`, 즐겨찾기 `#/reviews/starred`, 한 건 `#/reviews/F01-v2`.
+// 도입 검토 기록 (DESIGN v0.7.16 §14.6, main #186 (a)): 목록 `#/reviews`(즐겨찾기가 맨 위, 12/31), 한 건 `#/reviews/F01-v2`.
 // 한 건 보기는 읽기 전용: 저장할 때의 입력값과 결과 그대로, 다시 계산하지 않아요. 목업은 이 브라우저 localStorage(⑤ 저장)만 읽어요.
 import { useMemo, useState } from 'react';
 import { toHash } from '../app/router';
@@ -45,12 +45,21 @@ function LoginBox() {
   );
 }
 
-function RecordList({ starred }: { starred: boolean }) {
+/** 즐겨찾기한 품목을 맨 위로, 그 안과 나머지는 원래 순서(최근 순) 그대로. */
+export function starredFirst<T extends { itemId: string }>(groups: T[], starred: string[]): T[] {
+  return [...groups.filter((g) => starred.includes(g.itemId)), ...groups.filter((g) => !starred.includes(g.itemId))];
+}
+
+function RecordList() {
   const name = useNames();
   const favs = useReviewFavs();
   const [q, setQ] = useState('');
   const all = useMemo(() => readAllRecords(), []);
-  const groups = all.filter((g) => (!starred || favs.list.includes(g.itemId)) && (!q.trim() || name(g.itemId).includes(q.trim())));
+  // 12/31 혜인(멘토 테스트): 즐겨찾기만 보던 화면 대신 전체를 보여 주고, 즐겨찾기한 품목을 맨 위에 둬요.
+  const groups = starredFirst(
+    all.filter((g) => !q.trim() || name(g.itemId).includes(q.trim())),
+    favs.list,
+  );
 
   return (
     <>
@@ -60,36 +69,9 @@ function RecordList({ starred }: { starred: boolean }) {
         </EmptyScene>
       ) : (
         <>
-          {/* 12/31 혜인: 검색은 질문 칸 모양 알약(즐겨찾기·전체 같게). 즐겨찾기가 없으면 빈 화면만 */}
-          {(!starred || favs.list.length > 0) && (
-            <SearchPill value={q} onChange={setQ} label={starred ? '즐겨찾기한 도입 검토 찾기' : '도입 검토 기록 찾기'} placeholder="품목으로 찾기" />
-          )}
+          <SearchPill value={q} onChange={setQ} label="도입 검토 기록 찾기" placeholder="품목으로 찾기" />
           {groups.length === 0 ? (
-            starred && !q ? (
-              // 12/31 혜인: 리포트 즐겨찾기와 같은 빈 화면(두더지)
-              <EmptyScene>
-                아직 즐겨찾기한 도입 검토가 없어요. <a href={toHash('reviews')}>도입 검토 기록</a>이나 기록 한 건 화면에서 빈 보석을 누르면 여기에 모여요.
-              </EmptyScene>
-            ) : (
-              <p className="rs-msg">찾는 기록이 없어요.</p>
-            )
-          ) : starred ? (
-            <ul className="fav-list" data-testid="fav-review-list">
-              {groups.map((g) => {
-                const r = g.versions[0] as RecordVersion;
-                return (
-                  <li key={g.itemId} className="fav-row">
-                    <a className="fav-row__main" href={toHash('reviews', r.id)}>
-                      <span className="fav-row__name">{name(g.itemId)} 도입 검토</span>
-                      <span className="fav-row__sub">
-                        {r.version}차 {DECISION_LABEL[r.decision]} · {r.supplierName} {won(r.price)}/{uOf(g.itemId)} · {resultLine(r)} · 최근 검토 {r.at.slice(0, 10)}
-                      </span>
-                    </a>
-                    <GemButton on onToggle={() => favs.toggle(g.itemId)} />
-                  </li>
-                );
-              })}
-            </ul>
+            <p className="rs-msg">찾는 기록이 없어요.</p>
           ) : (
             <div className="table-wrap">
               <table className="data-table">
@@ -296,25 +278,17 @@ function RecordOne({ id }: { id: string }) {
 
 export function ReviewsPage({ id }: { id: string | null }) {
   const loggedIn = useLogin();
-  const one = id && id !== 'starred' ? id : null;
+  const one = id && id !== 'starred' ? id : null; // 옛 주소 #/reviews/starred는 전체 목록으로 열려요
   return (
     <>
       {!one && (
         <PageHead
-          icon={id === 'starred' ? 'package.png' : 'spiral_notepad.png'}
-          title={id === 'starred' ? '즐겨찾기 · 도입 검토 기록' : '도입 검토 기록'}
-          description={
-            id === 'starred' ? (
-              <>
-                보석을 누른 도입 검토예요. 전체는 <a href={toHash('reviews')}>도입 검토 기록 전체</a>(기록 › 전체 보기에도 섞여 있어요)에서 봐요.
-              </>
-            ) : (
-              '도입 검토 ⑤에서 저장한 결정이에요. 품목마다 최근 검토가 한 줄, 저장할 때의 값 그대로예요.'
-            )
-          }
+          icon="spiral_notepad.png"
+          title="도입 검토 기록"
+          description="도입 검토 ⑤에서 저장한 결정이에요. 품목마다 최근 검토가 한 줄, 저장할 때의 값 그대로예요. 별을 눌러 즐겨찾기한 품목이 맨 위에 와요."
         />
       )}
-      {!loggedIn ? <LoginBox /> : one ? <RecordOne id={one} /> : <RecordList starred={id === 'starred'} />}
+      {!loggedIn ? <LoginBox /> : one ? <RecordOne id={one} /> : <RecordList />}
     </>
   );
 }

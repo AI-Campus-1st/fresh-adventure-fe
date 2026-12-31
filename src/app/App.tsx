@@ -7,7 +7,6 @@ import { AiSourcingPage } from '../pages/AiSourcingPage';
 import { IntelPage } from '../pages/IntelPage';
 import { ComparePage } from '../pages/ComparePage';
 import { ReviewPage } from '../pages/ReviewPage';
-import { FavoritesPage } from '../pages/FavoritesPage';
 import { ChatPage } from '../pages/ChatPage';
 import { HistoryPage } from '../pages/HistoryPage';
 import { ReportPage } from '../pages/ReportPage';
@@ -26,8 +25,7 @@ function Screen({ route }: { route: Route }) {
       return <ComparePage />;
     case 'review':
       return <ReviewPage itemId={route.itemId} step={route.step ?? 'target'} />;
-    case 'favorites':
-      return <FavoritesPage />;
+    case 'favorites': // 12/31: 즐겨찾기만 보던 화면은 기록 › 리포트로 합쳤어요(옛 주소도 열려요).
     case 'history':
       return <HistoryPage />;
     case 'chat':
