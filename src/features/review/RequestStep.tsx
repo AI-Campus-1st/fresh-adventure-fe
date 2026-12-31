@@ -3,7 +3,7 @@
 // 12/31 혜인: 회신 글을 붙여 넣으면 브라우저 안에서 규칙으로 읽어 칸을 미리 채워요(parseQuote, LLM·서버 전송 없음). MD가 확인하고 저장해요.
 import { useEffect, useState } from 'react';
 import { toHash } from '../../app/router';
-import { useFlow, useSims, type Quote } from './flow';
+import { SHIP_EXTRA_NOTE, shipExtra, useFlow, useSims, type Quote } from './flow';
 import { unitWord, won } from './labels';
 import { Baseline, type FlowProps } from './SuppliersStep';
 import { PARSE_LABEL, parseQuote, type ParsedKey } from './parseQuote';
@@ -35,7 +35,7 @@ export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProp
   const [paste, setPaste] = useState('');
   const [auto, setAuto] = useState<ParsedKey[] | null>(null);
   const fill = (text: string, base: typeof BLANK) => {
-    const got = parseQuote(text);
+    const got = parseQuote(text, itemId === 'F02' ? 'count' : 'kg');
     const keys = Object.keys(got) as ParsedKey[];
     setAuto(keys);
     return { ...base, ...got };
@@ -68,7 +68,7 @@ export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProp
   const requested = flow.picks.filter((p) => flow.requested.includes(p.id));
   const got = requested.filter((p) => flow.quotes[p.id]);
   const waiting = requested.filter((p) => !flow.quotes[p.id]);
-  const sims = useSims(
+  const { sims } = useSims(
     itemId,
     draft,
     target,
@@ -156,8 +156,10 @@ export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProp
                     <small>/{u}</small>
                   </b>
                   {gap !== null && (
-                    <span className={`fl-flag ${gap > 0 ? 'over' : 'under'}`}>
+                    // 배송비 별도면 단가만 비교한 값이라 색을 빼고 그 사실을 붙여요 (선진 1번).
+                    <span className={shipExtra(q.terms) ? 'fl-flag' : `fl-flag ${gap > 0 ? 'over' : 'under'}`}>
                       {gap > 0 ? `목표 원가보다 ${won(gap)} 높아요` : gap < 0 ? `목표 원가보다 ${won(-gap)} 낮아요` : '목표 원가와 같아요'}
+                      {shipExtra(q.terms) && ` · ${SHIP_EXTRA_NOTE}`}
                     </span>
                   )}
                 </div>

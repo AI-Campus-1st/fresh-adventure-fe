@@ -9,6 +9,7 @@ import {
   evidenceStatusCell,
   indicatorOfEvidence,
   refreshedSince,
+  seoulDate,
   reportItemIds,
   reportTitle,
   summaryState,
@@ -182,5 +183,13 @@ describe('evidence table status column (report only)', () => {
     expect(cands).toBeGreaterThan(-1);
     expect(bands).toBeGreaterThan(cands);
     expect(table).toBeGreaterThan(bands);
+  });
+});
+
+describe('seoulDate (fe #94 review: a record saved before 09:00 KST kept the day before)', () => {
+  it('uses the Korean date, not the UTC one', () => {
+    expect(seoulDate(new Date('2026-12-31T08:30:00+09:00'))).toBe('2026-12-31');
+    expect(seoulDate(new Date('2026-12-30T23:59:00+09:00'))).toBe('2026-12-30');
+    expect(seoulDate(new Date('2027-01-01T00:05:00+09:00'))).toBe('2027-01-01');
   });
 });

@@ -89,6 +89,11 @@ export function dateTimeText(iso: string): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/** `YYYY-MM-DD` of a moment in Korea (Asia/Seoul), not UTC: `toISOString()` gives the day before until 09:00 KST. */
+export function seoulDate(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
 const OUTCOME_TEXT: Record<ResearchOutcome, string> = {
   answered: '답변 완료',
   no_match: '맞는 품목 없음',

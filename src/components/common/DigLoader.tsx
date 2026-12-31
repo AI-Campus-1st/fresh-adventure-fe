@@ -7,7 +7,7 @@ import './digLoader.css';
 
 // 12/31 혜인: 보석 색도 차트 공통 색(theme.ts PALETTE)과 같은 네 가지로 — 옅은 = 아직, 진한 = 먹은 보석
 const GC = ['#bdeedd', '#c7dcfd', '#ffd2b0', '#e0cdfb'];
-const GD = ['#0ca678', '#4c8df6', '#f76707', '#a66cf2'];
+const GD = ['#0ca678', '#4c8df6', '#f76707', '#7c3aed'];
 const W = 600;
 const START = 30;
 const gemX = (i: number, n: number) => (W * (i + 0.5)) / n;

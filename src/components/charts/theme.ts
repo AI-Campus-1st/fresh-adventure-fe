@@ -3,7 +3,7 @@
 
 /** §8.1 series colours (mole gem colours), fixed order = chip order. Never assigned by rank.
  * 12/31 혜인: 키 색(민트·하늘)에 맞춰 민트·파랑·주황·보라로 (분홍 뺌). validate_palette light 전 항목 통과. 팀 공유 필요(DESIGN §8.1). */
-export const PALETTE = ['#0ca678', '#4c8df6', '#f76707', '#a66cf2'] as const;
+export const PALETTE = ['#0ca678', '#4c8df6', '#f76707', '#7c3aed'] as const;
 /** §8.1 column tints in the same order (comparison table). */
 export const PALETTE_SOFT = ['#d3f5ea', '#dde9fe', '#ffe5d3', '#efe4fd'] as const;
 

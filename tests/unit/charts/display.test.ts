@@ -35,7 +35,7 @@ describe('heatStep (lower bound inclusive, no rounding)', () => {
   });
 
   it('DESIGN v0.6 colours: 4 series, 5 heat steps', () => {
-    expect(PALETTE).toEqual(['#0ca678', '#4c8df6', '#f76707', '#a66cf2']);
+    expect(PALETTE).toEqual(['#0ca678', '#4c8df6', '#f76707', '#7c3aed']);
     expect(HEATMAP_COLORS).toEqual(['#2f6fd0', '#98c2f0', '#ebe8e5', '#f4a9c0', '#c93a6e']);
   });
 });

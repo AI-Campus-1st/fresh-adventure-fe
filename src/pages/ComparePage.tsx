@@ -526,11 +526,13 @@ export function ComparePage() {
               <p className="muted small">불러오는 중…</p>
             ) : radar.ok ? (
               <>
-                {/* 12/31 혜인: 레이더 옆 안내 두 줄은 ⓘ로 (상품 인텔리전스와 같게) */}
+                {/* 숨긴 등급의 이유 한 줄 (DESIGN §2.5, fe #94 리뷰 민지 1번). 레이더 아래 출처 줄에서는 빼서 한 번만. */}
+                {shown && !shown.grade && shown.reason && <p className="small muted grade__why">{shown.reason}</p>}
+                {/* 12/31 혜인: 레이더 옆 안내 두 줄은 ⓘ로 (상품 인텔리전스와 같게). '점수나 순위가 아니에요'는 늘 보여요(민지 4번). */}
                 <InfoTitle
                   as="p"
                   className="grade__cohort small muted"
-                  title={radar.props.cohortSize === null ? '비교한 품목 기준' : `비교한 품목 ${radar.props.cohortSize}개 기준`}
+                  title={`${radar.props.cohortSize === null ? '비교한 품목 기준' : `비교한 품목 ${radar.props.cohortSize}개 기준`} · 점수나 순위가 아니에요`}
                   label="백분위 설명 보기"
                   info={<RadarGuideInfo n={radar.props.cohortSize} />}
                 />

@@ -100,10 +100,13 @@ export const sourceOf = (p: Pick, f: Flow): string =>
 
 export const adKey = (id: string) => `fa.review.promoAd.${id}`;
 
-/** ①의 목표 원가 한 장 (제안 API 목업). ②~⑤의 기준선. */
+/**
+ * ①의 목표 원가 한 장 (제안 API 목업). ②~⑤의 기준선.
+ * 답은 보낸 요청과 같이 저장해요: 조건을 바꾸면 새 답이 올 때까지 `plan`은 null·`loading` true이고, 앞 답을 보여 주지 않아요.
+ * 실패하면 `err`만 있고 앞 목표 원가도 지워요 (fe #94 리뷰, 민지 3번).
+ */
 export function usePlan(itemId: string, draft: Draft, promo: string, target: string) {
-  const [plan, setPlan] = useState<TargetPlan | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [got, setGot] = useState<{ body: string; plan: TargetPlan | null; err: string | null } | null>(null);
   const body = useMemo(() => {
     const n = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s) : null);
     let ad = '';
@@ -117,14 +120,12 @@ export function usePlan(itemId: string, draft: Draft, promo: string, target: str
   useEffect(() => {
     const ctrl = new AbortController();
     apiPost<TargetPlanBody>('/simulations/target-plan', JSON.parse(body), { signal: ctrl.signal })
-      .then((b) => {
-        setPlan(b.data);
-        setErr(null);
-      })
-      .catch((e: unknown) => !ctrl.signal.aborted && setErr(String(e)));
+      .then((b) => setGot({ body, plan: b.data, err: null }))
+      .catch((e: unknown) => !ctrl.signal.aborted && setGot({ body, plan: null, err: String(e) }));
     return () => ctrl.abort();
   }, [body]);
-  return { plan, err };
+  const cur = got?.body === body ? got : null;
+  return { plan: cur?.plan ?? null, err: cur?.err ?? null, loading: cur === null };
 }
 
 export interface SimAsk {
@@ -136,10 +137,36 @@ export interface SimAsk {
   qty?: string;
 }
 
-/** 공급사마다 서버 계산을 한 번씩 불러요. 값은 모두 서버 값이에요. */
-export function useSims(itemId: string, draft: Draft, target: string, asks: SimAsk[]) {
-  const [res, setRes] = useState<Record<string, Simulation>>({});
+/**
+ * 가격 조건에 배송비가 '별도·미포함'이면 true. 이때 서버 마진은 단가만으로 계산한 값이라, 화면은 충족 표시를 빼고
+ * `SHIP_EXTRA_NOTE`를 붙여요 (fe #94 리뷰, 선진 1번: 12,000원/kg + 상자당 배송비 별도가 '충족'으로 보였어요).
+ */
+export const shipExtra = (terms?: string | null): boolean =>
+  !!terms && /(배송비|택배비|운임|운송비)[^,]*?(별도|미포함|불포함)/.test(terms);
+export const SHIP_EXTRA_NOTE = '배송비 별도 · 마진에 미반영';
+
+/** 공급사 계산 결과. `sims`에는 지금 조건으로 받은 답만 있어요. */
+export interface SimsState {
+  sims: Record<string, Simulation>;
+  /** 지금 조건으로 계산하지 못한 키. */
+  failed: ReadonlySet<string>;
+  /** 지금 조건의 답을 기다리는 중. */
+  loading: boolean;
+}
+
+/** 칸 하나의 상태 글: 답이 있으면 null, 기다리면 '계산 중…', 실패하면 '계산하지 못했어요'. */
+export const simWait = (st: SimsState, key: string): string | null =>
+  st.sims[key] ? null : st.failed.has(key) ? '계산하지 못했어요' : '계산 중…';
+
+/**
+ * 공급사마다 서버 계산을 한 번씩 불러요. 값은 모두 서버 값이에요.
+ * 답은 보낸 조건과 같이 저장해요: 조건(단가·물량·판매가·목표 마진)을 바꾸면 새 답이 올 때까지 앞 답을 보여 주지 않아요
+ * (새 단가 옆에 앞 마진이 보이던 문제, fe #94 리뷰 민지 3번).
+ */
+export function useSims(itemId: string, draft: Draft, target: string, asks: SimAsk[]): SimsState {
+  const [got, setGot] = useState<{ key: string; sims: Record<string, Simulation>; failed: string[] } | null>(null);
   const sig = JSON.stringify(asks);
+  const reqKey = JSON.stringify([itemId, draft, target, sig]);
   useEffect(() => {
     const ctrl = new AbortController();
     const list = JSON.parse(sig) as SimAsk[];
@@ -156,15 +183,27 @@ export function useSims(itemId: string, draft: Draft, target: string, asks: SimA
           { signal: ctrl.signal },
         )
           .then((b) => [a.key, b.data] as const)
-          .catch(() => null);
+          .catch(() => a.key);
       }),
     ).then((rows) => {
       if (ctrl.signal.aborted) return;
-      setRes(Object.fromEntries(rows.filter((r): r is readonly [string, Simulation] => r !== null)));
+      const sims: Record<string, Simulation> = {};
+      const failed: string[] = [];
+      for (const r of rows) {
+        if (typeof r === 'string') failed.push(r);
+        else sims[r[0]] = r[1];
+      }
+      setGot({ key: reqKey, sims, failed });
     });
     return () => ctrl.abort();
-  }, [itemId, draft, target, sig]);
-  return res;
+    // reqKey covers itemId, draft, target and sig.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reqKey]);
+  const cur = got?.key === reqKey ? got : null;
+  return useMemo(
+    () => ({ sims: cur?.sims ?? {}, failed: new Set(cur?.failed ?? []), loading: cur === null }),
+    [cur],
+  );
 }
 
 export interface SupplierRow {

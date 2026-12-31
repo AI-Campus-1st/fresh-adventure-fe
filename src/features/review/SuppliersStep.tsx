@@ -21,9 +21,10 @@ const day = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${num(Math.abs(v))}원`;
 
 export function Baseline({ itemId, draft, promo, target }: Omit<FlowProps, 'itemName'>) {
-  const { plan } = usePlan(itemId, draft, promo, target);
+  const { plan, loading, err } = usePlan(itemId, draft, promo, target);
   const u = unitWord(plan?.base_unit ?? 'kg');
   const reg = plan?.regular?.max_purchase_price ?? null;
+  const none = loading ? '계산 중…' : err ? '계산하지 못했어요' : '-';
   const pr = plan?.promo?.max_purchase_price ?? null;
   // 12/31 혜인: ③처럼 KPI 칸 + 인텔식 소제목
   return (
@@ -37,12 +38,12 @@ export function Baseline({ itemId, draft, promo, target }: Omit<FlowProps, 'item
       <div className="sim-kpis rv-kpis">
         <div>
           <span>목표 원가 (정가 기준)</span>
-          <b>{reg !== null ? `${won(reg)}/${u}` : '-'}</b>
+          <b>{reg !== null ? `${won(reg)}/${u}` : none}</b>
         </div>
         {plan?.promo && (
           <div>
             <span>행사가 {won(plan.promo.selling_price)}일 때 목표 원가</span>
-            <b>{pr !== null ? `${won(pr)}/${u}` : '-'}</b>
+            <b>{pr !== null ? `${won(pr)}/${u}` : none}</b>
           </div>
         )}
         <div>
@@ -68,7 +69,7 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
   const qty = draft.quantity.value ? `${num(Number(draft.quantity.value))}${u}` : '초도 물량';
 
   const own = flow.picks.filter((p) => p.source === 'own');
-  const ownSims = useSims(
+  const { sims: ownSims } = useSims(
     itemId,
     draft,
     target,

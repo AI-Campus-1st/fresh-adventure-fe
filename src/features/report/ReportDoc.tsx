@@ -364,9 +364,8 @@ function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
       if (why) reasons.add(why);
     }
   });
-  // 등급을 숨긴 서버 이유('가중치에 따라…')는 상품 인텔리전스처럼 '지표마다 따로 봐요' 한 줄로 바꿔 보여요 (12/31).
-  reasons.forEach((r) => notes.delete(r));
-  if (hidden) notes.add(GRADE_HIDDEN);
+  // 등급을 숨긴 이유는 서버 문장 그대로 한 번 (DESIGN §2.5, fe #94 리뷰 민지 1번). 서버 이유가 없을 때만 GRADE_HIDDEN.
+  if (hidden && reasons.size === 0) notes.add(GRADE_HIDDEN);
   return (
     <div className="rp-grades" data-testid="report-grades">
       {[...notes].map((n) => (

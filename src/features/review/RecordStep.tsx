@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { toHash } from '../../app/router';
 import { apiPost } from '../../services/api/client';
 import type { Simulation } from '../../services/api/simulationTypes';
-import { priceOf, sourceOf, useFlow, usePlan, useSims, type Quote } from './flow';
+import { priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, sourceOf, useFlow, usePlan, useSims, type Quote } from './flow';
 import { num, pct, unitWord, won, wonMan } from './labels';
 import type { FlowProps } from './SuppliersStep';
 import { toAssumptions } from './useSimulation';
 import { goLogin, useLogin } from '../auth/mockLogin';
+import { seoulDate } from '../report/reportLogic';
 
 type Decision = 'adopt' | 'hold' | 'drop';
 const DECISION_LABEL: Record<Decision, string> = { adopt: '도입', hold: '보류 (조건)', drop: '포기' };
@@ -68,8 +69,9 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
   const loggedIn = useLogin();
   const chosen = cols.find((c) => c.id === pick) ?? cols[0];
   const price = chosen ? (priceOf(chosen, flow) as number) : null;
-  const sims = useSims(itemId, draft, target, chosen && price !== null ? [{ key: chosen.id, price }] : []);
-  const s = chosen ? sims[chosen.id] : undefined;
+  const simSt = useSims(itemId, draft, target, chosen && price !== null ? [{ key: chosen.id, price }] : []);
+  const s = chosen ? simSt.sims[chosen.id] : undefined;
+  const extraShip = chosen ? shipExtra(flow.quotes[chosen.id]?.terms) : false;
   const text = chosen && price !== null ? summary(chosen.name, itemName, price, s, u, target) : '';
 
   const save = async () => {
@@ -82,7 +84,7 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
     try {
       await apiPost('/reviews', { item_id: itemId, assumptions: toAssumptions(d, null, target), opinion, status: STATUS[decision], price_basis: 'regular' });
       const rec: SavedRecord = {
-        at: new Date().toISOString().slice(0, 10),
+        at: seoulDate(),
         decision,
         supplierId: chosen.id,
         supplierName: chosen.name,
@@ -173,7 +175,7 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
           <section className="ts-out">
             <div className="ts-card ts-card--main">
               <span className="ts-muted">품의용 요약</span>
-              <strong className="fl-big">{s?.net_margin_pct != null ? `마진율 ${pct(s.net_margin_pct)} · 목표 ${target || '-'}%` : '계산 중…'}</strong>
+              <strong className="fl-big">{s?.net_margin_pct != null ? `마진율 ${pct(s.net_margin_pct)} · 목표 ${target || '-'}%${extraShip ? ` · ${SHIP_EXTRA_NOTE}` : ''}` : chosen ? simWait(simSt, chosen.id) : '-'}</strong>
               <p className="ts-big">{text}</p>
               <button type="button" className="btn fl-self" onClick={() => void navigator.clipboard?.writeText(text)}>
                 요약 복사
@@ -224,8 +226,9 @@ export function RecheckStep({ itemId, itemName, draft, target }: FlowProps) {
   const u = unitWord(itemId === 'F02' ? 'count' : 'kg');
   const q = rec ? flow.quotes[rec.supplierId] : undefined;
   const now = q?.price ?? rec?.price ?? null;
-  const sims = useSims(itemId, draft, target, rec && now !== null ? [{ key: 'now', price: now }] : []);
-  const s = sims.now;
+  const simSt = useSims(itemId, draft, target, rec && now !== null ? [{ key: 'now', price: now }] : []);
+  const s = simSt.sims.now;
+  const extraShip = shipExtra(q?.terms ?? rec?.quote?.terms);
 
   if (!loggedIn) {
     return (
@@ -250,7 +253,8 @@ export function RecheckStep({ itemId, itemName, draft, target }: FlowProps) {
     );
   }
   const gap = s?.target_margin?.purchase_price_gap ?? null;
-  const ok = gap !== null && gap <= 0;
+  // 배송비 별도면 단가만 계산한 마진이라 '충족'으로 보이지 않게 해요 (선진 1번·6번).
+  const ok = gap !== null && gap <= 0 && !extraShip;
   const rows: Array<[string, string, string, string]> = [
     ['단가', `${won(rec.price)}/${u}`, now !== null ? `${won(now)}/${u}` : '-', now === rec.price ? '같음' : now !== null && now < rec.price ? '낮아짐' : '높아짐'],
     ['가격 조건', rec.quote?.terms || '-', q?.terms || '-', same(rec.quote?.terms ?? '', q?.terms ?? '') ? '같음' : '달라짐 · 확인 필요'],
@@ -288,11 +292,12 @@ export function RecheckStep({ itemId, itemName, draft, target }: FlowProps) {
         <div>
           {rec.condition && (
             <span>
-              보류할 때 남긴 조건 <strong>"{rec.condition}"</strong>
+              보류할 때 남긴 조건 <strong>"{rec.condition}"</strong> · 조건을 지켰는지는 직접 확인해 주세요
             </span>
           )}
           <strong className="fl-big">
-            마진율 {s?.net_margin_pct != null ? pct(s.net_margin_pct) : '…'} · 목표 {target || '-'}% {gap === null ? '' : ok ? '충족' : '미달'}
+            마진율 {s?.net_margin_pct != null ? pct(s.net_margin_pct) : simWait(simSt, 'now')} · 목표 {target || '-'}%{' '}
+            {extraShip ? SHIP_EXTRA_NOTE : gap === null ? '' : ok ? '목표 마진 충족' : '목표 마진 미달'}
           </strong>
           <span>
             손익분기 {s?.break_even_qty != null ? `${num(s.break_even_qty)}${u} (${pct(s.break_even_rate_pct ?? 0)})` : '-'} · 지난번{' '}

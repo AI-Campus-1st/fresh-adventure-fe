@@ -19,7 +19,7 @@ import { CompareStep } from '../features/review/CompareStep';
 import { RequestStep } from '../features/review/RequestStep';
 import { RecheckStep, RecordStep } from '../features/review/RecordStep';
 import { priceOf, useFlow } from '../features/review/flow';
-import { num, won } from '../features/review/labels';
+import { num, unitWord, won } from '../features/review/labels';
 import { josa } from '../features/briefing/format';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useAsk } from '../features/ask/askState';
@@ -61,6 +61,8 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
   const [detailId, detailPrice] = (flow.detail ?? '').split('@');
   const detailPick = flow.picks.find((p) => p.id === detailId) ?? null;
   const detailValue = detailPick ? (detailPrice ? Number(detailPrice) : priceOf(detailPick, flow)) : null;
+  // 수박(F02)은 개로 팔아요 (fe #94 리뷰, 민지 6번). 계산이 오면 서버 base_unit, 그 전에는 품목으로.
+  const detailUnit = unitWord(sim?.base_unit ?? last?.base_unit ?? (itemId === 'F02' ? 'count' : 'kg'));
   useEffect(() => {
     if (step === 'detail' && detailValue !== null) update('purchase_price', { value: String(detailValue) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,7 +181,7 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
       {detailPick && detailValue !== null && (
         <div className="ts-head">
           <h1>
-            {detailPick.name} · {itemName} {won(detailValue)}/kg × {draft.quantity.value ? `${num(Number(draft.quantity.value))}kg` : '-'}
+            {detailPick.name} · {itemName} {won(detailValue)}/{detailUnit} × {draft.quantity.value ? `${num(Number(draft.quantity.value))}${detailUnit}` : '-'}
           </h1>
         </div>
       )}

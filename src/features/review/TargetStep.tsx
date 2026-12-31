@@ -31,8 +31,11 @@ const adKey = (id: string) => `fa.review.promoAd.${id}`;
 
 type PlanState = { state: 'idle' } | { state: 'ok'; data: TargetPlan; notes: string[] } | { state: 'error'; message: string };
 
-function useTargetPlan(itemId: string, draft: Draft, promo: string, ad: string, target: string) {
-  const [res, setRes] = useState<PlanState>({ state: 'idle' });
+// 답은 보낸 조건과 같이 저장해요. 조건을 바꾸면 새 답이 올 때까지 'idle'(계산하는 중…)이고, 앞 목표 원가나 앞 오류를 보여 주지 않아요
+// (fe #94 리뷰, 민지 3번).
+function useTargetPlan(itemId: string, draft: Draft, promo: string, ad: string, target: string): PlanState {
+  const [got, setGot] = useState<{ key: string; res: PlanState } | null>(null);
+  const key = JSON.stringify([itemId, draft, promo, ad, target]);
   useEffect(() => {
     const ctrl = new AbortController();
     const t = window.setTimeout(() => {
@@ -42,18 +45,20 @@ function useTargetPlan(itemId: string, draft: Draft, promo: string, ad: string, 
         { item_id: itemId, assumptions: toAssumptions(draft, null, target), promo_price: n(promo), promo_ad_cost: n(ad) },
         { signal: ctrl.signal },
       )
-        .then((b) => setRes({ state: 'ok', data: b.data, notes: b.meta.notes }))
+        .then((b) => setGot({ key, res: { state: 'ok', data: b.data, notes: b.meta.notes } }))
         .catch((e: unknown) => {
           if (ctrl.signal.aborted) return;
-          setRes({ state: 'error', message: e instanceof ApiError ? e.message : String(e) });
+          setGot({ key, res: { state: 'error', message: e instanceof ApiError ? e.message : String(e) } });
         });
     }, 300);
     return () => {
       window.clearTimeout(t);
       ctrl.abort();
     };
-  }, [itemId, draft, promo, ad, target]);
-  return res;
+    // key covers itemId, draft, promo, ad and target.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return got?.key === key ? got.res : { state: 'idle' };
 }
 
 /** 관심 시작 주 (MK02 onset) and the item's shipping months, for the 행사 참고 and 시즌 lines. */

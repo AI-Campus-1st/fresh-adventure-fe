@@ -117,6 +117,8 @@ export function SimKpis({ sim, withHead = false }: { sim: Simulation; withHead?:
     <section className="sim-kpibox" aria-label="핵심 지표">
       <InfoTitle as="h2" title="핵심 지표" label="지표 설명 보기" info={<SimFoot sim={sim} />} />
       {kpis}
+      {/* '…반영하지 않은 계산이에요'는 접지 않아요: 접혀 있으면 이익이 실제보다 크게 읽혀요 (BA §5.7, fe #94 리뷰 민지·선진). */}
+      {note(sim, 'not_included') && <p className="sim-foot">{note(sim, 'not_included')}</p>}
     </section>
   );
 }

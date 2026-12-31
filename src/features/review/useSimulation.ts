@@ -141,7 +141,9 @@ const WAIT_MS = 300; // typing pause before asking the server
 export function useSimulation(itemId: string | null) {
   const [draft, setDraft] = useState<Draft>(() => (itemId ? loadDraft(itemId) : emptyDraft(null)));
   const [draftFor, setDraftFor] = useState(itemId);
-  const [result, setResult] = useState<SimState>({ state: 'idle' });
+  // The answer is kept with the request it answers (fe #94·#89 리뷰, 민지): after 정가/행사가 or an input changes, `result` is
+  // 'idle' until the new answer comes, so a 행사가 label never sits beside the 정가 numbers.
+  const [got, setGot] = useState<{ key: string; res: SimState } | null>(null);
   // Last good answer for this item: keeps the base unit and the reference lines while an input is being fixed.
   const [last, setLast] = useState<Simulation | null>(null);
   const [busy, setBusy] = useState(false);
@@ -151,6 +153,8 @@ export function useSimulation(itemId: string | null) {
   const [basis, setBasis] = useState<PriceBasis>('regular');
   // 행사가 only counts while there is one; emptying it goes back to 정가.
   const shown: PriceBasis = basis === 'promo' && promo.trim() !== '' ? 'promo' : 'regular';
+  const reqKey = JSON.stringify([itemId, draft, promo, shown, target, retry]);
+  const result: SimState = got?.key === reqKey ? got.res : { state: 'idle' };
 
   // Another item: load its own draft (adjusting state during render, as React recommends over an effect).
   if (draftFor !== itemId) {
@@ -159,7 +163,7 @@ export function useSimulation(itemId: string | null) {
     setPromo(itemId ? loadPromo(itemId) : '');
     setTarget(itemId ? loadTarget(itemId) : '');
     setBasis('regular');
-    setResult({ state: 'idle' });
+    setGot(null);
     setLast(null);
   }
 
@@ -177,7 +181,7 @@ export function useSimulation(itemId: string | null) {
       setBusy(true);
       apiPost<SimulationBody>('/simulations', { item_id: itemId, assumptions: toAssumptions(draft, shown === 'promo' ? promo : null, target) }, { signal: ctrl.signal })
         .then((body) => {
-          setResult({ state: 'ok', data: body.data, notes: body.meta.notes });
+          setGot({ key: reqKey, res: { state: 'ok', data: body.data, notes: body.meta.notes } });
           setLast(body.data);
         })
         .catch((e: unknown) => {
@@ -199,9 +203,9 @@ export function useSimulation(itemId: string | null) {
             }
             // A 422 on something other than the inputs (for example the item ID) is shown as an error.
             if (Object.keys(fields).length || promoMsg || targetMsg)
-              return setResult({ state: 'invalid', fields, promo: promoMsg, target: targetMsg });
+              return setGot({ key: reqKey, res: { state: 'invalid', fields, promo: promoMsg, target: targetMsg } });
           }
-          setResult({ state: 'error', message: e instanceof Error ? e.message : String(e) });
+          setGot({ key: reqKey, res: { state: 'error', message: e instanceof Error ? e.message : String(e) } });
         })
         .finally(() => {
           if (!ctrl.signal.aborted) setBusy(false);
@@ -211,7 +215,9 @@ export function useSimulation(itemId: string | null) {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [itemId, draft, retry, promo, shown, target]);
+    // reqKey covers itemId, draft, retry, promo, shown and target.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reqKey]);
 
   // Typing in a cost makes it the MD's own value: its 시작값 mark goes away (§5.7 screen text).
   const update = (k: AssumptionName, patch: Partial<DraftInput>) =>

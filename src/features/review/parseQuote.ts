@@ -28,15 +28,29 @@ const LABELS: Array<[RegExp, ParsedKey]> = [
 
 const clean = (line: string) => line.replace(/^\s*([-*•·▶■□○●]|\d+[.)])\s*/, '').trim();
 
-/** '12,000원/kg' → 12000. 원 앞의 첫 숫자를 써요. '1만 2천원' 같은 글은 읽지 않아요(칸을 비워 둬요). */
-export function readPrice(v: string): number | null {
-  const m = v.match(/([\d][\d,]*)\s*원/) ?? v.match(/^([\d][\d,]*)\b/);
-  if (!m) return null;
-  const n = Number((m[1] ?? '').replace(/,/g, ''));
-  return Number.isFinite(n) && n > 0 ? n : null;
+export type QuoteUnit = 'kg' | 'count';
+
+// 한 단위 값으로 볼 분모: kg 품목은 '원/kg', 수박처럼 개로 파는 품목은 '원/개'. '1kg', '1개'도 같아요.
+const PER: Record<QuoteUnit, RegExp> = { kg: /^1?\s*(kg|㎏|킬로)$/i, count: /^1?\s*개$/ };
+// 'n원' 하나와 그 뒤의 분모(단위 낱말만: '/kg에'는 'kg', '/2kg 상자'는 '2kg 상자')를 찾아요.
+const PRICE_RE = /(\d[\d,]*(?:\.\d+)?)\s*(만|천)?\s*원(?:\s*\/\s*([\d.]*\s*(?:kg|㎏|킬로|개|상자|박스|봉|팩|단|포기|[a-z]+)(?:\s*(?:상자|박스|봉|팩))?))?/gi;
+
+/**
+ * '12,000원/kg' → 12000. **값이 '원/kg'(수박은 '원/개') 하나일 때만** 읽어요. 아래는 칸을 비워 두고 MD가 넣어요
+ * (fe #94 리뷰, 선진·민지): 상자 값('24,000원/2kg 상자', '32,000원/상자'), 범위('10,000~12,000원/kg'),
+ * '천·만' 단위('12.5천원/kg', '1만 2천원'), 분모 없는 값('12,000원'), 값이 둘 이상인 글.
+ */
+export function readPrice(v: string, unit: QuoteUnit = 'kg'): number | null {
+  if (/\d[\d,.]*\s*(만|천)?\s*원?\s*[~～〜\-–—]\s*\d[\d,.]*\s*(만|천)?\s*원/.test(v)) return null; // 금액 범위
+  const hits = [...v.matchAll(PRICE_RE)];
+  if (hits.length !== 1) return null;
+  const [, num = '', mult, per = ''] = hits[0]!;
+  if (mult || num.includes('.') || !PER[unit].test(per.trim())) return null;
+  const n = Number(num.replace(/,/g, ''));
+  return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-export function parseQuote(text: string): Partial<Record<ParsedKey, string>> {
+export function parseQuote(text: string, unit: QuoteUnit = 'kg'): Partial<Record<ParsedKey, string>> {
   const out: Partial<Record<ParsedKey, string>> = {};
   const extra: string[] = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -56,7 +70,7 @@ export function parseQuote(text: string): Partial<Record<ParsedKey, string>> {
       if (hit && out[hit[1]] === undefined) {
         const k = hit[1];
         if (k === 'price') {
-          const n = readPrice(value);
+          const n = readPrice(value, unit);
           if (n !== null) out.price = String(n);
           // 단가 줄 괄호 안 → 가격 조건: '12,000원/kg (부가세 별도, 배송비 포함)'
           const paren = value.match(/\((.*)\)\s*$/);
@@ -69,10 +83,11 @@ export function parseQuote(text: string): Partial<Record<ParsedKey, string>> {
     }
     if (/판촉|행사\s*비/.test(line)) extra.push(line);
   }
-  // '이름: 값' 줄이 없을 때만: 글 안의 첫 'n원/kg' 같은 값을 단가로
-  if (out.price === undefined) {
-    const m = text.match(/([\d][\d,]*)\s*원\s*\/\s*(kg|㎏|개|상자|박스)/i);
-    if (m?.[1]) out.price = m[1].replace(/,/g, '');
+  // 단가 줄이 없을 때만: 글 전체에 'n원/kg'(수박 'n원/개') 값이 하나뿐이면 단가로. 둘 이상이면 비워 둬요.
+  const hasPriceLine = text.split(/\r?\n/).some((raw) => /^(견적\s*)?(단가|가격|공급가|납품가|견적가)\s*[:：]/.test(clean(raw)));
+  if (out.price === undefined && !hasPriceLine) {
+    const n = readPrice(text, unit);
+    if (n !== null) out.price = String(n);
   }
   if (out.promoShare === undefined && extra.length) out.promoShare = extra[0];
   // 이름 줄이 없을 때: 글 안의 '부가세 별도/포함', '배송비 별도/포함'을 모아요

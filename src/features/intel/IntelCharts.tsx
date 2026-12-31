@@ -181,7 +181,7 @@ export function BusinessCharts({
  */
 /** 다가오는 명절 (음력이라 해마다 달라요). 고정 날짜라 서버 값이 아니어도 돼요. */
 const HOLIDAYS = [
-  { month: 2, label: '설', date: '2027-02-06' },
+  { month: 2, label: '설', date: '2027-02-07' },
   { month: 9, label: '추석', date: '2027-09-15' },
 ];
 
@@ -209,7 +209,7 @@ export function SeasonCalendar({ item, items, index, onset }: Pick<Props, 'item'
       {(p) => (
         <>
           <SeasonalityCalendar {...p} holidays={HOLIDAYS} />
-          <p className="muted small">명절은 다가오는 날짜예요(설 2027-02-06, 추석 2027-09-15). 날짜만 표시하고, 명절에 잘 팔린다는 뜻은 아니에요.</p>
+          <p className="muted small">명절은 다가오는 날짜예요(설 2027-02-07, 추석 2027-09-15). 날짜만 표시하고, 명절에 잘 팔린다는 뜻은 아니에요.</p>
           {onset.state === 'error' && <p className="muted small">관심 시작 줄을 불러오지 못했어요.</p>}
         </>
       )}

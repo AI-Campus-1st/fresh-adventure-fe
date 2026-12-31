@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { toHash } from '../../app/router';
 import type { Simulation } from '../../services/api/simulationTypes';
-import { ASK_TERMS, openMail, priceOf, slotOf, sourceOf, useFlow, usePlan, useSims, type Pick, type SimAsk } from './flow';
+import { ASK_TERMS, openMail, priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, slotOf, sourceOf, useFlow, usePlan, useSims, type Pick, type SimAsk } from './flow';
 import { PALETTE, PALETTE_SOFT } from '../../components/charts/theme';
 import type { CSSProperties } from 'react';
 import { num, pct, unitWord, won, wonMan } from './labels';
@@ -13,14 +13,22 @@ import { goLogin, useLogin } from '../auth/mockLogin';
 
 const EMAIL_NOTE = '공정위 통신판매사업자 신고 주소예요. 지금 쓰지 않는 주소일 수 있어요.';
 
-function Margin({ s, target }: { s: Simulation | undefined; target: string }) {
-  if (!s || s.net_margin_pct === null) return <span className="ts-muted">계산 중…</span>;
+/** 마진율 칸. 배송비가 별도인 견적은 충족·미달 대신 `SHIP_EXTRA_NOTE`를 붙이고 색을 빼요(서버 마진에 배송비가 없어요). */
+function Margin({ s, target, wait, extraShip }: { s: Simulation | undefined; target: string; wait: string | null; extraShip: boolean }) {
+  if (!s || s.net_margin_pct === null) return <span className="ts-muted">{s ? '-' : (wait ?? '계산 중…')}</span>;
+  if (extraShip) {
+    return (
+      <span>
+        {pct(s.net_margin_pct)} <span className="ts-muted">· {SHIP_EXTRA_NOTE}</span>
+      </span>
+    );
+  }
   const gap = s.target_margin?.purchase_price_gap ?? null;
   const ok = gap !== null && gap <= 0;
   return (
     <span className={ok ? 'ok' : gap === null ? '' : 'no'}>
       {pct(s.net_margin_pct)}
-      {gap !== null && target ? (ok ? ' 충족' : ' 미달') : ''}
+      {gap !== null && target ? (ok ? ' 목표 마진 충족' : ' 목표 마진 미달') : ''}
     </span>
   );
 }
@@ -53,7 +61,9 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
     { key: c.id, price: c.cur, qty: c.qty },
     ...(hasPromo ? [{ key: `${c.id}:promo`, price: c.cur, selling: promo, qty: c.qty }] : []),
   ]);
-  const sims = useSims(itemId, draft, target, asks);
+  const simSt = useSims(itemId, draft, target, asks);
+  const sims = simSt.sims;
+  const termsOf = (c: { id: string; alt?: boolean }) => flow.quotes[c.alt ? c.id.replace(/-alt$/, '') : c.id]?.terms;
 
   // 12/31 혜인: 목표 원가는 요청서에 넣지 않아요(기획안 v5.6 4-9: 낼 수 있는 가격을 먼저 알리게 돼요). KAMIS 비교 문장도 목표 원가가 드러나서 뺐어요.
   const letter = (c: (typeof cols)[number]) => {
@@ -153,7 +163,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                   <th>마진율 (목표 {target || '-'}%)</th>
                   {cols.map((c) => (
                     <td key={c.id} className={colCls(c)} style={colSty(c)}>
-                      <Margin s={sims[c.id]} target={target} />
+                      <Margin s={sims[c.id]} target={target} wait={simWait(simSt, c.id)} extraShip={shipExtra(termsOf(c))} />
                     </td>
                   ))}
                 </tr>
@@ -193,7 +203,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                     </th>
                     {cols.map((c) => (
                       <td key={c.id} className={colCls(c)} style={colSty(c)}>
-                        <Margin s={sims[`${c.id}:promo`]} target={target} />
+                        <Margin s={sims[`${c.id}:promo`]} target={target} wait={simWait(simSt, `${c.id}:promo`)} extraShip={shipExtra(termsOf(c))} />
                         <br />
                         <span className="ts-muted">손익분기 {be(sims[`${c.id}:promo`], u)}</span>
                       </td>

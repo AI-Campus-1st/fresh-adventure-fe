@@ -43,13 +43,14 @@ export const INPUT_NAME: Record<string, string> = {
 };
 
 /** Said when the backend hides the grade without sending a reason. */
-export const GRADE_HIDDEN = '지표마다 따로 봐요';
+export const GRADE_HIDDEN = '등급과 종합점수는 표시하지 않아요';
 
 /** What the screen may show for a cohort (`display`, main #159 §6); an older backend without `display` means full. */
 export function gradeView(cohort: GradeCohort): { grade: boolean; score: boolean; reason: string | null } {
   const d = cohort.display ?? 'full';
   if (d === 'full') return { grade: true, score: true, reason: null };
-  return { grade: false, score: d === 'score_only', reason: GRADE_HIDDEN };
+  // 숨긴 등급 자리에 이유 한 줄 (DESIGN §2.5): 서버 display_reason을 그대로, 없으면 GRADE_HIDDEN (fe #94 리뷰, 민지 1번).
+  return { grade: false, score: d === 'score_only', reason: cohort.display_reason || GRADE_HIDDEN };
 }
 
 /** Where the percentiles are read from: graded items before V4, compared items once the grade is hidden. */
@@ -57,7 +58,7 @@ export function cohortLine(cohort: GradeCohort): string {
   const n = cohort.cohort_size;
   return gradeView(cohort).grade
     ? `등급을 받은 품목 ${n}개 기준 · 세 지표를 같은 비중으로 더해요`
-    : `비교한 품목 ${n}개 기준`;
+    : `비교한 품목 ${n}개 기준 · 점수나 순위가 아니에요`; // DESIGN §8.6·main #159: 늘 보이게 (fe #94 리뷰, 민지 4번)
 }
 
 export const DIRECTION_TEXT: Record<GradeDirection, string> = {
@@ -141,7 +142,8 @@ export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; ev
         </div>
       ) : (
         <div className="grade__head grade__head--hidden" data-display={g.cohort.display}>
-          {/* 12/31 혜인: '지표마다 따로 봐요' 알약은 뺐어요 (제목 '소싱 지표'와 표로 충분). */}
+          {/* 숨긴 이유 한 줄, 작은 글씨 (DESIGN §2.5). 차트 아래 출처 줄에서는 빼서 한 번만 보여요. */}
+          {view.reason ? <span className="small muted grade__why">{view.reason}</span> : null}
           {view.score && g.score !== null ? <span className="small muted">종합 점수 {NF1.format(g.score)} / 100</span> : null}
           {g.status === 'na' ? <span className="small">{g.na_reason ?? '입력 지표가 모자라요.'}</span> : null}
         </div>
