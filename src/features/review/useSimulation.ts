@@ -1,7 +1,7 @@
 // The MD's assumptions for one item, and the server's calculation for them (POST /v1/simulations).
 // The draft stays in this browser (localStorage) per item, as in prototype-v2; nothing is saved on the server.
 // Inputs are only what the MD types: nothing is filled from market prices (CLAUDE.md, PTS §11.2). The four costs
-// start from the team's starting values (BUSINESS_ANALYTICS v0.14 §5.1), which the screen fills and marks; the server
+// start from the team's starting values (BUSINESS_ANALYTICS v0.19 §5.1), which the screen fills and marks; the server
 // never fills them.
 import { useEffect, useState } from 'react';
 import { ApiError, apiPost } from '../../services/api/client';
@@ -58,15 +58,26 @@ const emptyDraft = (itemId: string | null): Draft =>
 
 const storeKey = (itemId: string) => `fa.review.draft.${itemId}`;
 
+/**
+ * A saved draft on top of today's empty one. A draft saved before the costs existed gets them with their starting
+ * values. A cost the MD never changed (`start`) takes today's starting value, so a draft saved before
+ * BUSINESS_ANALYTICS v0.19 does not keep 3,000원.
+ */
+export function restoreDraft(saved: Partial<Draft>, itemId: string): Draft {
+  const base = emptyDraft(itemId);
+  for (const k of ASSUMPTION_NAMES) {
+    const v = saved[k];
+    if (!v || (isCost(k) && v.start)) continue;
+    base[k] = { ...base[k], ...v };
+  }
+  return base;
+}
+
 function loadDraft(itemId: string): Draft {
   try {
     const raw = localStorage.getItem(storeKey(itemId));
     if (!raw) return emptyDraft(itemId);
-    const saved = JSON.parse(raw) as Partial<Draft>;
-    // A draft saved before the costs existed gets them with their starting values.
-    const base = emptyDraft(itemId);
-    for (const k of ASSUMPTION_NAMES) if (saved[k]) base[k] = { ...base[k], ...saved[k] };
-    return base;
+    return restoreDraft(JSON.parse(raw) as Partial<Draft>, itemId);
   } catch {
     return emptyDraft(itemId);
   }

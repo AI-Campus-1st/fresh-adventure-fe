@@ -94,6 +94,7 @@ export function SimInputs({ draft, onChange, sim, current, errors, marketNote, p
         ) : (
           box.start && <p className="sim-warn">상자 크기에 따라 배송·포장비가 크게 달라져요. 실제 상자 양으로 바꿔 주세요.</p>
         )}
+        {draft.shipping_cost.start && <p className="sim-grp__note">우체국 창구 요금이라 회사 계약 요금보다 비쌀 수 있어요.</p>}
         <p className="sim-grp__note">수수료 평균에는 물류비가 일부 들어 있어 배송비와 겹칠 수 있어요.</p>
       </div>
 
