@@ -208,7 +208,7 @@ export function plan(text: string, s: Ctx): Plan {
     return {
       kind: 'report',
       ids: rids,
-      preview: `→ 지금처럼 AI가 리포트 초안을 써요 (1분쯤 · 기록에 남아요)${rids.length ? ` · ${names(rids)}` : ' · 품목은 AI가 찾아요'}`,
+      preview: `→ 지금처럼 AI가 리포트를 써요 (1~2분쯤 · 기록에 남아요)${rids.length ? ` · ${names(rids)}` : ' · 품목은 AI가 찾아요'}`,
     };
   }
   if (p.intent === 'cost' || p.intent === 'quote') {

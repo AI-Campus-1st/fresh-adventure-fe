@@ -4,7 +4,7 @@
 // - 마케팅 분석: a season band per item from today's /items and /onset, one legend and caption under them;
 // - `자료 충실도` column from each item's GET /evidence.
 // Both use today's data, so when it is newer than the report (`meta.as_of`), the page says so (REFRESHED_NOTE).
-// AI02 records (API_SPEC 0.7 §3.4, be #35; shape agreed on fe #64): `mode: "draft"` → 초안 (구성안) + 리포트 생성하기,
+// AI02 records (API_SPEC 0.7 §3.4, be #35; shape agreed on fe #64): `mode: "draft"` → 초안 (구성안) + 리포트 생성하기 — 12/31부터 답을 찾은 초안은 자동으로 리포트로 넘어가요(autoReport),
 // `mode: "report"` → the 10 numbered sections (ReportDoc). AI01 records (`question`) keep the answer layout.
 // A record still queued or running is polled every 1.5 s, so a report opened right after 리포트 생성하기 fills in.
 // On a completed draft or report: 수정 메모 — drag a sentence or write a memo on the whole document, collect them in the
@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toHash } from '../app/router';
 import type { EvidenceResponse, ItemsResponse } from '../components/charts';
 import { useApi, useApiMany, type Loaded } from '../hooks/useApi';
-import { ApiError, apiGet, apiPost } from '../services/api/client';
+import { ApiError, apiGet } from '../services/api/client';
 import { OutlineView, ReportDoc } from '../features/report/ReportDoc';
 import { ReportBands } from '../features/report/ReportBands';
 import {
@@ -35,7 +35,8 @@ import { MemoLayer } from '../features/memo/MemoLayer';
 import { saveMemos } from '../features/memo/memoLogic';
 import { PARENT_MISSING } from '../features/research/runResearch';
 import { startRevision } from '../features/research/startDraft';
-import type { ResearchRequest, ResearchResponse, ResearchStartResponse } from '../services/api/researchTypes';
+import { autoReportable, reportFor } from '../features/research/autoReport';
+import type { ResearchResponse } from '../services/api/researchTypes';
 import '../features/intel/intel.css';
 import '../features/research/research.css';
 import '../features/report/report.css';
@@ -94,6 +95,18 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
   const itemIds = useMemo(() => (data ? reportItemIds(data) : []), [data]);
   const evPaths = useMemo(() => itemIds.map((id) => `/items/${encodeURIComponent(id)}/evidence`), [itemIds]);
   const evidence = useApiMany<EvidenceResponse>(evPaths);
+  // 12/31 혜인: 초안 단계 없애기 — 답을 찾은 초안이 끝나면 바로 리포트로 넘어가요(features/research/autoReport).
+  const autoId = data && autoReportable(data) ? data.research_id : null;
+  useEffect(() => {
+    if (!autoId) return;
+    let live = true;
+    reportFor(autoId)
+      .then((rid) => live && window.location.replace(toHash('report', rid)))
+      .catch((e: unknown) => live && setGenerateError(`리포트를 만들지 못했어요. (${e instanceof Error ? e.message : String(e)})`));
+    return () => {
+      live = false;
+    };
+  }, [autoId]);
 
   if (!researchId) {
     return (
@@ -113,15 +126,12 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
   }
 
   const d = report.body.data;
+  // 자동으로 잇다가 실패했을 때만 보이는 '리포트 생성하기'(다시 시도).
   const generate = () => {
-    // API_SPEC 0.7 §3.4 (be #35): `question` and `item_ids` come from the parent draft.
-    const body: ResearchRequest = { mode: 'report', parent_research_id: d.research_id };
     setGenerating(true);
     setGenerateError(null);
-    apiPost<ResearchStartResponse>('/research', body)
-      .then((res) => {
-        window.location.hash = toHash('report', res.data.research_id);
-      })
+    reportFor(d.research_id)
+      .then((rid) => window.location.replace(toHash('report', rid)))
       .catch((e: unknown) => {
         setGenerating(false);
         setGenerateError(`리포트를 만들지 못했어요. (${e instanceof Error ? e.message : String(e)})`);
@@ -212,16 +222,18 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
       >
         {d.state === 'queued' || d.state === 'running' ? (
           d.mode === 'report' ? (
-            <Exploring trace={d.trace} title="리포트를 작성하고 있어요…" note="초안 구성대로 10개 섹션의 내용을 채우고 있어요." />
+            <Exploring trace={d.trace} title="리포트를 작성하고 있어요…" note="잡은 구성대로 10개 섹션의 내용을 채우고 있어요." />
           ) : d.mode === 'draft' ? (
             <Exploring
               trace={d.trace}
-              title="리포트 초안을 만들고 있어요…"
-              note="질문에 맞는 지표를 찾고 10개 섹션 구성을 짜고 있어요. 30초쯤 걸려요."
+              title="리포트를 만들고 있어요…"
+              note="질문에 맞는 지표를 찾고 10개 섹션 구성을 잡고 있어요. 다 되면 이어서 내용을 채워요. 1~2분쯤 걸려요."
             />
           ) : (
             <Exploring trace={d.trace} note="질문을 해석하고 있어요. 끝나면 여기에 바로 보여요." />
           )
+        ) : autoId && !generateError ? (
+          <Exploring trace={d.trace} title="리포트를 작성하고 있어요…" note="구성을 잡았어요. 이제 10개 섹션의 내용을 채워요." />
         ) : d.state === 'completed' && d.mode === 'draft' && d.result?.outline ? (
           <OutlineView data={d} onGenerate={generate} generating={generating} generateError={generateError} />
         ) : d.state === 'completed' && d.mode === 'report' && d.result?.report ? (
