@@ -1,5 +1,6 @@
 // 땅굴 탐험대 mascot (DESIGN §6.1). The SVG shapes live in one hidden sprite; each Mole reuses them.
 import { MOLE_DEFS } from './moleSprite';
+import { glassMole } from './moleGlass';
 
 const use = (id: string) => <use width="200" height="200" href={`#fa-${id}`} />;
 
@@ -8,7 +9,7 @@ export function MoleSprite() {
   return (
     <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
       {/* Static markup copied from the approved sample; contains no user data. */}
-      <defs dangerouslySetInnerHTML={{ __html: MOLE_DEFS }} />
+      <defs dangerouslySetInnerHTML={{ __html: glassMole(MOLE_DEFS) }} />
     </svg>
   );
 }

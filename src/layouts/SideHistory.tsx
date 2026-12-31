@@ -10,6 +10,10 @@ import type { Route } from '../app/router';
 import { toHash } from '../app/router';
 import { convOpen, entryHolds, type Conversation } from './conversations';
 import { useConversations, useRowDetails } from './useConversations';
+import { useLogin } from '../features/auth/login';
+import { DECISION_LABEL, readAllRecords, type ItemRecords } from '../features/records/reviewRecords';
+import { useApi } from '../hooks/useApi';
+import type { ItemsBody } from '../services/api/intelTypes';
 
 export const SIDE_CONVS = 5;
 export const SIDE_EMPTY = 'AI 소싱에서 질문하면 여기에 기록돼요.';
@@ -30,14 +34,53 @@ interface ListProps {
   subtitles?: ReadonlyMap<string, string>;
   /** The conversation open on the 대화 screen (`#/chat/{id}`): its row is marked. */
   activeConv?: string | null;
+  /** 도입 검토 기록 (12/31 혜인, fe-mock): 로그인하면 품목마다 최근 차수 한 줄을 대화와 섞어 최근 순으로 보여 줘요. */
+  reviews?: ItemRecords[];
+  nameOf?: (itemId: string) => string;
+  /** 열려 있는 도입 검토 기록 (`#/reviews/F01-v2`). */
+  activeReview?: string | null;
 }
 
-export function SideHistoryList({ convs, activeId, open, onToggle, subtitles, activeConv = null }: ListProps) {
+export function SideHistoryList({
+  convs,
+  activeId,
+  open,
+  onToggle,
+  subtitles,
+  activeConv = null,
+  reviews = [],
+  nameOf = (id) => id,
+  activeReview = null,
+}: ListProps) {
   if (convs === null) return null;
-  if (convs.length === 0) return <p className="nav-empty">{SIDE_EMPTY}</p>;
+  if (convs.length === 0 && reviews.length === 0) return <p className="nav-empty">{SIDE_EMPTY}</p>;
+  const rows: Array<{ at: string; conv?: Conversation; rev?: ItemRecords }> = [
+    ...convs.map((c) => ({ at: c.updated, conv: c })),
+    ...reviews.map((g) => ({ at: g.versions[0]?.at ?? '', rev: g })),
+  ];
+  if (reviews.length) rows.sort((a, b) => b.at.localeCompare(a.at));
   return (
     <ul className="conv-list" data-testid="side-history">
-      {convs.slice(0, SIDE_CONVS).map((c) => {
+      {rows.slice(0, SIDE_CONVS).map(({ conv: c, rev }) => {
+        if (rev) {
+          const r = rev.versions[0];
+          if (!r) return null;
+          const on = activeReview != null && activeReview.startsWith(`${rev.itemId}-v`);
+          const title = `${nameOf(rev.itemId)} 도입 검토`;
+          return (
+            <li key={`rv-${rev.itemId}`} className="conv conv--review">
+              <div className={on ? 'conv-row active' : 'conv-row'}>
+                <span className="caret caret--blank" aria-hidden="true" />
+                <a className="conv-link" href={toHash('reviews', r.id)} title={`${title} · ${r.version}차 ${DECISION_LABEL[r.decision]}`} aria-current={on ? 'page' : undefined}>
+                  <span className="conv-title">{title}</span>
+                  <span className={`conv-dec conv-dec--${r.decision}`}>{DECISION_LABEL[r.decision]}</span>
+                  <span className="conv-date">{shortDate(r.at)}</span>
+                </a>
+              </div>
+            </li>
+          );
+        }
+        if (!c) return null;
         const isOpen = convOpen(c, open, activeId);
         return (
           <li key={c.id} className={isOpen ? 'conv open' : 'conv'}>
@@ -82,6 +125,11 @@ export function SideHistoryList({ convs, activeId, open, onToggle, subtitles, ac
 
 export function SideHistory({ route }: { route: Route }) {
   const { convs } = useConversations(`${route.name}/${route.itemId ?? ''}`);
+  const loggedIn = useLogin();
+  const items = useApi<ItemsBody>('/items');
+  const nameOf = (id: string) => (items.state === 'ok' ? items.body.data.find((i) => i.item_id === id)?.item_name_ko : null) ?? id;
+  // 화면이 바뀔 때마다 다시 읽어요 (저장한 기록이 바로 보이게).
+  const reviews = useMemo(() => (loggedIn ? readAllRecords() : []), [loggedIn, route.name, route.itemId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const activeId = route.name === 'report' ? route.itemId : null;
   // 부제: read the finished records of the unfolded conversations among the 5 shown.
@@ -104,6 +152,9 @@ export function SideHistory({ route }: { route: Route }) {
       open={open}
       onToggle={(id, o) => setOpen((m) => ({ ...m, [id]: o }))}
       subtitles={subtitles}
+      reviews={reviews}
+      nameOf={nameOf}
+      activeReview={route.name === 'reviews' ? route.itemId : null}
     />
   );
 }

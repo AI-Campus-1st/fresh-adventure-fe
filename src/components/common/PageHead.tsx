@@ -19,7 +19,7 @@ export function PageHead({ icon, title, description, dataMonth }: PageHeadProps)
           {icon && <img className="fx-ic" src={`/icons/${icon}`} alt="" width={30} height={30} />}
           {title}
         </h1>
-        <p className="page-desc">{description}</p>
+        {description && <p className="page-desc">{description}</p>}
       </div>
       {dataMonth && (
         <p className="page-month">

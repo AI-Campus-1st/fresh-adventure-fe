@@ -644,6 +644,31 @@ export function weekOfMonthLabel(day: number): string {
   return `${WEEK_ORDINAL[Math.ceil(day / 7) - 1]!} 주`;
 }
 
+/**
+ * AI 글 속 `ISO 4주차` → `1월 넷째 주` (12/31 혜인: 다른 화면과 같은 말로). 그 주의 목요일이 든 달·주로 바꿔요.
+ * 해는 올해 기준이라 하루 이틀 차이가 날 수 있어요(주 단위 안내라 괜찮음). 글의 숫자는 그대로예요.
+ */
+export function isoWeekText(text: string, year: number = new Date().getFullYear()): string {
+  return text.replace(/ISO\s*(\d{1,2})\s*주(?:차)?/g, (all, w: string) => {
+    try {
+      const d = isoWeekThursday(year, Number(w));
+      return `${d.getUTCMonth() + 1}월 ${weekOfMonthLabel(d.getUTCDate())}`;
+    } catch {
+      return all;
+    }
+  });
+}
+
+/**
+ * AI 글의 주를 놓을 해(민지 리뷰 12/31 01:44 1번): 그 글이 쓴 근거의 가장 늦은 `fetched_at` 해(= 리포트 `meta.as_of`와 같은 기준).
+ * 근거 날짜가 없으면 글을 만든 해. 오늘 해를 쓰면 1/1부터 출하 달력(데이터 기준 해)과 주가 어긋나고, 지난해 리포트의 주가 바뀌어요.
+ */
+export function dataYear(d: { created_at?: string | null; result?: { evidence?: Array<{ fetched_at: string | null }> } | null }): number | undefined {
+  const at = (d.result?.evidence ?? []).map((e) => e.fetched_at ?? '').filter(Boolean).sort().pop() || d.created_at || '';
+  const y = Number(at.slice(0, 4));
+  return Number.isInteger(y) && y > 2000 ? y : undefined;
+}
+
 /** Shipping season -> months from start to end, across the year end when start > end. */
 export function seasonMonths(start: number, end: number): number[] {
   for (const m of [start, end]) if (!Number.isInteger(m) || m < 1 || m > 12) throw new Error(`Month ${m} out of range`);
@@ -798,7 +823,7 @@ export function radarGuide(cohortSize: number | null): [string, string] {
   const notScore = '점수나 순위가 아니에요';
   return [
     cohortSize === null ? `백분위 = 비교한 품목 안의 위치. ${notScore}` : `백분위 = 비교한 품목 ${cohortSize}개 안의 위치. ${notScore}`,
-    '가격 안정성 = 가격 변동성(CV)이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요',
+    '가격 안정성 = 가격 변동성이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요',
   ];
 }
 
@@ -809,6 +834,27 @@ export interface GradeRadarOptions extends Omit<ChartOptions, 'evidence'> {
   evidence?: Partial<Record<ItemId, EvidenceRow>>;
 }
 
+/**
+ * One axis's marks ('근거 일부'·'주의') and their server reasons, by the radar's rules. Also used by the 4-1 table, which
+ * shows the reasons under 근거 because the 4-1 radar has no tooltip (fe #94 민지 리뷰 12/31 01:44 2번).
+ */
+export function axisMarks(
+  flags: ReadonlyArray<{ input_id: string; kind: RadarMark; reason: string | null }>,
+  axis: string,
+  mk01Row: EvidenceRow | undefined,
+): { marks: RadarMark[]; markReasons: string[] } {
+  const marks: RadarMark[] = [];
+  const markReasons: string[] = [];
+  for (const f of flags) {
+    if (f.input_id !== axis) continue;
+    if (axis === 'mk01_rel' && f.kind === 'caution') continue; // MK01 caution: [근거 보기] only
+    if (axis === 'mk01_rel' && f.kind === 'partial_evidence' && mk01Row && isCautionOnlyMk01Partial(mk01Row)) continue;
+    if (!marks.includes(f.kind)) marks.push(f.kind);
+    if (f.reason) markReasons.push(f.reason);
+  }
+  return { marks, markReasons };
+}
+
 function radarAxis(c: GradeComponentApi | undefined, axis: RadarAxisId, item: ItemGradeApi, units: ApiUnits, mk01Row: EvidenceRow | undefined): RadarAxisValue {
   if (!c) {
     return {
@@ -817,15 +863,7 @@ function radarAxis(c: GradeComponentApi | undefined, axis: RadarAxisId, item: It
     };
   }
   assertUnit(units, axis, 'pct');
-  const marks: RadarMark[] = [];
-  const markReasons: string[] = [];
-  for (const f of item.flags) {
-    if (f.input_id !== axis) continue;
-    if (axis === 'mk01_rel' && f.kind === 'caution') continue; // MK01 caution: [근거 보기] only
-    if (axis === 'mk01_rel' && f.kind === 'partial_evidence' && mk01Row && isCautionOnlyMk01Partial(mk01Row)) continue;
-    if (!marks.includes(f.kind)) marks.push(f.kind);
-    if (f.reason) markReasons.push(f.reason);
-  }
+  const { marks, markReasons } = axisMarks(item.flags, axis, mk01Row);
   const ev = c.evidence_status as EvidenceStatus | null;
   return {
     axis,

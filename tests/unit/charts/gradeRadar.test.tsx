@@ -179,15 +179,14 @@ describe('C6 gradeRadarOption', () => {
     expect(o.radar.indicator[1].axisLabel).toBeUndefined();
   });
 
-  it('single: one polygon in slot 0 colour, fill 18%, line 2px, point radius 5 with a white ring', () => {
+  it('single: one polygon in slot 0 colour, fill 18%, line 2px, no vertex points (12/31)', () => {
     const o = gradeRadarOption(toGradeRadar(one(A), { variant: 'single' })) as any;
     const d = o.series[0].data;
     expect(d).toHaveLength(1);
     expect(d[0].value).toEqual([50, 25, 75]);
     expect(d[0].lineStyle).toEqual({ color: PALETTE[0], width: 2 });
     expect(d[0].areaStyle).toEqual({ color: PALETTE[0], opacity: RADAR_FILL.single });
-    expect(d[0].symbolSize).toBe(10);
-    expect(d[0].itemStyle).toMatchObject({ borderColor: '#ffffff', borderWidth: 2 });
+    expect(d[0].symbol).toBe('none'); // 12/31 혜인: 꼭짓점 점 뺌
   });
 
   it('N/A item: no polygon at all (not drawn from the other axes)', () => {
@@ -233,7 +232,7 @@ describe('C6 GradeRadar component', () => {
     expect(html).toContain('data-variant="single"');
     expect(html).toContain('data-testid="r"');
     expect(html).toContain('백분위 = 비교한 품목 12개 안의 위치. 점수나 순위가 아니에요');
-    expect(html).toContain('가격 안정성 = 가격 변동성(CV)이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요');
+    expect(html).toContain('가격 안정성 = 가격 변동성이 낮을수록 높음. 가격이 싸다는 뜻은 아니에요');
     expect(html.match(/data-axis="/g)).toHaveLength(3);
     expect(html).toContain('data-item="F01" data-slot="0" data-axis="bs02" data-status="available" data-percentile="25" data-value="12.25" data-marks=""');
     expect(html).toContain('fa-chart__canvas');

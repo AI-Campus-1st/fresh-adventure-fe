@@ -3,6 +3,7 @@
 // until there is a conversation API; its address is its first record (#/chat/{research_id}). Each row: `[초안] 리포트 n`
 // + tag, the question, `첫 질문` or `↳ 리포트 k에서 수정`, memos reflected, date, state, and the gem on finished reports.
 // Not here yet: 이름 바꾸기 and 대화 삭제 (they need the conversation API).
+import { questionHead } from '../features/memo/memoLogic';
 import { toHash } from '../app/router';
 import { GemButton } from '../features/favorites/GemButton';
 import { useFavorites } from '../features/favorites/favorites';
@@ -46,7 +47,7 @@ export function ChatRows({ conv, details, isFav, onFav }: RowsProps) {
                   </b>
                   {d?.tag && <span className="rep-sub">{d.tag}</span>}
                 </span>
-                {e.question && <span className="rep-q">“{e.question}”</span>}
+                {e.question && <span className="rep-q">“{questionHead(e.question)}”</span>}
                 <span className="rep-meta">
                   {e.revisedFrom ? <span className="rep-thread">↳ {e.revisedFrom}에서 수정</span> : <span className="rep-thread first">첫 질문</span>}
                   {d && d.memos > 0 && <span>반영 메모 {d.memos}</span>}
@@ -113,7 +114,6 @@ export function ChatPage({ convId }: { convId: string | null }) {
         isFav={favorites.has}
         onFav={(e, tag) => favorites.toggle({ research_id: e.id, title: tag ?? e.name, question: conv.title })}
       />
-      <p className="small muted">최신 리포트가 위에 있어요. 수정하려면 리포트를 열고 문장을 드래그해 수정 메모를 담으세요. 같은 대화에 새 리포트가 추가되고 원래 리포트는 남아요.</p>
     </>
   );
 }

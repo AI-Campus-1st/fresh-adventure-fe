@@ -4,6 +4,16 @@
 // an empty value stays empty (never 0). Chip order = colour order = column, heatmap row and bar order (DESIGN §8.1).
 // 7: the C6 radar overlays the candidates in the same order (DESIGN §8.6·§14.4 7, fe #84), at every V4 stage.
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { CMP_EVT, loadCandidates, saveCandidates } from '../features/compare/pending';
+import { AskAnswer, AskNext, useStartReport } from '../features/ask/AskNext';
+import { useOpenItems } from '../features/ask/openItems';
+import { setAsk, useAsk } from '../features/ask/askState';
+import { FOCUS_NAMES, josa, type Focus } from '../features/ask/askPlan';
+import { useEffect } from 'react';
+import { NextSplit } from '../components/common/NextSplit';
+import { ReportFocus } from '../features/memo/ReportFocus';
+import { InfoTitle } from '../components/common/InfoTitle';
+import { RadarGuideInfo } from '../features/intel/GradeSection';
 import { toHash } from '../app/router';
 import { PageHead } from '../components/common/PageHead';
 import {
@@ -14,8 +24,11 @@ import {
   toCompareBar,
   toPriceIndexHeatmap,
   chartEvidence,
+  RADAR_AXES,
+  RADAR_AXIS_LABEL,
   type CompareMetric,
 } from '../components/charts';
+import type { RadarAxisId } from '../components/charts/types';
 import { PALETTE, PALETTE_SOFT } from '../components/charts/theme';
 import { useCandidates, type CandidateData } from '../features/compare/useCandidates';
 import { GradeBadge, gradeView } from '../features/intel/GradeSection';
@@ -27,6 +40,7 @@ import type { EvidenceStatus, ItemsBody, ItemSummary } from '../services/api/int
 import '../features/intel/intel.css';
 import '../features/research/research.css';
 import '../features/compare/compare.css';
+import { NoteIcon } from '../components/common/NoteIcon';
 
 export const MAX_CANDIDATES = 4;
 
@@ -132,9 +146,10 @@ export const ROWS: Row[] = [
     },
   },
   // No per-item surge API yet (same as 상품 인텔리전스): '-' with the reason under the table.
-  { label: '급상승 관심 (2주)', cell: () => dash() },
+  // 12/31: 표 아래 설명 줄 대신 칸에 '준비 중'.
+  { label: '급상승 관심 (2주)', cell: () => ({ text: '준비 중' }) },
   {
-    label: '가격 변동성 (CV)',
+    label: '가격 변동성',
     evidenceId: 'bs02',
     period: (c) => (c.vol.state === 'ok' ? `${c.vol.body.data.window_from}~${c.vol.body.data.window_to}` : null),
     cell: (c) => {
@@ -204,17 +219,46 @@ const BARS: { metric: CompareMetric; title: string; key: 'market' | 'interest' |
   { metric: 'cv_pct', title: '가격 변동성', key: 'vol' },
 ];
 
-export function ComparePage() {
-  const items = useApi<ItemsBody>('/items');
-  const [ids, setIds] = useState<string[]>([]);
-  const data = useCandidates(ids);
+// 12/31: 레이더 축 → 원래 값 막대 (가격 안정성 축의 원래 값은 가격 변동성)
+const AXIS_METRIC: Record<RadarAxisId, CompareMetric> = { bs01: 'growth_pct', bs02: 'cv_pct', mk01_rel: 'interest_growth_yoy_rel_pct' };
 
+export function ComparePage() {
+  const [axis, setAxis] = useState<RadarAxisId>('bs01');
+  const items = useApi<ItemsBody>('/items');
+  const [ids, setIdsRaw] = useState<string[]>(() => loadCandidates());
+  const [nextPick, setNextPick] = useState('');
+  // 다른 화면에서 담아 온 후보를 이어 쓰게 이 브라우저에 남겨요 (캔버스 시안).
+  const setIds = (fn: string[] | ((cur: string[]) => string[])) =>
+    setIdsRaw((cur) => {
+      const next = typeof fn === 'function' ? fn(cur) : fn;
+      saveCandidates(next);
+      return next;
+    });
+  const data = useCandidates(ids);
+  const ask = useAsk();
+  const { start: startReport, err: reportErr } = useStartReport();
+  // 질문으로 후보가 바뀌면(같은 화면이라 주소는 그대로) 다시 읽어요.
+  useEffect(() => {
+    const on = () => setIdsRaw(loadCandidates());
+    window.addEventListener(CMP_EVT, on);
+    return () => window.removeEventListener(CMP_EVT, on);
+  }, []);
+  // 질문의 관점 → 칠할 행 (#202 §3 표). 가격·공급사는 칠할 행이 없어요(미정).
+  // 가격 질문은 칠할 줄 없이 월별 가격 지수·레이더 가격 안정성으로 안내해요 (12/31, 가격 변동성 줄은 레이더로 옮김).
+  const FOCUS_ROW: Partial<Record<Focus, string>> = { growth: '거래 성장률 (12개월)', interest: '지속 관심 (3개월)', season: '출하 시기' };
+  const focusRow = ask.focus ? FOCUS_ROW[ask.focus] : undefined;
   const list = items.state === 'ok' ? items.body.data : [];
   const byId = new Map(list.map((i) => [i.item_id, i]));
   const name = (id: string) => byId.get(id)?.item_name_ko ?? id;
 
   const add = (id: string) => setIds((cur) => (cur.includes(id) || cur.length >= MAX_CANDIDATES ? cur : [...cur, id]));
-  const remove = (id: string) => setIds((cur) => cur.filter((x) => x !== id));
+  const remove = (id: string) =>
+    setIds((cur) => {
+      const left = cur.filter((x) => x !== id);
+      // 하나만 남으면 바로 넘어가지 않고 인텔리전스로 볼지 물어요 (#202 §3).
+      if (left.length === 1) setAsk({ askOne: true, askQ: ask.askQ, focus: ask.focus });
+      return left;
+    });
 
   const cands = ids.map((id) => data[id]);
   const allOk = (key: keyof CandidateData) => cands.every((c) => c?.[key].state === 'ok');
@@ -276,7 +320,9 @@ export function ComparePage() {
 
   const shown = gradeShown(cands);
   // inputs_only: no grade row at all (main #159 §6 (b)); the reason goes under the table.
-  const rows = shown && !shown.grade && !shown.score ? ROWS.filter((r) => r.label !== GRADE_ROW) : ROWS;
+  // 캔버스 시안 Compare: 거래량 줄은 빼고, 가격 변동성은 표에서 빼고 레이더로 (강사님 피드백).
+  const DROP = new Set(['최근 12개월 거래량', '가격 변동성']);
+  const rows = (shown && !shown.grade && !shown.score ? ROWS.filter((r) => r.label !== GRADE_ROW) : ROWS).filter((r) => !DROP.has(r.label));
   const notComparable = rows.filter((r) => !rowComparable(r, cands));
   const warns = [
     ...ids.flatMap((id) => naNotes(name(id), data[id])),
@@ -286,7 +332,9 @@ export function ComparePage() {
       return n ? [`${name(id)} 월별 가격 지수: 조사 가격이 없는 달이 ${n}개 있어요`] : [];
     }),
   ];
-  const free = list.filter((i) => !ids.includes(i.item_id));
+  // 12/31 혜인: '+ 후보 추가'도 열린 품목만 (상품 인텔리전스와 같은 규칙).
+  const { isOpen } = useOpenItems();
+  const free = list.filter((i) => !ids.includes(i.item_id) && isOpen(i.item_id));
 
   return (
     <>
@@ -331,19 +379,69 @@ export function ComparePage() {
 
       {items.state === 'error' ? <p className="load-error">품목 목록을 불러오지 못했어요. ({items.message})</p> : null}
 
+      {ids.length > 1 && (
+        <AskAnswer>
+          <p>
+            {ask.focus === 'price'
+              ? '가격은 품목마다 거래 단위(kg·개·단)가 달라 값을 그대로 나란히 두지 않아요. 평년 대비 가격 수준은 아래 월별 가격 지수에서, 가격이 얼마나 출렁이는지는 소싱 지표 레이더의 가격 안정성에서 같은 기준으로 비교해요.'
+              : ask.focus
+                ? focusRow
+                  ? `질문에 맞춰 비교표의 ${josa(FOCUS_NAMES[ask.focus], '을', '를')} 볼 수 있는 줄을 칠했어요.`
+                  : `${josa(FOCUS_NAMES[ask.focus], '은', '는')} 비교표에 칠할 줄이 없어요. 품목 이름을 눌러 상품 인텔리전스에서 봐 주세요.`
+                : `${josa(ids.map(name).join('·'), '을', '를')} 같은 기간·같은 단위로 나란히 놓았어요.`}
+          </p>
+          {ask.focus === 'price' && (
+            <button
+              type="button"
+              className="as-link ask-answer__more"
+              onClick={() => document.getElementById('cmp-heat')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              월별 가격 지수로 가기 ↓
+            </button>
+          )}
+          {focusRow && (
+            <button
+              type="button"
+              className="as-link ask-answer__more"
+              onClick={() => document.getElementById('cmp-focus-row')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            >
+              비교표 {focusRow.replace(/\s*\(.*\)$/, '')} 줄로 가기 ↓
+            </button>
+          )}
+        </AskAnswer>
+      )}
+
       {ids.length < 2 ? (
-        <Pending>비교할 품목을 2개 이상 골라 주세요. 최대 {MAX_CANDIDATES}개까지 나란히 볼 수 있어요.</Pending>
+        <>
+          <Pending>비교할 품목을 2개 이상 골라 주세요. 최대 {MAX_CANDIDATES}개까지 나란히 볼 수 있어요.</Pending>
+          {ids.length === 1 && ask.askOne && (
+            <div className="ask-answer">
+              <span className="ask-answer__q">후보가 하나 남았어요</span>
+              <p>
+                {name(ids[0] ?? '')} 하나만 남았어요. {name(ids[0] ?? '')} 상품 인텔리전스로 볼까요?
+              </p>
+              <div className="next-action__btns">
+                <a className="btn primary" href={toHash('intel', ids[0])} onClick={() => setAsk({})}>
+                  {name(ids[0] ?? '')} 상품 인텔리전스로 보기
+                </a>
+                <button type="button" className="btn" onClick={() => setAsk({ askOne: false }, false)}>
+                  여기서 후보 더 담기
+                </button>
+              </div>
+              <span className="small muted">아래 질문칸에 '응'이라고 답해도 돼요.</span>
+            </div>
+          )}
+        </>
       ) : (
         <>
           {warns.length ? (
             <div className="caution-list">
               {warns.map((w) => (
                 <p key={w} className="caution">
-                  <span className="caution__badge">주의</span>
+                  <NoteIcon kind="warn" />
                   <span>{w}</span>
                 </p>
               ))}
-              <p className="small muted">빈 값은 0으로 채우지 않아요.</p>
             </div>
           ) : null}
 
@@ -357,7 +455,9 @@ export function ComparePage() {
                     </th>
                     {ids.map((id, i) => (
                       <th key={id} scope="col" className="cmp-col" style={colStyle(i)}>
-                        <a href={toHash('intel', id)}>{name(id)}</a>
+                        <a href={toHash('intel', id)} onClick={() => setAsk({ back: true, askQ: ask.askQ, focus: ask.focus })}>
+                          {name(id)}
+                        </a>
                       </th>
                     ))}
                   </tr>
@@ -366,7 +466,11 @@ export function ComparePage() {
                   {rows.map((r) => {
                     const ok = rowComparable(r, cands);
                     return (
-                      <tr key={r.label} className={ok ? undefined : 'cmp-row--na'}>
+                      <tr
+                        key={r.label}
+                        id={r.label === focusRow ? 'cmp-focus-row' : undefined}
+                        className={[ok ? '' : 'cmp-row--na', r.label === focusRow ? 'ask-focus-row' : ''].filter(Boolean).join(' ') || undefined}
+                      >
                         <th scope="row">
                           {r.label}
                           {r.tag
@@ -393,15 +497,19 @@ export function ComparePage() {
                       </tr>
                     );
                   })}
+                  <tr className="cmp-row--next">
+                    <th scope="row">다음</th>
+                    {ids.map((id, i) => (
+                      <td key={id} className="cmp-col" style={colStyle(i)}>
+                        <a className="cmp-go" href={toHash('review', id, 'target')}>
+                          {name(id)} 도입 검토하기
+                        </a>
+                      </td>
+                    ))}
+                  </tr>
                 </tbody>
               </table>
             </div>
-            <p className="small muted">
-              급상승 관심 (2주)은 품목별 값이 준비 중이에요. 이번 주 급상승 품목은 AI 소싱 브리핑에서 볼 수 있어요.{' '}
-              {shown && !shown.grade
-                ? `${shown.reason}.`
-                : '소싱 등급은 등급을 받은 품목 안의 상대 위치이고, 명세 승인 전·경계 미확정 값이에요.'}
-            </p>
           </Section>
 
           <Section id="cmp-heat" title="월별 가격 지수" icon="bar_chart.png">
@@ -411,40 +519,120 @@ export function ComparePage() {
             ) : !heat ? <p className="muted small">불러오는 중…</p> : heat.ok ? <PriceIndexHeatmap {...heat.props} /> : <p className="load-error">히트맵을 그리지 못했어요. ({heat.message})</p>}
           </Section>
 
-          <Section id="cmp-history" title="리서치 이력 비교" icon="flashlight.png">
-            <Pending>고른 품목이 나온 리포트는 리포트 API가 준비되면 보여요.</Pending>
-          </Section>
-
-          <Section id="cmp-charts" title="지표 비교" icon="bar_chart.png">
-            {bars.map((b) => (
-              <div key={b.metric} className="chart-block">
-                <h3 className="chart-block__title">{b.title}</h3>
-                {failed(b.key, 'evidence') ? (
-                  <p className="load-error">불러오지 못했어요. ({failed(b.key, 'evidence')})</p>
-                ) : !b.built ? (
-                  <p className="muted small">불러오는 중…</p>
-                ) : b.built.ok ? (
-                  <CompareBar {...b.built.props} />
-                ) : (
-                  <p className="load-error">그리지 못했어요. ({b.built.message})</p>
-                )}
-              </div>
-            ))}
-          </Section>
-
           <Section id="cmp-radar" title={radarTitle(shown)} icon="gem_stone.png">
             {failed('grade') ? (
               <p className="load-error">불러오지 못했어요. ({failed('grade')})</p>
             ) : !radar ? (
               <p className="muted small">불러오는 중…</p>
             ) : radar.ok ? (
-              <GradeRadar {...radar.props} />
+              <>
+                {/* 숨긴 등급의 이유 한 줄 (DESIGN §2.5, fe #94 리뷰 민지 1번). 레이더 아래 출처 줄에서는 빼서 한 번만. */}
+                {shown && !shown.grade && shown.reason && <p className="small muted grade__why">{shown.reason}</p>}
+                {/* 12/31 혜인: 레이더 옆 안내 두 줄은 ⓘ로 (상품 인텔리전스와 같게). '점수나 순위가 아니에요'는 늘 보여요(민지 4번). */}
+                <InfoTitle
+                  as="p"
+                  className="grade__cohort small muted"
+                  title={`${radar.props.cohortSize === null ? '비교한 품목 기준' : `비교한 품목 ${radar.props.cohortSize}개 기준`} · 점수나 순위가 아니에요`}
+                  label="백분위 설명 보기"
+                  info={<RadarGuideInfo n={radar.props.cohortSize} />}
+                />
+                <GradeRadar
+                  {...radar.props}
+                  noGuide
+                  selectedAxis={axis}
+                  onAxis={setAxis}
+                  below={
+                    <div className="axis-tabs" role="tablist" aria-label="지표 막대 고르기">
+                      {RADAR_AXES.map((a) => (
+                        <button
+                          key={a}
+                          type="button"
+                          role="tab"
+                          aria-selected={axis === a}
+                          aria-controls="cmp-axis-bar"
+                          className={`axis-tab${axis === a ? ' is-on' : ''}`}
+                          onClick={() => setAxis(a)}
+                        >
+                          {RADAR_AXIS_LABEL[a]}
+                        </button>
+                      ))}
+                    </div>
+                  }
+                />
+
+                {/* 12/31 혜인: 레이더 축 이름이나 아래 탭을 누르면 그 지표의 원래 값 막대 하나 (예전 '지표 비교' 섹션을 합침) */}
+                {(() => {
+                  const b = bars.find((x) => x.metric === AXIS_METRIC[axis]);
+                  if (!b) return null;
+                  return (
+                    <div id="cmp-axis-bar" role="tabpanel" className="chart-block axis-bar">
+                      <h3 className="chart-block__title">
+                        {b.title}
+                        {axis === 'bs02' && <span className="small muted"> · 낮을수록 가격 안정성이 높아요</span>}
+                      </h3>
+                      {failed(b.key, 'evidence') ? (
+                        <p className="load-error">불러오지 못했어요. ({failed(b.key, 'evidence')})</p>
+                      ) : !b.built ? (
+                        <p className="muted small">불러오는 중…</p>
+                      ) : b.built.ok ? (
+                        <CompareBar key={b.metric} {...b.built.props} />
+                      ) : (
+                        <p className="load-error">그리지 못했어요. ({b.built.message})</p>
+                      )}
+                    </div>
+                  );
+                })()}
+              </>
             ) : (
               <p className="load-error">레이더를 그리지 못했어요. ({radar.message})</p>
             )}
           </Section>
+
+          <Section id="cmp-history" title="리서치 이력 비교" icon="flashlight.png">
+            <Pending>고른 품목이 나온 리포트는 리포트 API가 준비되면 보여요.</Pending>
+          </Section>
+
+          <NextSplit
+            report={{
+              icon: 'page_facing_up.png',
+              title: '리포트로 정리',
+              when: '팀장·회의에 공유할 때, 고른 품목을 나란히 본 내용을 보고용 글로 정리해요.',
+              children: (
+                <ReportFocus
+                  screen={`후보 비교 · ${ids.map(name).join('·')}`}
+                  basketKey={`screen:compare:${ids.join(',')}`}
+                  sections={['비교표', '월별 가격 지수', radarTitle(shown)]}
+                  defaultOn={[]}
+                  head={`${ids.map(name).join('·')} 후보 비교에서 본 내용을 리포트로 정리해 줘.`}
+                  makeLabel="이 비교로 리포트 만들기 →"
+                  startReport={startReport}
+                  reportErr={reportErr}
+                />
+              ),
+            }}
+            review={{
+              icon: 'abacus.png',
+              title: '도입 검토',
+              when: '공급사를 찾고 원가를 맞춰 볼 때, 하나를 골라 넘어가요. 여러 개면 하나씩 따로 검토해요.',
+              children: (
+                <>
+                  <select value={nextPick || ids[0]} onChange={(e) => setNextPick(e.target.value)} aria-label="도입 검토할 품목">
+                    {ids.map((id) => (
+                      <option key={id} value={id}>
+                        {name(id)}
+                      </option>
+                    ))}
+                  </select>
+                  <a className="btn primary" href={toHash('review', nextPick || ids[0], 'target')}>
+                    도입 검토하기 →
+                  </a>
+                </>
+              ),
+            }}
+          />
         </>
       )}
+      <AskNext view="compare" cur={ids} />
     </>
   );
 }

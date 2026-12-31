@@ -164,6 +164,8 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
   /** band only: no legend, caption or API notes under the row. The report stacks one band per item and draws
    * `SeasonBandLegend` once under them (fe #64, 지혜인). Ignored for 'calendar'. */
   bare?: boolean;
+  /** calendar only: 명절 표시 (12/30 혜인). 날짜만 놓고 해석은 붙이지 않아요(#89 BI01 정정). */
+  holidays?: Array<{ month: number; label: string; date: string }>;
 }
 
 /** C6 GradeRadar axis = /grade components[].input_id. Order: from the top, clockwise (RADAR_AXES in adapters.ts). */
@@ -203,4 +205,15 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   variant: 'single' | 'compare';
   series: RadarSeries[]; // single: 1; compare: 2–4 in chip order (never sorted by value)
   cohortSize: number | null; // n in guide line ① = response cohort.cohort_size
+  /** 12/31: 같은 값을 담은 표가 바로 아래 있으면 '표로 보기'를 빼요 (상품 인텔리전스 지표 표). */
+  noTable?: boolean;
+  /** 12/31: 안내 두 줄을 화면이 ⓘ 말풍선으로 따로 보여 주면 레이더 옆 두 줄을 빼요. */
+  noGuide?: boolean;
+  /** 12/31: 같은 값이 바로 아래 표에 있으면 마우스를 올려도 정보 상자를 띄우지 않아요 (상품 인텔리전스). */
+  noTooltip?: boolean;
+  /** 12/31: 고른 축 (축 이름을 민트 굵게). onAxis가 있으면 축 이름을 누를 수 있어요. */
+  selectedAxis?: RadarAxisId | null | undefined;
+  onAxis?: ((axis: RadarAxisId) => void) | undefined;
+  /** 12/31: 레이더 그림 바로 아래(출처 줄 위)에 넣을 것 (후보 비교 지표 탭). */
+  below?: import('react').ReactNode;
 }

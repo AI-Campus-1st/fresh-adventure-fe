@@ -1,6 +1,7 @@
 // Report page rules that do not depend on the report's section shape (fe #64, DESIGN §14.6): which items the report
 // is about, the `자료 충실도` of each evidence row, the "data refreshed since the report" check, and history labels.
 // Values are shown as the API returns them; nothing here recomputes an analytical result (CLAUDE.md).
+import { questionHead } from '../memo/memoLogic';
 import { chartEvidence, type EvidenceResponse } from '../../components/charts';
 import { EVIDENCE_LABEL } from '../intel/format';
 import type { EvidenceStatusCell } from '../research/ResearchView';
@@ -43,7 +44,7 @@ const INDICATOR_BY_API: Record<string, string> = {
   'price-volatility': 'bs02',
   'prices/monthly': 'bs02',
   'price-index/monthly': 'bs02',
-  interest: 'mk01_rel', // the screens read MK01 as 지속 관심 (다른 품목 대비), DESIGN §14.4
+  interest: 'mk01_rel', // the screens read MK01 as 지속 관심 (3개월), DESIGN §14.4
   onset: 'mk02_onset',
 };
 
@@ -86,6 +87,11 @@ export function dateTimeText(iso: string): string {
   if (Number.isNaN(d.getTime())) return iso;
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** `YYYY-MM-DD` of a moment in Korea (Asia/Seoul), not UTC: `toISOString()` gives the day before until 09:00 KST. */
+export function seoulDate(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
 const OUTCOME_TEXT: Record<ResearchOutcome, string> = {
@@ -137,6 +143,6 @@ export function periodText(p: { from: string; to: string } | null | undefined): 
 /** Title of a history row or report: the report title, the question, or the AI 해석 label in item_interpretation mode. */
 export function reportTitle(r: { mode: string; question: string | null; reportTitle?: string | null }, itemName?: string): string {
   if (r.reportTitle) return r.reportTitle;
-  if (r.question) return r.question;
+  if (r.question) return questionHead(r.question) ?? r.question;
   return r.mode === 'item_interpretation' ? `AI 해석${itemName ? ` · ${itemName}` : ''}` : '질문 없음';
 }

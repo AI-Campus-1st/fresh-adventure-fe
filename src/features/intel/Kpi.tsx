@@ -32,7 +32,7 @@ export function KpiBoard({ cells }: { cells: KpiCell[] }) {
                 {c.naReason && <span className="kpi__na-reason">{c.naReason}</span>}
               </span>
             ) : (
-              <b className="kpi__value">{c.value}</b>
+              <b className="kpi__value">{typeof c.value === 'string' ? c.value.replace(/\//g, '\u200b/') : c.value}</b>
             )}
             {c.foot && <span className="kpi__foot">{c.foot}</span>}
           </dd>

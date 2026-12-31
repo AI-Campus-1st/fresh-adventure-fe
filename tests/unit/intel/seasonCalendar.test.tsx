@@ -59,7 +59,7 @@ describe('SeasonCalendar C5 slot with /onset', () => {
     expect(html).toContain('data-testid="c5"');
     expect(html).toContain('<tr data-row="interest">');
     expect(html).toMatch(/data-month="10" data-onset="true"/);
-    expect(html).toContain('ISO 43주');
+    expect(html).toContain('10월 넷째 주쯤');
   });
 
   it('shows the na sentence row for an item without an onset week (무·양파)', () => {

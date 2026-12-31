@@ -1,0 +1,414 @@
+/* 깔끔한 한 키 색 테마 (12/30 혜인, fe-mock만). 참고: 흰 바탕 + 옅은 회색 선 + 키 색 하나(선택·주 버튼·보내기에만).
+   키 색은 --key-* 한 묶음만 바꾸면 전체가 따라가요. 이 파일 import를 빼면 원래 모양으로 돌아가요.
+   차트·상태 색(빨강 주의, 히트맵, 손익 색)과 즐겨찾기 보석은 건드리지 않아요. */
+:root {
+  /* 키 색: 두더지 헬멧 초록을 차분하게 (흰 글자 대비 key-600 ≈ 5.3:1) */
+  --key-50: #f3f8f5;
+  --key-100: #e4f1e9;
+  --key-200: #c8e3d2;
+  --key-500: #3f9a66;
+  --key-600: #2f7f52;
+  --key-700: #256641;
+
+  /* 무채색 */
+  --n-0: #ffffff;
+  --n-25: #fafafb;
+  --n-50: #f5f6f7;
+  --n-100: #eef0f2;
+  --n-200: #e3e6e9;
+  --n-300: #d3d7dc;
+  --n-500: #6b7280; /* 흰 바탕 글자 대비 4.8:1 */
+  --n-700: #4a5058;
+  --n-900: #1d2125;
+
+  /* 기존 토큰을 키 색·무채색으로 다시 묶어요 (var(--lime-*)를 쓰는 곳이 모두 따라와요) */
+  --lime-50: var(--key-50);
+  --lime-100: var(--key-100);
+  --lime-300: var(--key-200);
+  --lime-500: var(--key-500);
+  --cream-50: var(--n-50);
+  --cream-300: var(--n-300);
+  --border: var(--n-200);
+  --border-strong: var(--n-300);
+  --text: var(--n-900);
+  --radius: 18px;
+
+  --line: 1px solid var(--n-200);
+  --lift: 0 1px 2px rgba(16, 24, 32, 0.04), 0 4px 14px rgba(16, 24, 32, 0.05);
+  --lift-hover: 0 2px 4px rgba(16, 24, 32, 0.05), 0 10px 24px rgba(16, 24, 32, 0.08);
+}
+
+body { background: #fff; color: var(--n-900); }
+
+/* ── 사이드바: 옅은 회색 판, 메뉴는 회색 글자, 선택은 키 색 옅은 면 + 진한 키 글자 ── */
+.app .sidebar { background: var(--n-25); border-right: var(--line); }
+.app .nav-group { border-top-color: var(--n-100); }
+.app .nav-label { color: var(--n-500); font-weight: 600; letter-spacing: 0.01em; }
+.app .nav a,
+.app .nav .nav-later { color: var(--n-700); }
+.app .nav a:hover { background: var(--n-100); }
+.app .nav a.active { background: var(--key-100); color: var(--key-700); font-weight: 700; }
+/* AI 소싱 = 새 질문 버튼 (참고 이미지의 New Chat): 늘 키 색 */
+.app .nav a.nav-main,
+.app .nav a.nav-main.active { background: var(--key-600); color: #fff; border: 0; box-shadow: 0 4px 12px rgba(47, 127, 82, 0.22); }
+.app .nav a.nav-main:hover { background: var(--key-700); }
+.app .nav a.nav-main .nav-spark { color: #fff; }
+.app .nav-count { background: var(--key-100); color: var(--key-700); font-weight: 700; }
+.app .nav-tag { background: var(--n-0); border: var(--line); color: var(--n-500); }
+.app .side-account .btn.primary { width: 100%; justify-content: center; }
+
+/* ── 머리·글자 ── */
+.app .page-head { border-bottom: var(--line); }
+.app .menu-title { color: var(--n-900); }
+.app .page-desc { color: var(--n-500); }
+
+/* ── 버튼: 흰 면 + 회색 선. 주 버튼만 키 색 ── */
+.app .btn,
+.app .sig-go,
+.app .sig-close,
+.app .sim-steps a,
+.app .fl-chips button,
+.app .sim-basis__chip,
+.app .rv-tabs a,
+.app .rv-tabs button {
+  background: var(--n-0);
+  border: var(--line);
+  color: var(--n-900);
+  box-shadow: 0 1px 2px rgba(16, 24, 32, 0.04);
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.app .btn:hover,
+.app .sig-go:hover,
+.app .sim-steps a:hover,
+.app .fl-chips button:hover,
+.app .rv-tabs a:hover,
+.app .rv-tabs button:hover { background: var(--n-50); border-color: var(--n-300); }
+.app .btn.primary,
+.app .send-btn:not(:disabled) {
+  background: var(--key-600);
+  border: 1px solid var(--key-600);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(47, 127, 82, 0.2);
+}
+.app .btn.primary:hover,
+.app .send-btn:not(:disabled):hover { background: var(--key-700); border-color: var(--key-700); }
+/* 고른 것 (단계 바 지금 단계, 결정 칩, 탭): 키 색 옅은 면 + 키 테두리 */
+.app .sim-steps a[aria-current='step'],
+.app .fl-chips button.on,
+.app .rv-tabs .on {
+  background: var(--key-50);
+  border: 1px solid var(--key-500);
+  color: var(--key-700);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+/* ── 질문칸: 흰 알약 + 회색 선 + 부드러운 그림자, 보내기만 키 색 동그라미 ── */
+.app .ask-glass {
+  background: var(--n-0);
+  border: var(--line);
+  box-shadow: 0 2px 6px rgba(16, 24, 32, 0.04), 0 12px 32px rgba(16, 24, 32, 0.07);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.app .ask-glass:focus-within { border-color: var(--key-500); box-shadow: 0 0 0 4px var(--key-100), 0 12px 32px rgba(16, 24, 32, 0.07); }
+.app .ask-glass__ic { color: var(--key-600); }
+.app .ask-glass .send-btn,
+.app .ask-glass__send { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 18px; }
+.app .ask-glass .send-btn:disabled { background: var(--n-100); border: 0; color: var(--n-500); box-shadow: none; opacity: 1; }
+.app .ask-glass__send { background: var(--key-600); color: #fff; border: 0; }
+.app .ask-next__pop,
+.ask-zone--pill .ask-pop { background: var(--n-0); border: var(--line); box-shadow: var(--lift); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.app .ask-preview { color: var(--key-700); }
+.ask-zone--pill { max-width: 720px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.app .ask-glass--home { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 10px 0 22px; border-radius: 999px; }
+.app .ask-glass--home input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 16px; color: var(--n-900); }
+.app .ask-glass--home input::placeholder,
+.app .ask-glass input::placeholder { color: var(--n-500); }
+.ask-zone--pill .ask-pop { align-self: center; padding: 8px 14px; border-radius: 12px; }
+.ask-zone--pill .ask-pop .ask-preview { margin: 0; min-height: 0; }
+.ask-zone--pill .ask-note { margin: 0; text-align: center; color: var(--n-500); }
+/* 예시 질문 칩: 회색 선 알약, 올리면 키 색 선 */
+.app .ask-chip { background: var(--n-0); border: var(--line); color: var(--n-700); box-shadow: none; }
+.app .ask-chip:hover { background: var(--key-50); border-color: var(--key-200); color: var(--key-700); }
+
+/* ── 카드·상자: 흰 면 + 회색 선 + 아주 옅은 그림자 ── */
+.app .brief-zone,
+.app .intel-summary,
+.app .todo,
+.app .fl-box,
+.app .ts-in,
+.app .ts-card,
+.app .ts-mkt,
+.app .login-card {
+  background: var(--n-0);
+  border: var(--line);
+  box-shadow: var(--lift);
+}
+.app .brief-zone h2 { color: var(--n-700); }
+.app .todo--first { border-style: dashed; box-shadow: none; }
+.app .ts-card--main { border: 1px solid var(--key-200); box-shadow: 0 0 0 3px var(--key-50), var(--lift); }
+.app .fl-box--green { border: 1px solid var(--key-200); }
+.app .sig-card { background: var(--n-0); border: var(--line); box-shadow: none; }
+.app .sig-card:hover { border-color: var(--key-200); box-shadow: var(--lift-hover); }
+.app .mole-say { background: var(--n-0); border: var(--line); box-shadow: var(--lift); }
+.app .mole-say::before { border-color: transparent var(--n-200) transparent transparent; }
+.app .mole-say::after { border-color: transparent #fff transparent transparent; }
+.app .mole-say h1 { color: var(--n-900); }
+.app .ask-answer { border-color: var(--key-200); }
+
+/* ── 표·입력칸 ── */
+.app .table-wrap { border: var(--line); border-radius: 14px; }
+.app .data-table thead th { background: var(--n-25); color: var(--n-500); }
+.app .data-table th,
+.app .data-table td { border-bottom-color: var(--n-100); }
+.app .item-picker__select,
+.app .hist-search input,
+.app .fl-input,
+.app .ts-box,
+.app .sim-box { background: var(--n-0); border: var(--line); box-shadow: none; }
+.app .item-picker__select:focus,
+.app .hist-search input:focus,
+.app .fl-input:focus { border-color: var(--key-500); outline: 3px solid var(--key-100); outline-offset: 0; }
+
+/* 키보드 초점 */
+.app :focus-visible { outline-color: var(--key-600); }
+
+/* 구역 제목: 진한 갈색 2px 선 → 옅은 회색 1px 선, 글자는 무채색 */
+.app .intel-sec__title,
+.app .rp-sec__title { color: var(--n-900); border-bottom: var(--line); }
+
+/* ════ 글래스 층 (12/30 혜인: 한 키 색 + 글래스) ════
+   중요한 것만 유리(12/30 혜인): 질문 알약 두 개, 주된 행동(AI 소싱·주 버튼·보내기). 나머지 버튼·칩·카드는 평평한 흰 면 + 회색 선.
+   색은 키 초록 한 가지만 써요. 정보 상자·배경은 흰색 그대로. */
+:root {
+  --gl-face:
+    radial-gradient(100% 130% at 50% 120%, rgba(63, 154, 102, 0.06), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(248, 250, 249, 0.85));
+  --gl-face-hover:
+    radial-gradient(100% 130% at 50% 120%, rgba(63, 154, 102, 0.2), transparent 60%),
+    linear-gradient(180deg, #fff, rgba(247, 250, 248, 0.85));
+  --gl-on:
+    radial-gradient(100% 130% at 50% 120%, rgba(63, 154, 102, 0.28), transparent 65%),
+    linear-gradient(180deg, rgba(240, 248, 243, 0.95), rgba(222, 240, 229, 0.85));
+  --gl-key:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 50%),
+    linear-gradient(180deg, #33875a, #2c7a4f);
+  --gl-ring:
+    0 0 0 1px rgba(16, 40, 28, 0.08),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.9),
+    inset 0 1.5px 1px #fff;
+  --gl-shadow: var(--gl-ring), 0 3px 10px rgba(16, 40, 28, 0.05), inset 0 -3px 8px rgba(63, 154, 102, 0.05);
+  --gl-shadow-hover: var(--gl-ring), 0 8px 22px rgba(16, 40, 28, 0.12), inset 0 -4px 12px rgba(63, 154, 102, 0.14);
+  --gl-shadow-on: 0 0 0 1px rgba(47, 127, 82, 0.35), inset 0 0 0 1.5px rgba(255, 255, 255, 0.85), inset 0 1.5px 1px #fff, 0 4px 14px rgba(47, 127, 82, 0.16);
+  --gl-shadow-key: 0 0 0 1px rgba(37, 102, 65, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 10px rgba(47, 127, 82, 0.16);
+  --gl-blur: blur(16px) saturate(1.3);
+}
+
+/* 주 버튼·보내기·AI 소싱: 키 색 유리 (위쪽 빛) */
+.app .btn.primary,
+.app .send-btn:not(:disabled),
+.app .ask-glass__send,
+.app .nav a.nav-main,
+.app .nav a.nav-main.active { background: var(--gl-key); border: 0; color: #fff; box-shadow: var(--gl-shadow-key); }
+.app .btn.primary:hover,
+.app .send-btn:not(:disabled):hover,
+.app .nav a.nav-main:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%), linear-gradient(180deg, #33845a, #246640); }
+
+/* 질문 알약: 뒤에 키 색 빛이 은은하게 번지고, 알약은 그 위 젖빛 유리 */
+.ask-zone--pill { position: relative; isolation: isolate; }
+/* 이어서 묻기 칸은 화면 아래에 따라붙어요 (base.css sticky 유지, 12/29 구두 동의 '아래 고정 질문칸') */
+.app .ask-next { isolation: isolate; }
+.ask-zone--pill::before,
+.app .ask-next::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 8%;
+  right: 8%;
+  top: -18px;
+  height: 100px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(63, 154, 102, 0.1), rgba(63, 154, 102, 0.03) 60%, transparent);
+  filter: blur(18px);
+  pointer-events: none;
+}
+.app .ask-next::before { top: -10px; height: 80px; }
+.app .ask-glass {
+  background: var(--gl-face);
+  border: 0;
+  box-shadow: var(--gl-shadow), 0 10px 28px rgba(16, 40, 28, 0.06);
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+}
+.app .ask-glass:focus-within { box-shadow: var(--gl-shadow-on), 0 0 0 5px rgba(63, 154, 102, 0.14), 0 14px 36px rgba(16, 40, 28, 0.1); }
+.app .ask-next__pop,
+.ask-zone--pill .ask-pop { background: var(--gl-face); border: 0; box-shadow: var(--gl-shadow); -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur); }
+
+@media (prefers-reduced-transparency: reduce) {
+  .app .ask-glass { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .ask-zone--pill::before, .app .ask-next::before { display: none; }
+}
+
+/* ════ 민트→하늘 그라데이션 키 (12/30 혜인 참고 이미지) ════
+   키 색을 한 가지 초록 대신 민트(#5ef0b6)→아쿠아→하늘(#7cc8f2) 그라데이션 하나로. 밝은 면이라 글자는 진한 색(대비 10:1 이상).
+   옅은 면 위 글자는 --key-700(#0b6e57, 옅은 민트 면 위 대비 약 5.9:1). */
+:root {
+  --key-50: #eefbf6;
+  --key-100: #dcf6ec;
+  --key-200: #b2ecd8;
+  --key-500: #20c997;
+  --key-600: #0f8a6c;
+  --key-700: #0b6e57;
+  --key-ink: #0d2a23;
+  --grad: linear-gradient(115deg, #5ef0b6 0%, #5fe0c6 45%, #7cc8f2 100%);
+  --grad-soft: linear-gradient(115deg, rgba(94, 240, 182, 0.16), rgba(124, 200, 242, 0.16));
+  --gl-key:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 55%),
+    var(--grad);
+  --gl-shadow-key: 0 0 0 1px rgba(32, 170, 150, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 14px rgba(60, 200, 190, 0.28);
+  --gl-face:
+    radial-gradient(100% 130% at 50% 120%, rgba(94, 224, 198, 0.08), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(248, 251, 251, 0.85));
+  --gl-shadow: var(--gl-ring), 0 3px 10px rgba(16, 40, 48, 0.05), inset 0 -3px 8px rgba(94, 214, 210, 0.07);
+}
+
+/* 주된 행동: 그라데이션 + 진한 글자 */
+.app .btn.primary,
+.app .send-btn:not(:disabled),
+.app .ask-glass__send,
+.app .nav a.nav-main,
+.app .nav a.nav-main.active { background: var(--gl-key); color: var(--key-ink); border: 0; box-shadow: var(--gl-shadow-key); }
+.app .nav a.nav-main .nav-spark { color: var(--key-ink); }
+.app .btn.primary:hover,
+.app .send-btn:not(:disabled):hover,
+.app .nav a.nav-main:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0) 55%), var(--grad); filter: saturate(1.15); }
+
+/* 고른 것: 옅은 그라데이션 면 + 민트 테두리 + 진한 청록 글자 */
+.app .nav a.active:not(.nav-main),
+.app .sim-steps a[aria-current='step'],
+.app .fl-chips button.on,
+.app .rv-tabs .on { background: var(--grad-soft), #fff; border: 1px solid rgba(32, 201, 151, 0.45); color: var(--key-700); box-shadow: none; }
+.app .nav a.active:not(.nav-main) { border: 0; box-shadow: inset 0 0 0 1px rgba(32, 201, 151, 0.35); }
+
+/* 질문 알약 뒤 빛: 민트→하늘 고리처럼 */
+.ask-zone--pill::before,
+.app .ask-next::before {
+  background:
+    radial-gradient(closest-side at 30% 50%, rgba(94, 240, 182, 0.28), transparent),
+    radial-gradient(closest-side at 72% 50%, rgba(124, 200, 242, 0.28), transparent);
+  filter: blur(20px);
+}
+.app .ask-glass__ic { color: #1bb38c; }
+.app .ask-glass:focus-within { box-shadow: var(--gl-shadow), 0 0 0 1px rgba(32, 201, 151, 0.5), 0 0 0 5px rgba(94, 224, 198, 0.18), 0 10px 28px rgba(16, 40, 48, 0.06); }
+.app .ask-preview { color: var(--key-700); }
+
+/* 작은 강조 */
+.app .nav-count { background: var(--grad-soft), var(--key-50); color: var(--key-700); }
+.app .ask-chip:hover { background: var(--grad-soft), #fff; border-color: rgba(32, 201, 151, 0.4); color: var(--key-700); }
+.app .ts-card--main { border-color: rgba(32, 201, 151, 0.35); box-shadow: 0 0 0 3px rgba(94, 224, 198, 0.1), var(--lift); }
+
+/* 주된 행동 버튼을 흰색과 섞어 연하게 (12/30 혜인: AI 소싱이 너무 튐). 원래 그라데이션에 흰색 약 45%를 섞은 색. */
+:root {
+  --grad-light: linear-gradient(115deg, #b0f6da 0%, #b1eee2 45%, #bfe0f7 100%);
+  --gl-key:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 60%),
+    var(--grad-light);
+  --gl-shadow-key: 0 0 0 1px rgba(32, 170, 150, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 3px 10px rgba(60, 200, 190, 0.14);
+}
+.app .btn.primary:hover,
+.app .send-btn:not(:disabled):hover,
+.app .nav a.nav-main:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 60%), var(--grad-light); filter: saturate(1.25); }
+
+/* ════ 다른 화면도 같은 톤으로 (12/30) ════
+   진한 갈색 두꺼운 테두리·진한 갈색 버튼·옛 연두 상자를 → 흰 면 + 회색 선, 강조는 민트→하늘 키 색. */
+
+/* 기준선 줄·요청 현황 줄 (②③④): 진한 테두리 → 옅은 민트 면 + 민트 선 */
+.app .fl-base { background: var(--grad-soft), #fff; border: 1px solid rgba(32, 201, 151, 0.3); box-shadow: none; }
+
+/* 다시 검토 결과 상자 */
+.app .fl-recheck { border: var(--line); box-shadow: var(--lift); }
+.app .fl-recheck.ok { background: var(--grad-soft), #fff; border: 1px solid rgba(32, 201, 151, 0.4); }
+
+/* 옛 연두 두꺼운 테두리 상자들 */
+.app .next-action,
+.app .ts-card--next,
+.app .ts-card--promo,
+.app .fl-box--green { background: #fff; border: 1px solid rgba(32, 201, 151, 0.35); box-shadow: 0 0 0 3px rgba(94, 224, 198, 0.08), var(--lift); }
+
+/* 비교 고르기 체크칸: 진한 갈색 → 민트 */
+.app .fl-chk { border: 1.5px solid var(--n-300); border-radius: 6px; }
+.app .fl-chk.on { background: var(--grad); border-color: transparent; color: var(--key-ink); }
+/* 직접 넣은 공급사 줄: 파랑 → 아주 옅은 하늘 (뜻은 같게) */
+.app .fl-table tr.own { background: rgba(124, 200, 242, 0.1); }
+
+/* 진한 갈색 작은 버튼들 → 연한 키 그라데이션 */
+.app .ts-go,
+.app .cmp-go,
+.app .rs-memo__send:not(:disabled),
+.app .memo-fab { background: var(--gl-key); color: var(--key-ink); border: 0; box-shadow: var(--gl-shadow-key); }
+.app .rs-memo__send:hover:not(:disabled) { background: var(--gl-key); color: var(--key-ink); filter: saturate(1.25); }
+
+/* 둘러보기 띠: 진한 갈색 → 옅은 키 면 */
+.app .tour-bar { background: var(--grad-soft), #fff; color: var(--n-900); border: 1px solid rgba(32, 201, 151, 0.35); }
+
+/* 리포트 구역 선 */
+.app .research { border-top: var(--line); }
+
+/* 사이드바 기록 줄 선택 */
+.app .rep.active a,
+.app .conv-row.active { background: var(--grad-soft), #fff; }
+
+/* 키보드 초점은 진한 청록 (대비 유지) */
+.app :focus-visible { outline-color: var(--key-600); }
+
+/* 브리핑 판: 아주 옅은 민트→하늘 면 (12/30 혜인: 조금 눈에 띄게, 쨍하지 않게). 바탕은 불투명(뒤 두더지가 비치지 않게). */
+.app .brief-zone {
+  background:
+    radial-gradient(60% 80% at 8% 0%, rgba(94, 240, 182, 0.14), transparent 70%),
+    radial-gradient(55% 90% at 100% 100%, rgba(124, 200, 242, 0.14), transparent 70%),
+    linear-gradient(115deg, #f3fcf8 0%, #f3fafb 50%, #f2f8fd 100%);
+  border: 1px solid rgba(32, 201, 151, 0.18);
+  box-shadow: 0 1px 2px rgba(16, 24, 32, 0.03), 0 6px 20px rgba(60, 180, 170, 0.07);
+}
+.app .brief-zone .sig-card { background: #fff; border-color: rgba(16, 40, 48, 0.07); }
+
+/* 브리핑 카드 '견적 검토' 버튼: 연한 민트→하늘 (주 버튼보다 한 단계 옅게) */
+.app .sig-go {
+  background: linear-gradient(115deg, #dcf8ec 0%, #dcf3f1 50%, #e2f0fb 100%);
+  border: 1px solid rgba(32, 201, 151, 0.28);
+  color: var(--key-700);
+  font-weight: 700;
+  box-shadow: none;
+}
+.app .sig-go:hover { background: var(--gl-key); border-color: rgba(32, 201, 151, 0.4); color: var(--key-ink); }
+.app .sig-go { border-radius: 999px; padding-left: 14px; padding-right: 14px; }
+
+/* '견적 검토'는 평소 숨기고, 그 줄에 마우스를 올리거나 키보드로 들어왔을 때만 보여요 (12/30 혜인: 버튼이 너무 많아 눈이 아픔).
+   자리는 그대로 둬서 줄이 흔들리지 않아요. 마우스가 없는 기기(터치)에서는 늘 보여요. */
+/* 브리핑 줄: 평소엔 품목·값만. 올리거나 키보드로 들어오면 값 자리에 [인텔리전스] [견적 검토] 두 알약 */
+.app .sig-top li { position: relative; }
+.app .sig-acts { display: inline-flex; gap: 6px; }
+.app .sig-go--intel { background: #fff; border: 1px solid var(--n-200); color: var(--n-700); }
+.app .sig-go--intel:hover { background: var(--n-50); border-color: var(--n-300); color: var(--n-900); }
+@media (hover: hover) {
+  .app .sig-acts { position: absolute; right: 0; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+  .app .sig-top li .sig-val { transition: opacity 0.15s; }
+  .app .sig-top li:hover .sig-acts,
+  .app .sig-top li:focus-within .sig-acts { opacity: 1; pointer-events: auto; }
+  .app .sig-top li:hover .sig-val,
+  .app .sig-top li:focus-within .sig-val { opacity: 0; }
+}
+@media (hover: none) { .app .sig-top li { flex-wrap: wrap; } .app .sig-acts { width: 100%; justify-content: flex-end; margin-top: 6px; } }
+@media (prefers-reduced-motion: reduce) { .app .sig-acts, .app .sig-top li .sig-val { transition: none; } }
+
+/* 브리핑 줄 강조 순서 (12/30 혜인): 브리핑 → 인텔리전스(근거 확인) → 견적 검토. 인텔리전스를 민트로, 견적 검토는 흰 버튼. */
+.app .sig-acts .sig-go--intel {
+  background: linear-gradient(115deg, #dcf8ec 0%, #dcf3f1 50%, #e2f0fb 100%);
+  border: 1px solid rgba(32, 201, 151, 0.28);
+  color: var(--key-700);
+}
+.app .sig-acts .sig-go--intel:hover { background: var(--gl-key); color: var(--key-ink); }
+.app .sig-acts .sig-go:not(.sig-go--intel) { background: #fff; border: 1px solid var(--n-200); color: var(--n-700); }
+.app .sig-acts .sig-go:not(.sig-go--intel):hover { background: var(--n-50); border-color: var(--n-300); color: var(--n-900); }

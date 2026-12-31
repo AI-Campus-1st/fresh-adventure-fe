@@ -43,7 +43,7 @@
 .rp-grades ul { margin: 8px 0; padding: 0; list-style: none; }
 .rp-grades li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 @media (max-width: 600px) { .rp-intro > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
-.rp-sec[data-section="risks"] .caution:last-of-type { margin-bottom: 14px; }
+.rp-sec[data-section="risks"] .risk-list { margin-bottom: 14px; }
 
 /* 기록 › 대화 (DESIGN §6 `.rep-row`, prototype-v2 v2.css·mascot.css): report rows as cards, drafts dashed, the gem on the
    right of finished reports. Done = lime, draft = the amber of `.demo-tag`, busy = neutral. */
@@ -82,3 +82,24 @@
 .hist-conv a { font-weight: 700; color: var(--mole-700); text-decoration: none; overflow-wrap: anywhere; }
 .hist-conv a:hover { text-decoration: underline; }
 .hist-conv .small { margin-top: 2px; color: var(--text-2); }
+
+/* 12/31 혜인: 결론 구역 도입 검토 기록 붙이기 */
+.rp-att__cell { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rp-att__on { color: #0f6b50; font-weight: 600; }
+.rp-att { margin-top: 20px; padding-top: 14px; border-top: 1px dashed #7fd9c9; }
+.rp-att__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.rp-att__head strong { font-size: 16px; color: var(--mole-700); }
+.rp-att__table td, .rp-att__table th { vertical-align: middle; }
+.rp-next__rec td { padding-top: 0; }
+.rp-att__box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid #b8ecd9; border-radius: 10px; background: #f3fcf8; }
+.rp-att__say { display: flex; flex-direction: column; gap: 2px; }
+.rp-att__say strong { font-size: 14px; color: var(--ink); }
+.rp-att__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.rp-next2 { display: flex; flex-direction: column; gap: 8px; max-width: 760px; margin-top: 12px; }
+.rp-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border: 1px solid transparent; border-radius: 10px; }
+.rp-item.has-rec { border-color: #b8ecd9; background: #f3fcf8; }
+.rp-item__say { display: flex; flex-direction: column; gap: 2px; }
+.rp-item__say strong { font-size: 15px; color: var(--ink); }
+.rp-item__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.rp-focus { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-generate__why { max-width: 640px; line-height: 1.6; }

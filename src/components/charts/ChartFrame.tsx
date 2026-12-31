@@ -18,6 +18,8 @@ export interface ChartFrameProps {
   legend?: ReactNode;
   /** Same values as a table, behind '표로 보기' (DESIGN §10). Left out when the chart is replaced by N/A. */
   table?: ReactNode;
+  /** 12/31: 표를 접지 않고 늘 보여 줘요 ('표로 보기' 토글 없음, 후보 비교 레이더). */
+  tableOpen?: boolean | undefined;
   /** Leave out the caption and API notes (the page shows them once for a stack of charts, e.g. report season bands). */
   hideCaption?: boolean | undefined;
   children: ReactNode;
@@ -57,7 +59,8 @@ export function ChartFrame(props: ChartFrameProps) {
             {n}
           </p>
         ))}
-      {drawn && props.table && (
+      {drawn && props.table && props.tableOpen && <div className="fa-chart__table fa-chart__table--open">{props.table}</div>}
+      {drawn && props.table && !props.tableOpen && (
         <details className="fa-chart__table">
           <summary>표로 보기</summary>
           {props.table}

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { ReviewMole } from '../../../src/features/review/ReviewMole';
 import { costStart, pointText } from '../../../src/features/review/labels';
 import { SimInputs } from '../../../src/features/review/SimInputs';
-import { SimHead, SimResult } from '../../../src/features/review/SimResult';
+import { COST_RANGE_HIGH_BELOW, COST_RANGE_LOW_ABOVE, SimHead, SimResult } from '../../../src/features/review/SimResult';
 import { restoreDraft, type Draft } from '../../../src/features/review/useSimulation';
 import type { Simulation } from '../../../src/services/api/simulationTypes';
 
@@ -117,7 +117,7 @@ describe('SimHead', () => {
     expect(html).toContain('500kg 중 479kg을 팔면 비용을 회수해요');
     expect(html).toContain('sim-hero gain');
     expect(html).toContain('href="#fa-brightEyes"'); // 만세 두더지
-    expect(html).toContain('MD 가정 계산');
+    expect(html).toContain('입력값 기준 계산');
     expect(html).toContain('예측이나 추천이 아니에요');
   });
 
@@ -159,11 +159,12 @@ describe('SimResult', () => {
     for (const s of ['3.3%', '4.5%', '479kg', '95.7%', '고정비까지 뺀 값', '10.0%']) expect(html).toContain(s);
   });
 
-  it('places 손해 안 보는 가격 and 내 판매가 on the price line', () => {
+  it('shows 손해 안 보는 가격 and 내 판매가 as two numbers', () => {
     const html = renderToStaticMarkup(<SimResult sim={base} />);
-    expect(html).toContain('얼마에 팔아야 남을까?');
-    expect(html).toContain('손해 안 보는 가격 <b>2,889원</b>');
-    expect(html).toContain('내 판매가 3,000원');
+    expect(html).toContain('손익분기 판매가');
+    expect(html).toContain('<span>손해 안 보는 가격</span><b>2,889원/kg</b>');
+    expect(html).toContain('<span>내 판매가</span><b>3,000원/kg</b>');
+    expect(html).not.toContain('sim-pline');
     expect(html).toContain('보다 높아요');
     expect(html).toContain('모두 팔렸을 때 기준이에요.');
     expect(renderToStaticMarkup(<SimResult sim={lossSim} />)).toContain('보다 낮아요');
@@ -176,7 +177,7 @@ describe('SimResult', () => {
 
   it('splits 1kg into the server unit_breakdown amounts', () => {
     const html = renderToStaticMarkup(<SimResult sim={base} />);
-    expect(html).toContain('1kg을 3,000원에 팔면 어디에 쓰일까?');
+    expect(html).toContain('판매가 구성 · 1kg 3,000원');
     expect(html).toContain('매입가 2,000원, 수수료 300원, 배송·포장비 400원, 고정비 200원, 남는 돈 100원');
     expect(html).toContain('sim-useg profit');
     expect(html).not.toContain('sim-ushort');
@@ -208,8 +209,20 @@ describe('SimResult', () => {
     expect(html).toContain('1,980원/kg');
     expect(html).toContain('2,000원/kg');
     expect(html).toContain('2,138원/kg');
-    expect(html).toContain('101.7%');
+    expect(html).toContain('509kg<span class="sim-vtable__sub"> · 500kg으로는 못 미침');
     expect(html).toContain('최근 24개월 도매가 변동 폭을 적용한 참고 계산');
+  });
+
+  it("explains why '낮을 때' is above the entered price when the whole 24 months sat above 평년 (딸기·포도)", () => {
+    const cr = base.cost_range!;
+    const esc = (t: string) => t.replace(/'/g, '&#x27;'); // renderToStaticMarkup이 ' 를 바꿔 써요
+    const above: Simulation = { ...base, cost_range: { ...cr, low: { ...cr.low!, purchase_price: 2002 } } };
+    expect(renderToStaticMarkup(<SimResult sim={above} />)).toContain(esc(COST_RANGE_LOW_ABOVE));
+    const below: Simulation = { ...base, cost_range: { ...cr, high: { ...cr.high!, purchase_price: 1990 } } };
+    expect(renderToStaticMarkup(<SimResult sim={below} />)).toContain(esc(COST_RANGE_HIGH_BELOW));
+    const plain = renderToStaticMarkup(<SimResult sim={base} />);
+    expect(plain).not.toContain(esc(COST_RANGE_LOW_ABOVE));
+    expect(plain).not.toContain(esc(COST_RANGE_HIGH_BELOW));
   });
 
   it('says a scenario cannot recover the costs when its rate is null', () => {

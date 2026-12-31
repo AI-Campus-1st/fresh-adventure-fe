@@ -6,6 +6,7 @@
 //   `grade` (소싱 등급 설명) comes from GET /items/{id}/grade and `evidence` (근거 자료·출처) from `result.evidence`, never
 //   from AI text (the AI has no grade tool and must not state grades). 마케팅 분석 carries the season bands.
 // Text and values are shown as returned; nothing here computes an analytical result (CLAUDE.md).
+import { setCandidates } from '../compare/pending';
 import { useId, useMemo, type ReactNode } from 'react';
 import { toHash } from '../../app/router';
 import type { ItemsResponse } from '../../components/charts';
@@ -18,11 +19,13 @@ import type {
   ReportSectionKey,
   ResearchData,
 } from '../../services/api/researchTypes';
-import { GRADE_MEANING, GradeBadge, INPUT_NAME, gradeView, pctText, valueText } from '../intel/GradeSection';
+import { dataYear, isoWeekText } from '../../components/charts/adapters';
+import { GRADE_HIDDEN, GRADE_MEANING, GradeBadge, INPUT_NAME, gradeView, pctText, valueText } from '../intel/GradeSection';
 import { EvidenceTable, NOT_ADVICE, NOT_VALIDATED, Refs, evidenceNumbers, type EvidenceStatusCell } from '../research/ResearchView';
 import { ReportBands } from './ReportBands';
 import { orderSections, periodText } from './reportLogic';
-import { parseMemoEntry } from '../memo/memoLogic';
+import { parseMemoEntry, questionParts } from '../memo/memoLogic';
+import { AttachBox, AttachedReviews, latestRecords, useAttach } from './ReviewAttach';
 import '../memo/memo.css';
 
 interface IntroProps {
@@ -42,12 +45,39 @@ interface IntroProps {
 export function ReportIntro({ question, understood, period, notes = [], kind = '리포트' }: IntroProps) {
   return (
     <dl className="rp-intro" data-testid="report-intro">
-      {question && (
-        <div>
-          <dt>질문</dt>
-          <dd>{question}</dd>
-        </div>
-      )}
+      {/* 12/31 혜인: 인텔·후보 비교에서 만든 질문은 첫 문장 / 꼭 넣을 것 / 넣은 메모로 나눠 보여요 */}
+      {question &&
+        (() => {
+          const qp = questionParts(question);
+          return (
+            <>
+              <div>
+                <dt>질문</dt>
+                <dd>{qp.head}</dd>
+              </div>
+              {qp.focus.length > 0 && (
+                <div>
+                  <dt>꼭 넣을 것</dt>
+                  <dd className="rp-focus">
+                    {qp.focus.map((x) => (
+                      <span key={x} className="rf-chip on">
+                        ✓ {x}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              )}
+              {qp.memos.length > 0 && (
+                <div>
+                  <dt>넣은 메모</dt>
+                  <dd>
+                    <MemoList entries={qp.memos} kind={kind} />
+                  </dd>
+                </div>
+              )}
+            </>
+          );
+        })()}
       <div>
         <dt>이렇게 이해했어요</dt>
         <dd>
@@ -58,16 +88,7 @@ export function ReportIntro({ question, understood, period, notes = [], kind = '
         <div>
           <dt>반영한 수정 메모</dt>
           <dd>
-            <ul className="memo-applied" data-testid="memo-applied">
-              {notes.map((n, i) => {
-                const m = parseMemoEntry(n);
-                return (
-                  <li key={i}>
-                    <span className={m.quote ? 'mq' : 'mq mq-all'}>{m.quote ? `“${m.quote}”` : `${kind} 전체`}</span> → {m.note}
-                  </li>
-                );
-              })}
-            </ul>
+            <MemoList entries={notes} kind={kind} testId="memo-applied" />
           </dd>
         </div>
       )}
@@ -76,6 +97,23 @@ export function ReportIntro({ question, understood, period, notes = [], kind = '
         <dd>{periodText(period)}</dd>
       </div>
     </dl>
+  );
+}
+
+/** 메모 줄: [자리] “인용” → 메모. 반영한 수정 메모·넣은 메모 같은 모양. */
+function MemoList({ entries, kind, testId }: { entries: string[]; kind: string; testId?: string }) {
+  return (
+    <ul className="memo-applied" data-testid={testId}>
+      {entries.map((n, i) => {
+        const m = parseMemoEntry(n);
+        return (
+          <li key={i}>
+            {m.where && <span className="small muted">{m.where} · </span>}
+            <span className={m.quote ? 'mq' : 'mq mq-all'}>{m.quote ? `“${m.quote}”` : m.where ? '구역 전체' : `${kind} 전체`}</span> → {m.note}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -109,6 +147,23 @@ interface OutlineProps {
 }
 
 /** 초안 = 구성안: the 10 sections and their key points, then 리포트 생성하기. */
+// 12/31 혜인: 리포트 생성이 잠긴 이유와 다음에 할 일 (답을 찾은 초안에서만 생성 — 이유를 말해요).
+const NEXT = "아래 '이 초안에서 고칠 점'에 다른 방향을 적어 수정 초안을 만들거나, 질문을 바꿔 다시 물어보세요.";
+export function lockedText(outcome: string | null | undefined): string {
+  switch (outcome) {
+    case 'insufficient_evidence':
+      return `이 질문에 답할 자료가 부족하다고 나와서 리포트로 만들 수 없어요. ${NEXT} 메모로 없는 자료(예: 주별 원자료)를 요구했다면 그 메모를 빼 보세요.`;
+    case 'no_match':
+      return `질문에 맞는 품목을 찾지 못해서 리포트로 만들 수 없어요. 품목 이름을 넣어 다시 물어보세요.`;
+    case 'out_of_scope':
+      return `판매량 예측·발주량처럼 이 서비스가 하지 않는 일이라 리포트로 만들 수 없어요. 판매량 가정은 도입 검토에서 직접 넣어 계산해 볼 수 있어요.`;
+    case 'unsupported':
+      return `지원하지 않는 질문(16개 품목 밖, 문서 근거가 필요한 질문 등)이라 리포트로 만들 수 없어요. ${NEXT}`;
+    default:
+      return `답을 찾은 초안에서만 리포트를 만들 수 있어요. ${NEXT}`;
+  }
+}
+
 export function OutlineView({ data, onGenerate, generating, generateError }: OutlineProps) {
   const r = data.result;
   const outline = r?.outline;
@@ -128,7 +183,7 @@ export function OutlineView({ data, onGenerate, generating, generateError }: Out
         <button type="button" className="btn primary" onClick={onGenerate} disabled={!canGenerate || generating} data-testid="report-generate">
           {generating ? '리포트를 만드는 중…' : '리포트 생성하기'}
         </button>
-        {!canGenerate && <span className="small muted">답을 찾은 초안에서만 리포트를 만들 수 있어요.</span>}
+        {!canGenerate && data.state === 'completed' && <span className="small muted rp-generate__why">{lockedText(r.outcome)}</span>}
         {generateError && (
           <span className="load-error" role="alert">
             {generateError}
@@ -193,20 +248,21 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
       {orderSections(report.sections).map((sec, i) => (
         <section key={sec.key} className="rp-sec" data-section={sec.key} data-source={sec.source}>
           <SectionTitle no={i + 1} title={sec.title} />
-          {sec.key === 'risks' &&
-            r.limitations.map((l) => (
-              // `limitations` as 주의 rows first, the AI paragraphs under them ([Proposed] fe #64 question 2, no answer yet).
-              <p key={l} className="caution">
-                <span className="caution__badge">주의</span>
-                <span>{l}</span>
-              </p>
-            ))}
-          {sec.source === 'ai' && <Paragraphs sec={sec} no={no} scope={scope} />}
+          {/* `limitations` first, the AI paragraphs under them ([Proposed] fe #64 question 2). 12/31: 제목이 '리스크·한계'라 경고 아이콘 없이 점 목록. */}
+          {sec.key === 'risks' && r.limitations.length > 0 && (
+            <ul className="risk-list">
+              {r.limitations.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          )}
+          {sec.source === 'ai' && <Paragraphs sec={sec} no={no} scope={scope} year={dataYear(data)} />}
           {sec.key === 'summary' && <p className="small muted">{NOT_ADVICE}</p>}
           {sec.key === 'comparison' && <ComparisonLine itemIds={sec.item_ids} items={items} />}
           {sec.key === 'items' && <ItemLinks itemIds={sec.item_ids} name={name} />}
           {sec.key === 'marketing' && <ReportBands itemIds={sec.item_ids} items={items} asOfLine={refreshedLine} heading={false} />}
           {sec.source === 'grade_api' && <GradeRows itemIds={sec.item_ids} name={name} />}
+          {sec.key === 'conclusion' && <NextPerItem researchId={data.research_id} itemIds={sec.item_ids.length ? sec.item_ids : data.item_ids} name={name} />}
           {sec.source === 'evidence' && (
             <EvidenceTable
               evidence={r.evidence}
@@ -227,13 +283,13 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
   );
 }
 
-function Paragraphs({ sec, no, scope }: { sec: ReportSection; no: Map<string, number>; scope: string }) {
+function Paragraphs({ sec, no, scope, year }: { sec: ReportSection; no: Map<string, number>; scope: string; year?: number }) {
   if (!sec.paragraphs.length) return sec.key === 'risks' ? null : <p className="small muted">이 구역에 쓴 내용이 없어요.</p>;
   return (
     <>
       {sec.paragraphs.map((p, j) => (
         <p key={j} className="rp-para">
-          {p.text}
+          {isoWeekText(p.text, year)}
           <Refs ids={p.evidence_ids} no={no} scope={scope} />
         </p>
       ))}
@@ -254,7 +310,9 @@ function ComparisonLine({ itemIds, items }: { itemIds: string[]; items: Loaded<I
     <p className="rp-line small">
       {counts.length ? counts.map(([g, n]) => `${GROUP_NAME[g]} ${n}개`).join(' · ') : `${itemIds.length}개 품목`}
       {' · '}
-      <a href={toHash('compare')}>후보 비교에서 열기 ›</a>
+      <a href={toHash('compare')} onClick={() => setCandidates(itemIds)}>
+        후보 비교에서 열기 ({Math.min(itemIds.length, 4)}개) ›
+      </a>
     </p>
   );
 }
@@ -281,7 +339,7 @@ function ItemLinks({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
  * is hidden (`cohort.display` not `full`, main #159 §6, be #37) each row is the item and its three input values with their
  * percentiles instead, and the backend's reason stays on top (it is also the grade API's meta.notes).
  */
-const INPUTS_NOTE = '백분위는 비교한 품목 안에서 지표마다 따로 본 위치예요. 점수나 순위가 아니고, 구매 추천도 아니에요.';
+const INPUTS_NOTE = '백분위는 비교한 품목 안에서 지표마다 따로 본 위치예요. 점수나 순위가 아니고, 구매 추천도 아니에요.'; // main #159 조건 문장, 리포트엔 레이더 옆 줄이 없어 그대로 둬요 (data #117 리뷰 12/31)
 
 /** `거래 성장률 +12.0% (백분위 80.0) · …`: one item's input values with their percentiles, when the grade is hidden. */
 export function inputsLine(components: GradeComponent[]): string {
@@ -295,14 +353,19 @@ function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
   const grades = useApiMany<GradeBody>(paths);
   if (!itemIds.length) return <p className="small muted">이 섹션에 넣을 품목이 없어요.</p>;
   const notes = new Set<string>();
+  const reasons = new Set<string>();
   let hidden = false;
   paths.forEach((p) => {
     const g = grades.get(p);
     if (g?.state === 'ok') {
       g.body.meta.notes?.forEach((n) => notes.add(n));
       if (!gradeView(g.body.data.cohort).grade) hidden = true;
+      const why = g.body.data.cohort.display_reason;
+      if (why) reasons.add(why);
     }
   });
+  // 등급을 숨긴 이유는 서버 문장 그대로 한 번 (DESIGN §2.5, fe #94 리뷰 민지 1번). 서버 이유가 없을 때만 GRADE_HIDDEN.
+  if (hidden && reasons.size === 0) notes.add(GRADE_HIDDEN);
   return (
     <div className="rp-grades" data-testid="report-grades">
       {[...notes].map((n) => (
@@ -353,5 +416,36 @@ function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
       </ul>
       <p className="small muted">{hidden ? INPUTS_NOTE : '등급은 데이터로 매긴 검토 순서이고, 구매 추천이 아니에요.'}</p>
     </div>
+  );
+}
+
+/** 결론 아래 품목마다 다음 행동 (캔버스 시안 Report 10번): 리포트에 나온 순서 그대로, 어느 품목이 낫다고 표시하지 않아요. */
+function NextPerItem({ researchId, itemIds, name }: { researchId: string; itemIds: string[]; name: (id: string) => string }) {
+  // 12/31 혜인: 저장된 도입 검토 기록이 있으면 [리포트에 붙이기] — 누를 때만 결론 아래에 기록 표가 붙어요.
+  const recs = latestRecords(itemIds);
+  const att = useAttach(researchId);
+  if (!itemIds.length) return null;
+  return (
+    <>
+      {/* 12/31 혜인: 품목마다 한 줄. 도입 검토 기록이 있으면 그 줄이 민트 네모 칸이 되고 기록 안내·붙이기가 함께 들어가요. */}
+      <div className="rp-next2">
+        {itemIds.map((id) => (
+          <AttachBox
+            key={id}
+            itemId={id}
+            rec={recs.get(id)}
+            name={name(id)}
+            on={att.ids.includes(id)}
+            onAdd={() => att.add(id)}
+            onRemove={() => att.remove(id)}
+          />
+        ))}
+      </div>
+      <AttachedReviews
+        recs={att.ids.map((id) => recs.get(id)).filter((r): r is NonNullable<typeof r> => !!r)}
+        name={name}
+        onRemove={att.remove}
+      />
+    </>
   );
 }

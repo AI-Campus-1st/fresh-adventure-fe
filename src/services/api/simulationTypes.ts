@@ -30,9 +30,59 @@ export interface AssumptionIn {
 
 export type Assumptions = Record<AssumptionName, AssumptionIn>;
 
+/**
+ * m (BUSINESS_ANALYTICS v0.19 §5.2.1, be #41): target margin rate after all costs, 0 ≤ m < 100, one decimal. A goal the
+ * MD sets, so a bare value with no source or date; empty (null) leaves `target_margin` out of the answer.
+ */
+export type AssumptionsWithTarget = Assumptions & { target_margin_pct?: number | string | null };
+
 export interface SimulationRequest {
   item_id: string;
-  assumptions: Assumptions;
+  assumptions: AssumptionsWithTarget;
+}
+
+/** §5.2.1 목표 원가와 한도 (be #41). A value that does not exist is null; its sentence is in `notes`. */
+export interface TargetMargin {
+  status: ApiStatus;
+  na_reason: string | null;
+  /** 목표 원가: the highest purchase price for the target margin; the only value when 매입가 is empty. */
+  max_purchase_price: number | null;
+  /** Entered purchase price − max_purchase_price. */
+  purchase_price_gap: number | null;
+  /** Lowest selling price for the target margin. */
+  min_selling_price: number | null;
+  discount_limit_pct: number | null;
+  break_even_discount_limit_pct: number | null;
+  ad_limit: number | null;
+  ad_limit_pct: number | null;
+  ad_shortfall: number | null;
+  ad_shortfall_pct: number | null;
+}
+
+export interface HistoryMonth {
+  ym: string;
+  /** KRW per base unit. */
+  price: number;
+  /** The wholesale price against the entered purchase price, judged by the server before rounding. */
+  compare: 'lower' | 'equal' | 'higher';
+}
+
+/** §5.5.2 KAMIS 도매가 24개월 비교 (be #41). Months without a price are left out, never filled in. */
+export interface KamisHistory {
+  status: ApiStatus;
+  na_reason: string | null;
+  from_ym: string;
+  to_ym: string;
+  months_with_price: number;
+  months_lower: number;
+  months_equal: number;
+  months_higher: number;
+  min_price: number | null;
+  min_ym: string | null;
+  max_price: number | null;
+  max_ym: string | null;
+  mixed_varieties: boolean;
+  rows: HistoryMonth[];
 }
 
 export interface Scenario {
@@ -44,6 +94,9 @@ export interface Scenario {
   /** null when one unit sold brings in nothing after commission and delivery (§5.9 C6). */
   break_even_qty: number | null;
   break_even_rate_pct: number | null;
+  /** Profit if the whole quantity is sold at this purchase price (negative for a loss); null only in results saved
+   * before BS03-0.3. */
+  profit?: number | null;
 }
 
 /** One base unit's selling price by where it goes, whole KRW (rounded parts can differ by 1 KRW in total). */
@@ -86,7 +139,22 @@ export type NoteKey =
   | 'delivery_missing'
   | 'order'
   | 'market_price'
-  | 'cost_range';
+  | 'cost_range'
+  | 'retail_price'
+  | 'retail_piece_unit'
+  | 'retail_per_kg'
+  | 'retail_garlic'
+  | 'target_cost'
+  | 'target_gap'
+  | 'target_discount'
+  | 'target_discount_no_loss'
+  | 'target_ad'
+  | 'target_limits'
+  | 'target_not_advice'
+  | 'kamis_history_result'
+  | 'kamis_history_range'
+  | 'kamis_history'
+  | 'kamis_history_mixed';
 
 export interface SimNote {
   key: NoteKey;
@@ -148,9 +216,59 @@ export interface Simulation extends RetailReference {
   /** (C − K) ÷ K in %, signed, one decimal; null when K is null. */
   kamis_diff_pct: number | null;
   cost_range: CostRange | null;
+  /** null when the target margin is empty. */
+  target_margin?: TargetMargin | null;
+  /** null when status is na or there is no KAMIS data. */
+  kamis_history?: KamisHistory | null;
   units: ApiUnits;
   /** §5.7 fixed sentences, keyed by where they belong on the screen. */
   notes: SimNote[];
 }
 
 export type SimulationBody = ApiEnvelope<Simulation>;
+
+/**
+ * ① 목표 원가 한 장 (제안 API `POST /v1/simulations/target-plan`, be에 아직 없음 — 목업에서만 응답).
+ * 정가와 행사가의 목표 원가·손익분기 매입가, 정가 목표 원가 기준 KAMIS 24개월 비교. 모든 숫자는 서버 값이에요.
+ */
+export interface TargetPlanPrice {
+  selling_price: number;
+  status: ApiStatus;
+  na_reason: string | null;
+  max_purchase_price: number | null;
+  /** 목표 마진 0%의 목표 원가: 이보다 비싸게 사면 팔수록 손해. */
+  break_even_purchase_price: number | null;
+  ad_cost?: number | null;
+}
+export interface TargetPlan {
+  item_id: string;
+  item_name_ko?: string;
+  base_unit?: 'kg' | 'count';
+  status: ApiStatus;
+  na_reason: string | null;
+  target_margin_pct?: number;
+  regular: TargetPlanPrice | null;
+  promo: TargetPlanPrice | null;
+  /** 정가 목표 원가 − 행사 목표 원가 (서버 값). */
+  promo_gap: number | null;
+  market: KamisHistory | null;
+  retail_reference?: { price: number; ym: string | null; unit: string | null; per_kg: number | null } | null;
+  /** 시장 요약 (목업 전용 · be에 없음): 판매가·목표 마진 없이도 내려와요. */
+  overview?: MarketOverview | null;
+  notes: SimNote[];
+}
+export interface MarketOverview {
+  wholesale_latest: { price: number; ym: string | null } | null;
+  wholesale_range: {
+    from_ym: string;
+    to_ym: string;
+    months_with_price: number;
+    min_price: number | null;
+    min_ym: string | null;
+    max_price: number | null;
+    max_ym: string | null;
+    last_ym: string | null;
+  } | null;
+  retail: { price: number; ym: string | null; unit: string | null; per_kg: number | null } | null;
+}
+export type TargetPlanBody = ApiEnvelope<TargetPlan>;

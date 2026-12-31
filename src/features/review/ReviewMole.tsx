@@ -4,18 +4,19 @@
 // Shared mole parts come from the hidden sprite (MoleSprite); the extra parts here are static markup, no user data.
 // Motion stops under prefers-reduced-motion (base.css).
 import { RESULT_MOLE_SYMBOLS, REVIEW_MOLE_BG, REVIEW_MOLE_FRONT } from './reviewMoleArt';
+import { glassMole } from '../../components/common/moleGlass';
 
 const use = (id: string) => <use width="200" height="200" href={`#fa-${id}`} />;
 
 export function ReviewMole({ size = 140 }: { size?: number }) {
   return (
     <svg className="fa-mole sim-wait__mole" viewBox="10 24 180 180" width={size} height={size} aria-hidden="true">
-      <g dangerouslySetInnerHTML={{ __html: REVIEW_MOLE_BG }} />
+      <g dangerouslySetInnerHTML={{ __html: glassMole(REVIEW_MOLE_BG) }} />
       {use('moleBody')}
       {use('cheeks')}
       {use('eyes')}
       {use('helmet')}
-      <g dangerouslySetInnerHTML={{ __html: REVIEW_MOLE_FRONT }} />
+      <g dangerouslySetInnerHTML={{ __html: glassMole(REVIEW_MOLE_FRONT) }} />
     </svg>
   );
 }
@@ -28,7 +29,7 @@ export function ResultMole({ loss }: { loss: boolean }) {
       viewBox={loss ? '4 2 192 186' : '4 22 192 166'}
       aria-hidden="true"
     >
-      <defs dangerouslySetInnerHTML={{ __html: RESULT_MOLE_SYMBOLS }} />
+      <defs dangerouslySetInnerHTML={{ __html: glassMole(RESULT_MOLE_SYMBOLS) }} />
       {loss ? (
         <g className="sim-shiver">
           {use('moleBody')}

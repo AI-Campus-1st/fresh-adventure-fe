@@ -2,7 +2,9 @@
 // (features/favorites, 12/23 혜인 decision A) until there is a favorites API. Rows: `대화 제목 › 리포트 n` (DESIGN §6 names
 // outside the conversation; conversations grouped from GET /v1/reports like the sidebar), the report title and the
 // date it was added, and the gem to take it out. The two-pane view with search (DESIGN §14.6) comes later.
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { questionHead } from '../features/memo/memoLogic';
+import { SearchPill } from '../components/common/SearchPill';
 import { toHash } from '../app/router';
 import { EmptyScene } from '../components/common/EmptyScene';
 import { PageHead } from '../components/common/PageHead';
@@ -23,7 +25,7 @@ export function favoriteNames(favs: Favorite[], list: ReportListResponse | null)
   for (const f of favs) {
     const c = convs.find((x) => x.entries.some((e) => entryHolds(e, f.research_id)));
     const e = c?.entries.find((x) => entryHolds(x, f.research_id));
-    out.set(f.research_id, { conv: c?.title ?? f.question ?? f.title, name: e?.name ?? null });
+    out.set(f.research_id, { conv: c?.title ?? questionHead(f.question) ?? f.title, name: e?.name ?? null });
   }
   return out;
 }
@@ -63,6 +65,14 @@ export function FavoritesPage() {
   const favorites = useFavorites();
   const list = useApi<ReportListResponse>(favorites.list.length ? '/reports?limit=100' : null);
   const names = useMemo(() => favoriteNames(favorites.list, list.state === 'ok' ? list.body : null), [favorites.list, list]);
+  const [q, setQ] = useState('');
+  const t = q.trim();
+  const shown = t
+    ? favorites.list.filter((f) => {
+        const n = names.get(f.research_id);
+        return [n?.conv, n?.name, f.title, f.question].some((x) => x?.includes(t));
+      })
+    : favorites.list;
   return (
     <>
       <PageHead icon="package.png" title="즐겨찾기 · 리포트" description="보석을 눌러 즐겨찾기한 완성 리포트를 모아 봐요. 초안은 들어가지 않아요." />
@@ -70,8 +80,12 @@ export function FavoritesPage() {
         <EmptyScene>{FAV_EMPTY}</EmptyScene>
       ) : (
         <>
-          <FavoriteRows favs={favorites.list} names={names} onToggle={(f) => favorites.toggle(f)} />
-          <p className="muted small">즐겨찾기는 이 브라우저에만 저장돼요.</p>
+          <SearchPill value={q} onChange={setQ} label="즐겨찾기한 리포트 찾기" placeholder="리포트 제목·질문으로 찾기" />
+          {shown.length === 0 ? (
+            <p className="rs-msg">찾는 리포트가 없어요.</p>
+          ) : (
+            <FavoriteRows favs={shown} names={names} onToggle={(f) => favorites.toggle(f)} />
+          )}
         </>
       )}
     </>

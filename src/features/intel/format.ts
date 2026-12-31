@@ -48,11 +48,12 @@ export const EVIDENCE_LABEL: Record<EvidenceStatus, string> = {
 
 /** DQ01 indicator IDs (be INDICATOR_ORDER) as screen names. Unknown IDs are shown as they are. */
 export const INDICATOR_LABEL: Record<string, string> = {
-  bs01: '거래 성장 (12개월)',
-  bs02: '가격 안정성 (24개월)',
+  // 화면마다 같은 이름 (12/31 혜인): 거래 성장률 (12개월) · 가격 변동성 (레이더만 가격 안정성) · 지속 관심 (3개월) · 관심 시작 주
+  bs01: '거래 성장률 (12개월)',
+  bs02: '가격 변동성 (24개월)',
   mk01_yoy: '관심 전년비 (3개월)',
   mk01_prev3m: '관심 직전 3개월 대비',
-  mk01_rel: '지속 관심 (다른 품목 대비)',
+  mk01_rel: '지속 관심 (3개월)',
   mk_weekly: '주간 관심',
-  mk02_onset: '관심이 오르기 시작하는 주',
+  mk02_onset: '관심 시작 주',
 };

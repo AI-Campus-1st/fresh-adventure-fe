@@ -3,6 +3,7 @@
 // (답변·후보·근거·한계) → memo revision, a new answer in the same thread. The draft/outline step comes with AI02 (12/23).
 // Each answer carries "AI 응답 · 검증 전"; candidates link to Product Intelligence; the analytical APIs the AI read are
 // gathered in one table (근거 자료·출처); limits are `주의` rows. Text and values are shown as the backend returns them.
+import { dataYear, isoWeekText } from '../../components/charts/adapters';
 import { useId, useState, type ReactNode } from 'react';
 import { toHash } from '../../app/router';
 import { DigLoader } from '../../components/common/DigLoader';
@@ -24,7 +25,7 @@ export const ERROR_TEXT: Record<ResearchErrorCode, string> = {
 
 /** Screen names for the analytical APIs the AI read (`/v1/items/{id}/<path>`, `/v1/items`, `/v1/briefing`). */
 const API_NAME: Record<string, string> = {
-  market: '시장 거래량·성장률',
+  market: '거래량·거래 성장률',
   'price-volatility': '가격 변동성',
   'price-index/monthly': '월별 가격 지수',
   interest: '지속 관심',
@@ -32,7 +33,43 @@ const API_NAME: Record<string, string> = {
   evidence: '자료 충실도',
 };
 
+/**
+ * A document the AI quoted (be #42, DA4 문서 검색): `source_api` starts with `documents/`, `item_id` and `period` are
+ * null, and the document's own fields are in `fields`. Strings only; anything else is treated as missing.
+ */
+export interface DocFields {
+  title: string;
+  publisher: string | null;
+  section: string | null;
+  excerpt: string | null;
+  url: string | null;
+  documentDate: string | null;
+  version: string | null;
+  attribution: string | null;
+}
+
+export function docFields(e: EvidenceEntry): DocFields | null {
+  if (!e.source_api.startsWith('documents/')) return null;
+  const str = (k: string) => {
+    const v = e.fields[k];
+    return typeof v === 'string' && v.trim() !== '' ? v : null;
+  };
+  return {
+    title: str('title') ?? e.source_api.slice('documents/'.length),
+    publisher: str('publisher') ?? e.source,
+    section: str('section'),
+    excerpt: str('excerpt'),
+    // Only https links open (be #42 comment, 2026-12-29): any other value shows the title as plain text.
+    url: /^https:\/\//.test(str('url') ?? '') ? str('url') : null,
+    documentDate: str('document_date'),
+    version: str('version'),
+    attribution: str('attribution'),
+  };
+}
+
 export function evidenceName(e: EvidenceEntry): string {
+  const doc = docFields(e);
+  if (doc) return doc.title;
   if (e.source_api === '/v1/items') return '품목 목록';
   if (e.source_api === '/v1/briefing') return '이번 주 브리핑';
   const m = /^\/v1\/items\/[^/]+\/(.+)$/.exec(e.source_api);
@@ -128,21 +165,66 @@ export function EvidenceTable({ evidence, scope, status, footer, heading = true 
             </tr>
           </thead>
           <tbody>
-            {evidence.map((e, i) => (
-              <tr key={e.evidence_id} id={evidenceRowId(scope, e.evidence_id)}>
-                <td>{i + 1}</td>
-                <td>{evidenceName(e)}</td>
-                <td>{typeof e.fields.item_name_ko === 'string' ? e.fields.item_name_ko : (e.item_id ?? '—')}</td>
-                <td>{e.source ?? '—'}</td>
-                <td>{e.period ? `${e.period.from} ~ ${e.period.to}` : '—'}</td>
-                {status && <StatusCell cell={status(e)} />}
-              </tr>
-            ))}
+            {evidence.map((e, i) => {
+              const doc = docFields(e);
+              return doc ? (
+                <tr key={e.evidence_id} id={evidenceRowId(scope, e.evidence_id)} data-evidence-kind="document">
+                  <td>{i + 1}</td>
+                  <td>
+                    <DocTitle doc={doc} />
+                  </td>
+                  <td>—</td>
+                  <td>
+                    {doc.publisher ?? '—'}
+                    {doc.attribution && <span className="rs-doc__sub">{doc.attribution}</span>}
+                  </td>
+                  <td>
+                    {doc.documentDate ?? '—'}
+                    {doc.version && <span className="rs-doc__sub">{doc.version}</span>}
+                  </td>
+                  {status && <td>—</td>}
+                </tr>
+              ) : (
+                <tr key={e.evidence_id} id={evidenceRowId(scope, e.evidence_id)}>
+                  <td>{i + 1}</td>
+                  <td>{evidenceName(e)}</td>
+                  <td>{typeof e.fields.item_name_ko === 'string' ? e.fields.item_name_ko : (e.item_id ?? '—')}</td>
+                  <td>{e.source ?? '—'}</td>
+                  <td>{e.period ? `${e.period.from} ~ ${e.period.to}` : '—'}</td>
+                  {status && <StatusCell cell={status(e)} />}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
       {footer}
     </section>
+  );
+}
+
+/**
+ * 근거 cell for a document (be #42): the title, linked to the original in a new tab when the URL is https, the article or
+ * section under it, and the quoted excerpt folded under `발췌 보기` (line breaks kept).
+ */
+function DocTitle({ doc }: { doc: DocFields }) {
+  return (
+    <>
+      {doc.url ? (
+        <a href={doc.url} target="_blank" rel="noopener noreferrer">
+          {doc.title}
+        </a>
+      ) : (
+        doc.title
+      )}
+      {doc.section && <span className="rs-doc__sub">{doc.section}</span>}
+      {doc.excerpt && (
+        <details className="rs-doc__excerpt">
+          <summary>발췌 보기</summary>
+          <p>{doc.excerpt}</p>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -161,12 +243,11 @@ export function Limitations({ items }: { items: string[] }) {
   return (
     <section className="rs-block">
       <h3>리스크·한계</h3>
-      {items.map((l) => (
-        <p key={l} className="caution">
-          <span className="caution__badge">주의</span>
-          <span>{l}</span>
-        </p>
-      ))}
+      <ul className="risk-list">
+        {items.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -203,7 +284,7 @@ export function Answer({ data, afterCandidates, status, evidenceFooter }: Answer
   return (
     <>
       {!r.validated ? <p className="rs-note">{NOT_VALIDATED}{r.fallback_reason ? ` (${r.fallback_reason})` : ''}</p> : null}
-      <p className="rs-answer">{r.answer}</p>
+      <p className="rs-answer">{isoWeekText(r.answer ?? '', dataYear(data))}</p>
       {r.outcome === 'answered' && !r.candidates.length ? (
         <section className="rs-block">
           <h3>살펴볼 후보</h3>
@@ -261,7 +342,7 @@ export function MemoBox({ onRevise, busy }: { onRevise: (notes: string[]) => voi
   return (
     <section className="rs-memo" aria-labelledby="rs-memo-title">
       <h3 id="rs-memo-title">메모 반영</h3>
-      <p className="small muted">이 답에서 고치거나 더 보고 싶은 점을 적으면, 같은 근거를 다시 읽고 새 답을 써요. 메모 속 숫자는 MD가 넣은 값으로 봐요.</p>
+      <p className="small muted">고치거나 더 보고 싶은 점을 적어 주세요.</p>
       {notes.map((n, i) => (
         <label key={i} className="rs-memo__row">
           <span className="small muted">메모 {i + 1}</span>

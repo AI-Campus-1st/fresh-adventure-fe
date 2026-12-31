@@ -1,0 +1,300 @@
+// 도입 검토 ②~⑤가 함께 쓰는 상태 (목업: 이 브라우저 localStorage에만). 서버 기록 API가 생기면 그쪽으로 옮겨요.
+// 숫자 계산은 하지 않아요: 공급사별 마진·차이·손익분기는 POST /v1/simulations를 공급사마다 불러 받아요(useSims).
+import { useEffect, useMemo, useState } from 'react';
+import { apiGet, apiPost } from '../../services/api/client';
+import { refreshLogin, useLogin } from '../auth/login';
+import type { Simulation, SimulationBody, TargetPlan, TargetPlanBody } from '../../services/api/simulationTypes';
+import { toAssumptions, type Draft } from './useSimulation';
+
+export interface Pick {
+  id: string;
+  name: string;
+  type: string;
+  /** 등록 단가 (MD가 [이 등록 단가로 비교]를 눌러 가져온 값) 또는 직접 넣은 지난 단가. 모르면 null. */
+  price: number | null;
+  source: 'listed' | 'own';
+  hasEmail: boolean;
+  /** 12/31 혜인: 비교표 색 자리(0~3). 고른 순서로 비어 있는 가장 앞 자리를 받고, 다른 곳을 빼도 바뀌지 않아요. */
+  slot?: number;
+}
+
+/** 12/31 혜인: 한 번에 비교하는 공급사는 최대 4곳 (후보 비교와 같게, 색 4개). */
+export const MAX_PICKS = 4;
+
+/** The color slot of a pick: its stored slot, or (older drafts) its place in the list. */
+export const slotOf = (p: Pick, picks: Pick[]): number => p.slot ?? Math.max(0, picks.findIndex((x) => x.id === p.id)) % MAX_PICKS;
+
+/** Add a pick with the first free color slot; returns the same list when it is already full. */
+export function addPick(picks: Pick[], p: Pick): Pick[] {
+  if (picks.length >= MAX_PICKS) return picks;
+  const used = new Set(picks.map((x) => slotOf(x, picks)));
+  const slot = [0, 1, 2, 3].find((i) => !used.has(i)) ?? 0;
+  return [...picks, { ...p, slot }];
+}
+
+export interface Quote {
+  price: number;
+  moq: string;
+  grade: string;
+  ship: string;
+  shelf: string;
+  pack: string;
+  promoShare: string;
+  /** 12/31 혜인: 가격 조건(부가세·배송비 포함 여부 등). 예전 견적엔 없을 수 있어요. */
+  terms?: string;
+  via: string;
+  on: string;
+}
+
+export interface Flow {
+  picks: Pick[];
+  requested: string[];
+  quotes: Record<string, Quote>;
+  /** ③ '조건 바꿔 보기': 어느 공급사 단가를 얼마로 바꿔 볼지. */
+  /** 조건 바꿔 보기: 단가·물량 중 넣은 것만 바꿔서 한 열 더 계산해요. */
+  alt: { id: string; price: string; qty?: string } | null;
+  /** 자세히 보기로 연 공급사. */
+  detail: string | null;
+}
+
+const EMPTY: Flow = { picks: [], requested: [], quotes: {}, alt: null, detail: null };
+const key = (id: string) => `fa.review.flow.${id}`;
+const EVT = 'fa-flow';
+
+function load(itemId: string): Flow {
+  try {
+    const raw = localStorage.getItem(key(itemId));
+    return raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<Flow>) } : EMPTY;
+  } catch {
+    return EMPTY;
+  }
+}
+
+/** 12/31 혜인: 훅 없이 읽기만 (기록 화면의 '견적 들어옴' 안내). */
+export const loadFlowOf = (itemId: string): Flow => load(itemId);
+
+export function useFlow(itemId: string) {
+  const [flow, setFlow] = useState<Flow>(() => load(itemId));
+  useEffect(() => {
+    setFlow(load(itemId));
+    const on = () => setFlow(load(itemId));
+    window.addEventListener(EVT, on);
+    return () => window.removeEventListener(EVT, on);
+  }, [itemId]);
+  const change = (fn: (f: Flow) => Flow) => {
+    const next = fn(load(itemId));
+    try {
+      localStorage.setItem(key(itemId), JSON.stringify(next));
+    } catch {
+      /* storage blocked */
+    }
+    setFlow(next);
+    window.dispatchEvent(new Event(EVT));
+  };
+  return [flow, change] as const;
+}
+
+/** 비교에 쓰는 단가: 견적이 오면 견적, 아니면 등록 단가·지난 단가. */
+export const priceOf = (p: Pick, f: Flow): number | null => f.quotes[p.id]?.price ?? p.price;
+export const sourceOf = (p: Pick, f: Flow): string =>
+  f.quotes[p.id] ? '견적' : p.source === 'listed' ? '등록 단가' : '직접 입력 · 지난 단가';
+
+export const adKey = (id: string) => `fa.review.promoAd.${id}`;
+
+/**
+ * ①의 목표 원가 한 장 (제안 API 목업). ②~⑤의 기준선.
+ * 답은 보낸 요청과 같이 저장해요: 조건을 바꾸면 새 답이 올 때까지 `plan`은 null·`loading` true이고, 앞 답을 보여 주지 않아요.
+ * 실패하면 `err`만 있고 앞 목표 원가도 지워요 (fe #94 리뷰, 민지 3번).
+ */
+export function usePlan(itemId: string, draft: Draft, promo: string, target: string) {
+  const [got, setGot] = useState<{ body: string; plan: TargetPlan | null; err: string | null } | null>(null);
+  const body = useMemo(() => {
+    const n = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s) : null);
+    let ad = '';
+    try {
+      ad = localStorage.getItem(adKey(itemId)) ?? '';
+    } catch {
+      /* none */
+    }
+    return JSON.stringify({ item_id: itemId, assumptions: toAssumptions(draft, null, target), promo_price: n(promo), promo_ad_cost: n(ad) });
+  }, [itemId, draft, promo, target]);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    apiPost<TargetPlanBody>('/simulations/target-plan', JSON.parse(body), { signal: ctrl.signal })
+      .then((b) => setGot({ body, plan: b.data, err: null }))
+      .catch((e: unknown) => !ctrl.signal.aborted && setGot({ body, plan: null, err: String(e) }));
+    return () => ctrl.abort();
+  }, [body]);
+  const cur = got?.body === body ? got : null;
+  return { plan: cur?.plan ?? null, err: cur?.err ?? null, loading: cur === null };
+}
+
+export interface SimAsk {
+  key: string;
+  price: number;
+  /** 행사가로 팔 때 판매가 자리에 넣어요. */
+  selling?: string | null;
+  /** 조건 바꿔 보기의 물량. 없으면 ①의 물량. */
+  qty?: string;
+}
+
+/**
+ * 가격 조건에 배송비가 '별도·미포함'이면 true. 이때 서버 마진은 단가만으로 계산한 값이라, 화면은 충족 표시를 빼고
+ * `SHIP_EXTRA_NOTE`를 붙여요 (fe #94 리뷰, 선진 1번: 12,000원/kg + 상자당 배송비 별도가 '충족'으로 보였어요).
+ */
+/**
+ * 가격 조건에 배송비가 별도인지(fe #94 민지 01:24·선진 01:45 리뷰). 배송비 말마다 **그 뒤에 처음 나오는** 상태 말을 봐요:
+ * 별도·미포함·불포함·착불이면 별도, 포함이면 아님. 상태 말이 없으면 애매하니 별도로 봐요(마진에 넣지 않았다고 알리는 쪽이 안전).
+ * '배송비·포장비 별도', '배송비/포장비 별도', '배송비, 부가세 별도', '택배비 착불', '배송비 상자당 3,000원 별도' → 별도.
+ * '배송비 포함 / 부가세 별도', '부가세 별도, 배송비 포함' → 아님.
+ */
+const SHIP_WORD = /배송비|택배비|운임|운송비|물류비/g;
+// '무료'는 포함처럼 별도가 아니에요(12/31 혜인): '배송비 무료' → 아님. '배송비 별도, 3만 원 이상 무료'는 앞의 '별도'가 먼저라 별도.
+// '포함 안 됨'·'포함되지 않음'은 미포함이에요(민지 리뷰 12/31 11:11 2번): 부정이 붙은 '포함'을 맨 '포함'보다 먼저 봐요.
+const SHIP_STATE = /미포함|불포함|포함\s*(?:안|않|되지\s*않|하지\s*않|아님|X|x)|포함|무료|별도|착불/;
+// '배송비 없음'은 별도가 아니에요(같은 리뷰). '없음'은 다른 조건에도 흔해서('반품 없음') 배송비 말 바로 뒤에 올 때만 봐요.
+const SHIP_NONE = /^\s*[:은는이가]?\s*(?:없|0원)/;
+export const shipExtra = (terms?: string | null): boolean => {
+  if (!terms) return false;
+  for (const m of terms.matchAll(SHIP_WORD)) {
+    const rest = terms.slice((m.index ?? 0) + m[0].length);
+    if (SHIP_NONE.test(rest)) continue;
+    const st = rest.match(SHIP_STATE)?.[0];
+    if (st !== '포함' && st !== '무료') return true;
+  }
+  return false;
+};
+export const SHIP_EXTRA_NOTE = '배송비 별도 · 마진에 미반영';
+
+/** 공급사 계산 결과. `sims`에는 지금 조건으로 받은 답만 있어요. */
+export interface SimsState {
+  sims: Record<string, Simulation>;
+  /** 지금 조건으로 계산하지 못한 키. */
+  failed: ReadonlySet<string>;
+  /** 지금 조건의 답을 기다리는 중. */
+  loading: boolean;
+}
+
+/** 칸 하나의 상태 글: 답이 있으면 null, 기다리면 '계산 중…', 실패하면 '계산하지 못했어요'. */
+export const simWait = (st: SimsState, key: string): string | null =>
+  st.sims[key] ? null : st.failed.has(key) ? '계산하지 못했어요' : '계산 중…';
+
+/**
+ * 공급사마다 서버 계산을 한 번씩 불러요. 값은 모두 서버 값이에요.
+ * 답은 보낸 조건과 같이 저장해요: 조건(단가·물량·판매가·목표 마진)을 바꾸면 새 답이 올 때까지 앞 답을 보여 주지 않아요
+ * (새 단가 옆에 앞 마진이 보이던 문제, fe #94 리뷰 민지 3번).
+ */
+export function useSims(itemId: string, draft: Draft, target: string, asks: SimAsk[]): SimsState {
+  const [got, setGot] = useState<{ key: string; sims: Record<string, Simulation>; failed: string[] } | null>(null);
+  const sig = JSON.stringify(asks);
+  const reqKey = JSON.stringify([itemId, draft, target, sig]);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const list = JSON.parse(sig) as SimAsk[];
+    Promise.all(
+      list.map((a) => {
+        const d: Draft = {
+          ...draft,
+          purchase_price: { ...draft.purchase_price, value: String(a.price) },
+          ...(a.qty ? { quantity: { ...draft.quantity, value: a.qty } } : {}),
+        };
+        return apiPost<SimulationBody>(
+          '/simulations',
+          { item_id: itemId, assumptions: toAssumptions(d, a.selling ?? null, target) },
+          { signal: ctrl.signal },
+        )
+          .then((b) => [a.key, b.data] as const)
+          .catch(() => a.key);
+      }),
+    ).then((rows) => {
+      if (ctrl.signal.aborted) return;
+      const sims: Record<string, Simulation> = {};
+      const failed: string[] = [];
+      for (const r of rows) {
+        if (typeof r === 'string') failed.push(r);
+        else sims[r[0]] = r[1];
+      }
+      setGot({ key: reqKey, sims, failed });
+    });
+    return () => ctrl.abort();
+    // reqKey covers itemId, draft, target and sig.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reqKey]);
+  const cur = got?.key === reqKey ? got : null;
+  return useMemo(
+    () => ({ sims: cur?.sims ?? {}, failed: new Set(cur?.failed ?? []), loading: cur === null }),
+    [cur],
+  );
+}
+
+export interface SupplierRow {
+  supplier_id: string;
+  supplier_name: string;
+  supplier_type: string;
+  has_email: boolean;
+  last_listed_on: string;
+  product: string | null;
+  pack_kg: number | null;
+  unit_price: number | null;
+  within: boolean | null;
+  /** 아래 넷은 be #43에 없어요 (목업만). */
+  region?: string;
+  moq?: number | null;
+  price_gap?: number | null;
+  stale?: boolean;
+}
+export interface SupplierList {
+  base_unit: 'kg' | 'count';
+  max_price: number | null;
+  supplier_count: number;
+  priced_count: number;
+  within_count: number | null;
+  /** 로그인 전이면 true: 업체 수만 오고 `suppliers`는 비어 있어요(be #46). */
+  locked?: boolean;
+  suppliers: SupplierRow[];
+}
+
+export function useSuppliers(itemId: string, maxPrice: number | null) {
+  const [list, setList] = useState<{ data: SupplierList; notes: string[] } | null>(null);
+  const loggedIn = useLogin(); // 로그인·로그아웃하면 다시 불러요
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const q = maxPrice === null ? '' : `?max_price=${maxPrice}`;
+    apiGet<{ data: SupplierList; meta: { notes: string[] } }>(`/items/${encodeURIComponent(itemId)}/suppliers${q}`, { signal: ctrl.signal })
+      .then((b) => {
+        setList({ data: b.data, notes: b.meta.notes });
+        if (loggedIn && b.data.locked) void refreshLogin(); // 화면은 로그인인데 서버는 아니라고 하면(로그인 만료) 다시 물어요
+      })
+      .catch(() => !ctrl.signal.aborted && setList(null));
+    return () => ctrl.abort();
+  }, [itemId, maxPrice, loggedIn]);
+  return list;
+}
+
+/**
+ * 업체 메일을 열어 메일 앱에 넣어요. 주소는 화면에 미리 보여 주지 않아요.
+ * `supplier_id`는 새 업체 파일을 적재하면 다시 매겨져서(API_SPEC 0.10 §3.6, main #208) 브라우저에 남긴 번호를 쓰지 않고,
+ * 누를 때마다 지금 목록에서 이름으로 번호를 다시 찾아요. 같은 이름이 둘 이상이면 어느 곳인지 알 수 없어 열지 않아요.
+ */
+export async function openMail(itemId: string, supplierName: string, subject: string, text: string): Promise<string | null> {
+  try {
+    const list = await apiGet<{ data: SupplierList }>(`/items/${encodeURIComponent(itemId)}/suppliers`);
+    if (list.data.locked) {
+      void refreshLogin();
+      return '로그인이 끝나서 메일을 열지 않았어요. 다시 로그인해 주세요.';
+    }
+    const same = list.data.suppliers.filter((r) => r.supplier_name === supplierName);
+    if (same.length === 0) return '지금 공급사 목록에 이 이름이 없어서 메일을 열지 않았어요. ②에서 다시 골라 주세요.';
+    if (same.length > 1) return '같은 이름의 공급사가 여럿이라 어느 곳인지 알 수 없어 메일을 열지 않았어요.';
+    if (!same[0]!.has_email) return '메일 정보 없음';
+    const b = await apiGet<{ data: { supplier_name: string; email: string } }>(`/suppliers/${encodeURIComponent(same[0]!.supplier_id)}/email`);
+    if (b.data.supplier_name !== supplierName) return '목록의 공급사 이름과 메일 정보의 이름이 달라 열지 않았어요.';
+    window.location.href = `mailto:${b.data.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/** 견적 요청 글에서 단가·부가세·배송비 포함 여부와 함께 묻는 것(기획안 §4.9, fe #94 선진 리뷰 12/31). 우리 가격(목표 원가·행사가)은 먼저 알리지 않아요. */
+export const ASK_TERMS = '품종 · 원산지 · MOQ · 등급·크기 · 수확일과 출고일 · 유통기한 · 포장 단위 · 견적 유효 기간';

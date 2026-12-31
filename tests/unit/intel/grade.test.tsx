@@ -67,8 +67,11 @@ describe('소싱 등급 구역', () => {
 
   it('puts the cohort size above the table and one row per input with direction, percentile and evidence', () => {
     const h = html(body());
-    expect(h).toContain('백분위 = 등급을 받은 품목 15개 안의 위치');
-    expect(h.indexOf('15개 안의 위치')).toBeLessThan(h.indexOf('<table'));
+    expect(h).toContain('등급을 받은 품목 15개 기준');
+    // Above the table. Check that the text is there first: a missing text gives -1, which is always less.
+    const cohortAt = h.indexOf('품목 15개 기준');
+    expect(cohortAt).toBeGreaterThan(-1);
+    expect(cohortAt).toBeLessThan(h.indexOf('<table'));
     expect(h).toContain('가격 변동성');
     expect(h).toContain('12.5%');
     expect(h).toContain('낮을수록 우선');
@@ -78,6 +81,14 @@ describe('소싱 등급 구역', () => {
 
   it('does not show MK01 rel_caution reasons here (main #119 D2)', () => {
     expect(html(body())).not.toContain('저검색량');
+  });
+
+  it("puts the radar marks' reasons under 근거, since the 4-1 radar has no tooltip (민지 리뷰 12/31 2번)", () => {
+    const b = body({ flags: [{ input_id: 'bs01', kind: 'caution', reason: '거래량이 적은 주가 많아요' }, { input_id: 'mk01_rel', kind: 'partial_evidence', reason: '지표 주의 표시: 저검색량' }] } as never);
+    const h = html(b);
+    expect(h).toContain('주의: 거래량이 적은 주가 많아요');
+    expect(h).toMatch(/>근거 일부<\/div>/);
+    expect(h).not.toContain('저검색량');
   });
 
   it('shows N/A with the backend reason, not as a low grade', () => {
@@ -98,25 +109,25 @@ describe('소싱 등급 구역 after V4 (main #159 §6 (b), be #37)', () => {
   const hidden = (over: Partial<ItemGrade> = {}) =>
     body({ grade: null, score: null, cohort: hiddenCohort, ...over });
 
-  it('shows the reason in place of the badge, no meaning and no composite score', () => {
+  it('shows no badge, no meaning and no composite score', () => {
     const h = renderToStaticMarkup(
       <GradeSection grade={{ state: 'ok', body: { ...hidden(), meta: { as_of: null, sources: [], notes: [hiddenCohort.display_reason] } } }} evidence={NOEV} />,
     );
-    expect(h).toContain('가중치에 따라 순위가 크게 바뀌어');
+    expect(h).not.toContain('지표마다 따로 봐요');
     expect(h).not.toMatch(/class="grade grade-/);
     expect(h).not.toContain('종합 점수');
     expect(h).not.toContain('근거 부족');
     expect(h).not.toContain('같은 비중');
-    // the reason is shown once, not again as the backend note
+    // the backend reason takes the badge's place once (DESIGN §2.5, fe #94 review), not again as the chart note
     expect(h.split('가중치에 따라').length - 1).toBe(1);
   });
 
   it('keeps the per-input table with percentiles, read among the compared items', () => {
     const h = html(hidden());
-    expect(h).toContain('백분위 = 비교한 품목 15개 안의 위치');
+    expect(h).toContain('비교한 품목 15개 기준 · 점수나 순위가 아니에요');
     expect(h).toContain('<table');
     expect(h).toContain('50.0');
-    expect(h).toContain('점수나 순위가 아니고');
+    expect(h).toContain('백분위는 구매 추천이 아니에요');
   });
 
   it('gives an N/A item its reason without a N/A badge', () => {

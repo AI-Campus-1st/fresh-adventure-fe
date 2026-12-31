@@ -1,6 +1,6 @@
 // 수정 메모 on a draft or report page (DESIGN §6 `.memo-float`, §14.6; prototype-v2 `setupMemos`/`mountBasket`):
 // - drag text inside the document → `✎ 수정 메모` beside the selection → a small window with the quote and a note → 메모 담기
-// - the floating basket (bottom right) lists the memos (edit, delete, 비우기), takes a memo on the whole draft/report,
+// - (12/31) the bottom pill like 이어서 물어보기 takes a memo on the whole draft/report; the box above it lists the memos (edit, delete, 비우기), takes a memo on the whole draft/report,
 //   and sends them: `메모 n개로 수정하기` → a new draft or report of the same mode (API_SPEC 0.7 §3.4).
 // One basket per draft/report, kept for the tab. Not here yet: ✎ on 상품 인텔리전스·후보 비교 blocks, one basket across
 // screens, and `@리포트 n` (they need the conversation API).
@@ -19,19 +19,23 @@ interface Props {
   error: string | null;
 }
 
-interface Spot {
+export interface Spot {
   quote: string;
   left: number;
   top: number;
   bottom: number;
 }
 
+const TIPS = ['상사 보고용으로 더 짧게', '표로 정리해 줘', '근거를 더 자세히'];
+
 let seq = 0;
 const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 export function MemoLayer({ scope, researchId, kind, onSend, busy, error }: Props) {
   const [memos, setMemos] = useState<Memo[]>(() => loadMemos(researchId));
-  const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // 메모 목록은 접어 두고, 개수 줄을 눌러 펼쳐요 (12/31 혜인: 리포트를 덜 가리게).
+  const [listOpen, setListOpen] = useState(false);
   const [fab, setFab] = useState<Spot | null>(null);
   const [pop, setPop] = useState<Spot | null>(null);
   const [general, setGeneral] = useState('');
@@ -85,11 +89,40 @@ export function MemoLayer({ scope, researchId, kind, onSend, busy, error }: Prop
     };
   }, [scope]);
 
+  // 드래그해서 메모를 단 문장에 연한 민트 표시를 남겨요 (12/31 혜인). DOM을 고치지 않는 CSS Custom Highlight API라 리포트 글은 그대로예요.
+  const quotesKey = [...memos.map((m) => m.quote ?? ''), pop?.quote ?? ''].join('\u0001');
+  useEffect(() => {
+    const box = scope.current;
+    const reg = (globalThis as unknown as { CSS?: { highlights?: Map<string, unknown> } }).CSS?.highlights;
+    const HL = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+    if (!box || !reg || !HL) return;
+    const paint = () => {
+      const ranges = quotesKey
+        .split('\u0001')
+        .filter(Boolean)
+        .map((q) => findQuote(box, q))
+        .filter((r): r is Range => r !== null);
+      if (ranges.length) reg.set('fa-memo', new HL(...ranges));
+      else reg.delete('fa-memo');
+    };
+    paint();
+    const t = setTimeout(paint, 400); // 글이 늦게 그려질 때
+    return () => {
+      clearTimeout(t);
+      reg.delete('fa-memo');
+    };
+  }, [scope, quotesKey]);
+
   const add = (quote: string | null, note: string) => {
     if (!note.trim() || full) return;
     update((ms) => [...ms, { id: newId(), quote, note: note.trim() }]);
   };
   const entries = memoEntries(memos);
+  const addGeneral = () => {
+    add(null, general);
+    setGeneral('');
+  };
+  const showTips = focused && !general.trim() && memos.length === 0;
 
   return (
     <>
@@ -123,92 +156,135 @@ export function MemoLayer({ scope, researchId, kind, onSend, busy, error }: Prop
           }}
         />
       )}
-      <div className={`memo-float memo-basket${open ? ' open' : ''}`}>
-        {open && (
-          <div className="basket-panel" id={panelId} role="region" aria-label="수정 메모">
-            <div className="bp-head">
-              <b>수정 메모 {memos.length}개</b>
-              <span className="small muted">
-                이 {kind}에 담겨요. 문장을 드래그하면 그 부분 메모를 담을 수 있어요. 최대 {MAX_MEMOS}개.
-              </span>
-            </div>
-            <div className="bp-general">
-              <label className="small" htmlFor={`${panelId}-general`}>
-                {kind} 전체에 대한 메모
-              </label>
-              <textarea
-                id={`${panelId}-general`}
-                rows={2}
-                maxLength={noteLimit(null)}
-                value={general}
-                placeholder="예: 전체적으로 상사 보고용으로 더 짧게 정리해 줘"
-                onChange={(e) => setGeneral(e.target.value)}
-              />
-              <button
-                type="button"
-                className="btn sm"
-                disabled={!general.trim() || full}
-                onClick={() => {
-                  add(null, general);
-                  setGeneral('');
-                }}
-              >
-                전체 메모 담기
-              </button>
-            </div>
-            {full && <p className="small muted">메모는 {MAX_MEMOS}개까지 담을 수 있어요.</p>}
-            {memos.length > 0 && (
+      {/* 12/31 혜인: 장바구니 버튼 대신 상품 인텔리전스·후보 비교와 같은 아래 고정 질문 알약. 적은 말은 '전체 메모'로 담기고,
+          문장을 드래그해 단 메모와 함께 위 칸에 모였다가 'n개로 수정하기'로 보내요. */}
+      <div className="ask-next memo-float memo-dock">
+        {(memos.length > 0 || showTips || error) && (
+          <div className="ask-next__pop memo-dock__pop" id={panelId} role="region" aria-label="수정 메모">
+            {error && (
+              <p className="ask-next__msg" role="alert">
+                {error}
+              </p>
+            )}
+            {memos.length > 0 ? (
               <>
-                <ol className="bp-list">
-                  {memos.map((m) => (
-                    <li key={m.id}>
-                      <span className={m.quote ? 'mq' : 'mq mq-all'}>{memoLabel(m, kind)}</span>
-                      <textarea
-                        rows={2}
-                        aria-label="수정 방향"
-                        maxLength={noteLimit(m.quote)}
-                        value={m.note}
-                        onChange={(e) => update((ms) => ms.map((x) => (x.id === m.id ? { ...x, note: e.target.value } : x)))}
-                      />
-                      <button type="button" className="link-x" onClick={() => update((ms) => ms.filter((x) => x.id !== m.id))}>
-                        삭제
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-                <div className="bp-actions">
-                  <button type="button" className="btn sm" onClick={() => update(() => [])}>
-                    비우기
-                  </button>
+                <button
+                  type="button"
+                  className="memo-dock__toggle"
+                  aria-expanded={listOpen}
+                  title={listOpen ? '접기' : '펼치기'}
+                  aria-controls={`${panelId}-list`}
+                  onClick={() => setListOpen(!listOpen)}
+                >
+                  수정 메모 {memos.length}개
+                  {/* 목록이 위로 열려서: 접힘 = 위 화살표, 펼침 = 아래 화살표 */}
+                  <svg className="memo-dock__chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={listOpen ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} />
+                  </svg>
+                </button>
+                {listOpen && (
+                  <ol className="memo-dock__list" id={`${panelId}-list`}>
+                    {memos.map((m) => (
+                      <li key={m.id}>
+                        <span className={m.quote ? 'mq' : 'mq mq-all'}>{memoLabel(m, kind)}</span>
+                        <span className="memo-dock__note">{m.note}</span>
+                        <button
+                          type="button"
+                          className="memo-dock__x"
+                          aria-label="메모 지우기"
+                          title="지우기"
+                          onClick={() => update((ms) => ms.filter((x) => x.id !== m.id))}
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                <div className="memo-dock__acts">
+                  {listOpen ? (
+                    <button type="button" className="as-link small" onClick={() => update(() => [])}>
+                      비우기
+                    </button>
+                  ) : (
+                    <span />
+                  )}
                   <button
                     type="button"
-                    className="btn primary bp-send"
+                    className="btn primary memo-dock__send"
                     disabled={busy || entries.length === 0}
                     onClick={() => onSend(entries)}
                     data-testid="memo-send"
                   >
-                    {busy ? '보내는 중이에요…' : `메모 ${entries.length}개로 수정하기`}
+                    {busy ? '보내는 중이에요…' : `메모 ${entries.length}개로 ${kind} 수정하기`}
                   </button>
                 </div>
               </>
+            ) : (
+              showTips && (
+                <div className="ask-chips">
+                  {TIPS.map((t) => (
+                    <button key={t} type="button" className="ask-chip" onMouseDown={(e) => e.preventDefault()} onClick={() => setGeneral(t)}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )
             )}
-            {error && (
-              <p className="load-error" role="alert">
-                {error}
-              </p>
+            {(listOpen || memos.length === 0) && (
+              <p className="memo-dock__hint">문장을 드래그하면 그 부분에 메모를 달 수 있어요 · 최대 {MAX_MEMOS}개</p>
             )}
           </div>
         )}
-        <button type="button" className="basket-btn" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-          수정 메모 <b>{memos.length}</b>
-        </button>
+        <div className="ask-glass">
+          <svg
+            className="ask-glass__ic"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 20h4L19 9l-4-4L4 16z" />
+            <path d="M13.5 6.5l4 4" />
+          </svg>
+          <label htmlFor={`${panelId}-general`} className="sr-only">
+            {kind}에서 고칠 점
+          </label>
+          <input
+            id={`${panelId}-general`}
+            value={general}
+            autoComplete="off"
+            maxLength={noteLimit(null)}
+            disabled={full}
+            placeholder={full ? `메모는 ${MAX_MEMOS}개까지예요` : `이 ${kind}에서 고칠 점을 적어 주세요`}
+            onChange={(e) => setGeneral(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                addGeneral();
+              }
+            }}
+          />
+          {general.trim() && (
+            <button type="button" className="ask-glass__send" onClick={addGeneral} aria-label="메모 담기" title="메모 담기">
+              ↑
+            </button>
+          )}
+        </div>
       </div>
     </>
   );
 }
 
 /** The window for one quote: the quote, a note, 취소 / 메모 담기. Esc closes it. */
-function QuotePop({ spot, full, onCancel, onSave }: { spot: Spot; full: boolean; onCancel: () => void; onSave: (note: string) => void }) {
+export function QuotePop({ spot, full, onCancel, onSave, where }: { spot: Spot; full: boolean; onCancel: () => void; onSave: (note: string) => void; where?: string }) {
   const [note, setNote] = useState('');
   const ta = useRef<HTMLTextAreaElement>(null);
   useEffect(() => ta.current?.focus(), []);
@@ -222,6 +298,7 @@ function QuotePop({ spot, full, onCancel, onSave }: { spot: Spot; full: boolean;
         top: Math.min(window.innerHeight - 230, spot.bottom + 8),
       }}
     >
+      {where && <span className="small muted">{where}</span>}
       <span className="mq">“{spot.quote}”</span>
       {full ? (
         <p className="small muted">메모는 {MAX_MEMOS}개까지 담을 수 있어요. 바구니에서 하나를 지우고 다시 담아 주세요.</p>
@@ -229,7 +306,7 @@ function QuotePop({ spot, full, onCancel, onSave }: { spot: Spot; full: boolean;
         <textarea
           ref={ta}
           rows={3}
-          maxLength={noteLimit(spot.quote)}
+          maxLength={noteLimit(spot.quote, where)}
           value={note}
           placeholder="어떻게 고칠지 적어 주세요. 예: 수박은 빼고 참외로 바꿔 줘"
           onChange={(e) => setNote(e.target.value)}
@@ -248,4 +325,37 @@ function QuotePop({ spot, full, onCancel, onSave }: { spot: Spot; full: boolean;
       </div>
     </div>
   );
+}
+
+/** 글 안에서 메모 인용문 자리를 찾아요 (공백은 한 칸으로, 굽은 따옴표는 곧은 것으로 맞추고, 끝의 '…'은 빼요). */
+export function findQuote(box: HTMLElement, quote: string): Range | null {
+  const needle = quote.replace(/…$/, '').trim();
+  if (needle.length < 2) return null;
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  let flat = '';
+  const map: Array<[Text, number]> = [];
+  let prevSpace = false;
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    const t = n.data;
+    for (let i = 0; i < t.length; i++) {
+      let c = t[i] ?? '';
+      if (/\s/.test(c)) {
+        if (prevSpace) continue;
+        c = ' ';
+        prevSpace = true;
+      } else prevSpace = false;
+      if (c === '“' || c === '”') c = '"';
+      flat += c;
+      map.push([n, i]);
+    }
+  }
+  const at = flat.indexOf(needle);
+  if (at < 0) return null;
+  const a = map[at];
+  const b = map[at + needle.length - 1];
+  if (!a || !b) return null;
+  const r = document.createRange();
+  r.setStart(a[0], a[1]);
+  r.setEnd(b[0], b[1] + 1);
+  return r;
 }

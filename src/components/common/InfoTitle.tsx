@@ -6,7 +6,7 @@ import { useId, useState, type ReactNode } from 'react';
 
 interface InfoTitleProps {
   /** Heading level; the box follows the heading as its next sibling. */
-  as?: 'h2' | 'h3';
+  as?: 'h2' | 'h3' | 'p';
   title: ReactNode;
   /** Screen-reader name of the button. Keep it short (`설명 보기`): it is read after the title, so the title need not be repeated. */
   label: string;

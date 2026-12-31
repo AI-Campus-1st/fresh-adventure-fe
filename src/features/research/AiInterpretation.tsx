@@ -86,9 +86,9 @@ export function InterpretationBody({ run }: { run: ReturnType<typeof useResearch
       ) : (
         <p className="rs-answer">{r.answer}</p>
       )}
-      <p className="small muted">공급 조건·매입 원가 확인과 최종 도입 결정은 MD가 직접 해요. 이 해석은 구매 권고가 아니에요.</p>
       <EvidenceTable evidence={r.evidence} scope={scope} />
       <Limitations items={r.limitations} />
+      <p className="small muted">이 해석은 구매 권고가 아니에요.</p>
     </div>
   );
 }

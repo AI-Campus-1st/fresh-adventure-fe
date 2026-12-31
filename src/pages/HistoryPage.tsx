@@ -5,12 +5,20 @@
 import { useState } from 'react';
 import { EmptyScene } from '../components/common/EmptyScene';
 import { PageHead } from '../components/common/PageHead';
+import { SearchPill } from '../components/common/SearchPill';
 import { toHash } from '../app/router';
 import { dateTimeText } from '../features/report/reportLogic';
 import type { Conversation } from '../layouts/conversations';
 import { useConversations } from '../layouts/useConversations';
 import '../features/intel/intel.css';
 import '../features/report/report.css';
+import '../features/records/records.css';
+import { readAllRecords, type ItemRecords } from '../features/records/reviewRecords';
+import { DecisionPill } from './ReviewsPage';
+import { pct } from '../features/review/labels';
+import { useApi } from '../hooks/useApi';
+import type { ItemsBody } from '../services/api/intelTypes';
+import { useLogin } from '../features/auth/login';
 
 /** Conversations whose question contains the search text (spaces ignored at the ends). */
 export function filterConvs(convs: Conversation[], q: string): Conversation[] {
@@ -18,21 +26,47 @@ export function filterConvs(convs: Conversation[], q: string): Conversation[] {
   return t ? convs.filter((c) => c.title.includes(t) || c.entries.some((e) => e.question?.includes(t))) : convs;
 }
 
-export function HistoryTable({ convs }: { convs: Conversation[] }) {
+/** 도입 검토 한 줄 (DESIGN v0.7.16 §14.6): `[도입 검토] 품목` + 최근 버전 결과, 대화와 섞어 최근 순. */
+function ReviewRow({ g, name }: { g: ItemRecords; name: string }) {
+  const r = g.versions[0];
+  if (!r) return null;
+  return (
+    <tr>
+      <td className="hist-conv">
+        <span className="rv-tag">도입 검토</span> <a href={toHash('reviews', r.id)}>{name}</a>
+        <div className="small">
+          최근 {r.version}차 <DecisionPill d={r.decision} /> · 마진율 {r.netMargin != null ? pct(r.netMargin) : '-'} ·{' '}
+          {r.beRate != null ? `손익분기 소진율 ${pct(r.beRate)}` : '다 팔아도 손해'}
+        </div>
+      </td>
+      <td className="num">검토 {g.versions.length}회</td>
+      <td className="nowrap">{r.at}</td>
+    </tr>
+  );
+}
+
+export function HistoryTable({ convs, reviews = [], nameOf = (id) => id }: { convs: Conversation[]; reviews?: ItemRecords[]; nameOf?: (id: string) => string }) {
+  type Row = { at: string; key: string; conv?: Conversation; rev?: ItemRecords };
+  const rows: Row[] = [
+    ...convs.map((c) => ({ at: c.updated, key: c.id, conv: c })),
+    ...reviews.map((g) => ({ at: g.versions[0]?.at ?? '', key: `rv-${g.itemId}`, rev: g })),
+  ].sort((a, b) => (reviews.length ? b.at.localeCompare(a.at) : 0));
   return (
     <div className="table-wrap">
       <table className="data-table" data-testid="history-list">
         <thead>
           <tr>
-            <th scope="col">대화</th>
+            <th scope="col">{reviews.length ? '기록' : '대화'}</th>
             <th scope="col" className="num">
-              리포트
+              {reviews.length ? '내용' : '리포트'}
             </th>
             <th scope="col">최근</th>
           </tr>
         </thead>
         <tbody>
-          {convs.map((c) => {
+          {rows.map(({ key, conv, rev }) => {
+            if (rev) return <ReviewRow key={key} g={rev} name={nameOf(rev.itemId)} />;
+            const c = conv as Conversation;
             const newest = c.entries[0];
             const drafts = c.entries.filter((e) => e.draft).length;
             return (
@@ -63,7 +97,11 @@ export function HistoryTable({ convs }: { convs: Conversation[] }) {
 export function HistoryPage() {
   const { convs, error } = useConversations('history');
   const [q, setQ] = useState('');
-  const head = <PageHead icon="spiral_notepad.png" title="기록" description="AI 소싱에서 시작한 대화와 그 대화에서 만든 리포트예요." />;
+  const loggedIn = useLogin();
+  const items = useApi<ItemsBody>('/items');
+  const nameOf = (id: string) => (items.state === 'ok' ? items.body.data.find((i) => i.item_id === id)?.item_name_ko : null) ?? id;
+  const reviews = loggedIn ? readAllRecords() : [];
+  const head = <PageHead icon="spiral_notepad.png" title="기록" description="AI 소싱에서 시작한 대화와 리포트, 도입 검토에서 저장한 기록이에요." />;
   if (convs === null) {
     return (
       <>
@@ -82,7 +120,7 @@ export function HistoryPage() {
       </>
     );
   }
-  if (convs.length === 0) {
+  if (convs.length === 0 && reviews.length === 0) {
     return (
       <>
         {head}
@@ -93,14 +131,16 @@ export function HistoryPage() {
     );
   }
   const shown = filterConvs(convs, q);
+  const shownRev = reviews.filter((g) => !q.trim() || nameOf(g.itemId).includes(q.trim()));
   return (
     <>
       {head}
-      <label className="hist-search">
-        <span className="sr-only">대화 검색</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="질문으로 찾기" />
-      </label>
-      {shown.length ? <HistoryTable convs={shown} /> : <p className="rs-msg">찾는 대화가 없어요.</p>}
+      <SearchPill value={q} onChange={setQ} label="기록 찾기" placeholder={reviews.length ? '질문이나 품목으로 찾기' : '질문으로 찾기'} />
+      {shown.length || shownRev.length ? (
+        <HistoryTable convs={shown} reviews={shownRev} nameOf={nameOf} />
+      ) : (
+        <p className="rs-msg">{reviews.length ? '찾는 기록이 없어요.' : '찾는 대화가 없어요.'}</p>
+      )}
     </>
   );
 }

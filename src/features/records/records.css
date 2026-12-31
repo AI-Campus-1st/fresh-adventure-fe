@@ -1,0 +1,55 @@
+/* 도입 검토 기록·받은 견적함 (목업). 상태 알약은 DESIGN v0.7.16 §14.6: 빨강·분홍 쓰지 않음. */
+.rv-tabs { display: flex; gap: 6px; margin: 0 0 14px; }
+.rv-tabs a, .rv-tabs button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; }
+.rv-tabs .on { background: var(--fill-green, #eef6d8); color: var(--ink); font-weight: 700; border-color: transparent; }
+.rv-tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--cream-50, #fbf6ec); color: var(--text-2); vertical-align: 1px; }
+.rv-pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; line-height: 18px; white-space: nowrap; }
+.rv-pill--adopt { background: #e6f2d6; color: #3d6b2a; }
+.rv-pill--hold { background: #ece4dc; color: #6b5547; }
+.rv-pill--drop { border: 1px dashed #b5aaa4; color: var(--text-2); }
+.rv-pill--wait { background: #fff3c4; color: #7a5b00; }
+.rv-crumb { font-size: 13px; color: var(--text-2); margin: 0 0 8px; }
+.rv-crumb a { color: inherit; }
+.rv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rv-head h1 { margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px; }
+.rv-ver { font-size: 16px; color: var(--text-2); font-weight: 600; }
+.rv-cream { background: var(--cream-50, #fbf6ec); border-radius: 20px; padding: 14px 18px; margin: 12px 0 16px; display: flex; flex-direction: column; gap: 6px; }
+.rv-cream p { margin: 0; white-space: pre-line; }
+.rv-dl { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.rv-dl div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.rv-dl dt { color: var(--text-2); white-space: nowrap; }
+.rv-dl dd { margin: 0; font-weight: 600; text-align: right; }
+.rv-other { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--text-2); margin-top: 14px; }
+.rv-in { min-width: 380px; }
+
+/* 12/31 혜인: 기록 상세 — 인텔 틀 */
+.rv-pill--adopt { background: #dcf6ec; color: #0f6b50; }
+.rv-dl--flat { max-width: 720px; gap: 0; }
+.rv-dl--flat div { padding: 11px 0; border-bottom: 1px solid var(--border); }
+.rv-dl--flat dd { text-align: right; }
+.rv-ns { color: var(--text-3, #8a817c) !important; font-weight: 500 !important; font-size: 14px !important; }
+.rv-kpis b.pos { color: #0f8a68; }
+.rv-kpis b.neg { color: #c62828; }
+.rv-memo { margin: 0; white-space: pre-line; font-size: 15px; }
+.rv-end { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); }
+.rv-end .rv-other { margin: 0; }
+.rv-sec + .rv-foot { margin-top: 28px; }
+/* 12/31 혜인: 기록 뒤에 들어온 견적 안내 한 줄 */
+.rv-newq { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: #ecfaf4; border: 1px solid #b8ecd9; font-size: 14px; color: #0f6b50; }
+.rv-newq b { color: #0f6b50; }
+
+/* 12/31 혜인: 받은 견적함 시연용 예시 회신 */
+.rv-demo { margin: 0 0 16px; padding: 12px 16px; border-left: 4px solid #a66cf2; background: #f6f0fe; color: var(--ink); font-size: 14px; line-height: 1.6; }
+.rv-pill--new { background: #dde9fe; color: #1f4fa8; }
+.rv-acts { display: flex; gap: 6px; justify-content: flex-end; }
+tr.rv-open > td { border-bottom-color: transparent; }
+.rv-mailrow > td { background: #fafafa; padding: 16px 20px 18px; }
+.rv-mail { position: relative; max-width: 720px; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; }
+.rv-mail__tag { position: absolute; top: 12px; right: 14px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #efe4fd; color: #6b3fb5; }
+.rv-mail dl { margin: 0 0 12px; display: grid; gap: 4px; font-size: 13px; }
+.rv-mail dl div { display: flex; gap: 12px; }
+.rv-mail dt { width: 56px; color: var(--text-2); }
+.rv-mail dd { margin: 0; color: var(--ink); }
+.rv-mail pre { margin: 0; padding-top: 12px; border-top: 1px solid var(--border); white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 1.7; color: var(--ink); }
+.rv-mailrow p { margin: 10px 0 0; }
+.rv-linkbtn { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: #1f4fa8; text-decoration: underline; cursor: pointer; }
