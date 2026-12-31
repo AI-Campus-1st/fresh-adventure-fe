@@ -256,7 +256,21 @@ export interface SupplierList {
   within_count: number | null;
   /** 로그인 전이면 true: 업체 수만 오고 `suppliers`는 비어 있어요(be #46). */
   locked?: boolean;
+  /** 구분별 업체 수 (be #46, 로그인 전에도 와요). */
+  type_counts?: Record<string, number>;
   suppliers: SupplierRow[];
+}
+
+/** 공급사 목록 출처 (DATA_SPEC 0.8 §4.7, fe #96 민지 12/31): 실제 데이터라 '예시 데이터'라고 적지 않아요. */
+export const SUPPLIER_SOURCE = 'aT 온라인도매시장 상품정보 · 2025-07-31~2026-07-31 등록분';
+/** 등록일에 해를 넣어요: 2025년 등록이 '9/24'로만 보이면 최근 등록처럼 읽혀요(fe #96 민지 4번). '2025.9.24' */
+export const listedDay = (d: string): string => `${d.slice(0, 4)}.${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
+/** 업체 수와 구분별 수: 로그인 전에는 목록이 비어 있어서 서버가 주는 수(`supplier_count`·`type_counts`)를 써요(fe #96 민지 1번). */
+export function supplierCounts(d: SupplierList | undefined): { count: number; byType: Array<[string, number]> } {
+  if (!d) return { count: 0, byType: [] };
+  const fromRows = d.suppliers.reduce<Record<string, number>>((a, r) => ((a[r.supplier_type] = (a[r.supplier_type] ?? 0) + 1), a), {});
+  const types = d.type_counts ?? fromRows;
+  return { count: d.supplier_count ?? d.suppliers.length, byType: Object.entries(types).filter(([, n]) => n > 0) };
 }
 
 export function useSuppliers(itemId: string, maxPrice: number | null) {
