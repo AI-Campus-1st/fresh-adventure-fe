@@ -11,7 +11,7 @@ import { groupConversations, entryHolds } from '../layouts/conversations';
 import type { ReportListResponse } from '../services/api/researchTypes';
 import '../features/favorites/favorites.css';
 
-export const FAV_EMPTY = '아직 즐겨찾기한 리포트가 없어요. 완성된 리포트 제목 옆의 빈 보석을 누르면 여기에 모여요.';
+export const FAV_EMPTY = '아직 즐겨찾기한 리포트가 없어요. 완성된 리포트 제목 옆의 빈 별을 누르면 여기에 모여요.';
 
 /** `대화 제목 › 리포트 n` for each favorite found in the list; missing ones fall back to the saved question. */
 export function favoriteNames(favs: Favorite[], list: ReportListResponse | null): Map<string, { conv: string; name: string | null }> {

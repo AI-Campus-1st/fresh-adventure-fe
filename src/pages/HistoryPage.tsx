@@ -9,7 +9,8 @@ import { PageHead } from '../components/common/PageHead';
 import { SearchPill } from '../components/common/SearchPill';
 import { toHash } from '../app/router';
 import { dateTimeText } from '../features/report/reportLogic';
-import type { Conversation } from '../layouts/conversations';
+import type { Conversation, ConvEntry } from '../layouts/conversations';
+import { GemButton } from '../features/favorites/GemButton';
 import { useConversations } from '../layouts/useConversations';
 import '../features/intel/intel.css';
 import '../features/report/report.css';
@@ -49,7 +50,23 @@ function ReviewRow({ g, name }: { g: ItemRecords; name: string }) {
   );
 }
 
-export function HistoryTable({ convs, reviews = [], nameOf = (id) => id }: { convs: Conversation[]; reviews?: ItemRecords[]; nameOf?: (id: string) => string }) {
+/** 별을 달 수 있는 줄: 완성된 리포트(초안·만드는 중·AI01 답변 제외, 대화 화면과 같은 규칙). */
+export const canStar = (e: ConvEntry | undefined): e is ConvEntry => !!e && e.done && !e.draft && !e.busy && e.name.startsWith('리포트');
+
+export function HistoryTable({
+  convs,
+  reviews = [],
+  nameOf = (id) => id,
+  isFav,
+  onFav,
+}: {
+  convs: Conversation[];
+  reviews?: ItemRecords[];
+  nameOf?: (id: string) => string;
+  /** 12/31 혜인: 각 대화의 최근 리포트 옆 별 (없으면 별을 안 보여요). */
+  isFav?: (id: string) => boolean;
+  onFav?: (e: ConvEntry, conv: Conversation) => boolean;
+}) {
   type Row = { at: string; key: string; conv?: Conversation; rev?: ItemRecords };
   const rows: Row[] = [
     ...convs.map((c) => ({ at: c.updated, key: c.id, conv: c })),
@@ -82,6 +99,9 @@ export function HistoryTable({ convs, reviews = [], nameOf = (id) => id }: { con
                       최근 {newest.draft ? '[초안] ' : ''}
                       {newest.name}
                       {newest.busy ? ' · 만드는 중' : ''}
+                      {isFav && onFav && canStar(newest) && (
+                        <GemButton className="hist-star" on={isFav(newest.id)} onToggle={() => onFav(newest, c)} />
+                      )}
                     </div>
                   )}
                 </td>
@@ -104,7 +124,7 @@ export function HistoryPage() {
   const favorites = useFavorites();
   const list = useApi<ReportListResponse>(favorites.list.length ? '/reports?limit=100' : null);
   const names = useMemo(() => favoriteNames(favorites.list, list.state === 'ok' ? list.body : null), [favorites.list, list]);
-  const head = <PageHead icon="spiral_notepad.png" title="리포트" description="AI 소싱에서 시작한 대화와 리포트예요. 보석을 눌러 즐겨찾기한 리포트가 맨 위에 와요." />;
+  const head = <PageHead icon="spiral_notepad.png" title="리포트" description="AI 소싱에서 시작한 대화와 리포트예요. 별을 눌러 즐겨찾기한 리포트가 맨 위에 와요." />;
   if (convs === null) {
     return (
       <>
@@ -155,7 +175,11 @@ export function HistoryPage() {
       <section className="rv-sec" aria-label="전체 대화">
         <h2 className="rv-sec__title">전체</h2>
         {shown.length ? (
-          <HistoryTable convs={shown} />
+          <HistoryTable
+            convs={shown}
+            isFav={favorites.has}
+            onFav={(e, c) => favorites.toggle({ research_id: e.id, title: e.name, question: c.title })}
+          />
         ) : (
           <p className="rs-msg">{t ? '찾는 대화가 없어요.' : '아직 대화가 없어요.'}</p>
         )}

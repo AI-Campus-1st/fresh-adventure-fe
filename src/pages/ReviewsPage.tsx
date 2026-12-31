@@ -285,7 +285,7 @@ export function ReviewsPage({ id }: { id: string | null }) {
         <PageHead
           icon="spiral_notepad.png"
           title="도입 검토 기록"
-          description="도입 검토 ⑤에서 저장한 결정이에요. 품목마다 최근 검토가 한 줄, 저장할 때의 값 그대로예요. 보석을 눌러 즐겨찾기한 품목이 맨 위에 와요."
+          description="도입 검토 ⑤에서 저장한 결정이에요. 품목마다 최근 검토가 한 줄, 저장할 때의 값 그대로예요. 별을 눌러 즐겨찾기한 품목이 맨 위에 와요."
         />
       )}
       {!loggedIn ? <LoginBox /> : one ? <RecordOne id={one} /> : <RecordList />}

@@ -60,7 +60,7 @@ export function findRecord(id: string): { group: ItemRecords; rec: RecordVersion
   return group && rec ? { group, rec } : null;
 }
 
-// ── 즐겨찾기 (리포트 보석과 같은 규칙, 이 브라우저에만, 계정마다 따로) ──
+// ── 즐겨찾기 (리포트 별과 같은 규칙, 이 브라우저에만, 계정마다 따로) ──
 const FAV = 'fa.review.fav';
 const FAV_EVT = 'fa-review-fav';
 function loadFav(): string[] {

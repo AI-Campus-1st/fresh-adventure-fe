@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { logIn, logOut } from '../../../src/features/auth/login';
-import { Gem, GemButton } from '../../../src/features/favorites/GemButton';
+import { Gem, GemButton, STAR_ON } from '../../../src/features/favorites/GemButton';
 import { loadFavorites, saveFavorites, toggleFavorite, type Favorite } from '../../../src/features/favorites/favorites';
 import { FAV_EMPTY, FavoriteRows, favoriteNames } from '../../../src/pages/FavoritesPage';
 import type { ReportListResponse, ReportSummary } from '../../../src/services/api/researchTypes';
@@ -53,9 +53,9 @@ describe('favorites store', () => {
 });
 
 describe('gem', () => {
-  it('is a dashed white gem before and the pink gem after', () => {
-    expect(renderToStaticMarkup(<Gem on={false} />)).toContain('stroke-dasharray="3.2 2.6"');
-    expect(renderToStaticMarkup(<Gem on />)).toContain('href="#fa-gem"');
+  it('is an empty star before and a yellow star after (12/31 보석→별)', () => {
+    expect(renderToStaticMarkup(<Gem on={false} />)).toContain('fill="#fff"');
+    expect(renderToStaticMarkup(<Gem on />)).toContain(`fill="${STAR_ON}"`);
     const off = renderToStaticMarkup(<GemButton on={false} onToggle={() => true} />);
     expect(off).toContain('aria-pressed="false"');
     expect(off).toContain('aria-label="즐겨찾기"');
@@ -92,6 +92,6 @@ describe('즐겨찾기 › 리포트 list', () => {
     expect(html).toMatch(/봄 과일<span class="fv-sep" aria-hidden="true">›<\/span>리포트 1/);
     expect(html).toContain('제목 r1 · 즐겨찾기');
     expect(html).toContain('aria-pressed="true"');
-    expect(FAV_EMPTY).toContain('빈 보석');
+    expect(FAV_EMPTY).toContain('빈 별');
   });
 });
