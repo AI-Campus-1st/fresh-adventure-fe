@@ -1,5 +1,6 @@
 // 시연·화면 사진용 `?seed=1`(주소에 붙였을 때만 실행): 둘러보기·화면 사진용 예시 데이터(도입 검토 기록·요청·견적)를 이 브라우저에 채워요. 업체 이름은 가짜 예시예요.
 // 결과 숫자는 지어내지 않고 서버 계산(POST /v1/simulations)으로 받아 넣어요.
+import { accountKey, refreshLogin } from '../features/auth/login';
 import { apiPost } from '../services/api/client';
 import type { SimulationBody } from '../services/api/simulationTypes';
 import type { Flow, Pick, Quote } from '../features/review/flow';
@@ -98,7 +99,9 @@ export async function seedIfAsked() {
     localStorage.setItem(`fa.review.target.${r.itemId}`, r.target);
   }
   for (const [id, list] of Object.entries(byItem)) localStorage.setItem(`fa.review.records.${id}`, JSON.stringify(list));
-  localStorage.setItem('fa.review.fav', JSON.stringify(['F01']));
+  // 즐겨찾기는 계정마다 따로라, 지금 로그인한 계정 칸에 넣어요(로그인 전이면 로그인 전 칸).
+  await refreshLogin();
+  localStorage.setItem(accountKey('fa.review.fav'), JSON.stringify(['F01']));
   const u = new URL(window.location.href);
   u.searchParams.delete('seed');
   window.history.replaceState(null, '', u.toString());

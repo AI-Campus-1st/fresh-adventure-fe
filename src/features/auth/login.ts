@@ -69,6 +69,12 @@ export function useAccount(): LoginState {
 }
 export const useLogin = () => useAccount().logged_in;
 
+/**
+ * 이 브라우저에 남기는 값을 계정마다 나눌 때 쓰는 저장 키예요(즐겨찾기, #202 한승님 요청 12/31).
+ * 로그인하면 `{base}:{login_id}`, 로그인 전이면 `base` 그대로예요(로그인 전에 남긴 것은 로그인한 계정으로 옮기지 않아요).
+ */
+export const accountKey = (base: string): string => (state.login_id ? `${base}:${state.login_id}` : base);
+
 /** `POST /v1/auth/login`. 틀리면 401 `invalid_credentials`, 너무 자주면 429 `rate_limited`(ApiError로 던져요). */
 export async function logIn(loginId: string, password: string): Promise<void> {
   apply((await apiPost<{ data: LoginState }>('/auth/login', { login_id: loginId.trim(), password })).data);

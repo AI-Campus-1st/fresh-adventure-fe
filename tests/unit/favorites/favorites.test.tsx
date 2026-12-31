@@ -1,7 +1,8 @@
 // 즐겨찾기 (DESIGN §6·§14.6, kept in the browser): toggling, the store, the gem, and the list names.
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { logIn, logOut } from '../../../src/features/auth/login';
 import { Gem, GemButton } from '../../../src/features/favorites/GemButton';
 import { loadFavorites, saveFavorites, toggleFavorite, type Favorite } from '../../../src/features/favorites/favorites';
 import { FAV_EMPTY, FavoriteRows, favoriteNames } from '../../../src/pages/FavoritesPage';
@@ -24,6 +25,30 @@ describe('favorites store', () => {
     expect(loadFavorites(store)).toEqual([fav('r1', 1)]);
     data.set('fa-favorites', '{oops');
     expect(loadFavorites(store)).toEqual([]);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps each account apart (fa-favorites:{login_id}), and the logged-out list apart too', async () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const state = (id: string | null) => ({ data: { logged_in: id !== null, login_id: id, display_name: id }, meta: {} });
+    const answer = (id: string | null) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(state(id)), { status: 200 })));
+
+    saveFavorites([fav('guest', 1)], store);
+    answer('demo');
+    await logIn('demo', 'pw');
+    expect(loadFavorites(store)).toEqual([]);
+    saveFavorites([fav('r1', 2)], store);
+    expect(data.has('fa-favorites:demo')).toBe(true);
+
+    answer('mina');
+    await logIn('mina', 'pw');
+    expect(loadFavorites(store)).toEqual([]);
+
+    answer(null);
+    await logOut();
+    expect(loadFavorites(store)).toEqual([fav('guest', 1)]);
   });
 });
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Flow, Pick, Quote } from '../review/flow';
 import { loadRecords, type SavedRecord } from '../review/RecordStep';
+import { accountKey, useAccount } from '../auth/login';
 
 export const DECISION_LABEL: Record<SavedRecord['decision'], string> = { adopt: '도입', hold: '보류', drop: '포기' };
 
@@ -59,12 +60,12 @@ export function findRecord(id: string): { group: ItemRecords; rec: RecordVersion
   return group && rec ? { group, rec } : null;
 }
 
-// ── 즐겨찾기 (리포트 보석과 같은 규칙, 이 브라우저에만) ──
+// ── 즐겨찾기 (리포트 보석과 같은 규칙, 이 브라우저에만, 계정마다 따로) ──
 const FAV = 'fa.review.fav';
 const FAV_EVT = 'fa-review-fav';
 function loadFav(): string[] {
   try {
-    return JSON.parse(localStorage.getItem(FAV) ?? '[]') as string[];
+    return JSON.parse(localStorage.getItem(accountKey(FAV)) ?? '[]') as string[];
   } catch {
     return [];
   }
@@ -72,6 +73,8 @@ function loadFav(): string[] {
 /** 즐겨찾기는 품목 단위예요(기록 한 줄 = 품목 하나). */
 export function useReviewFavs() {
   const [list, setList] = useState<string[]>(loadFav);
+  const loginId = useAccount().login_id;
+  useEffect(() => setList(loadFav()), [loginId]); // 계정마다 따로(로그인하면 `fa.review.fav:{login_id}`)
   useEffect(() => {
     const on = () => setList(loadFav());
     window.addEventListener(FAV_EVT, on);
@@ -82,7 +85,7 @@ export function useReviewFavs() {
     const added = !cur.includes(itemId);
     const next = added ? [itemId, ...cur] : cur.filter((x) => x !== itemId);
     try {
-      localStorage.setItem(FAV, JSON.stringify(next));
+      localStorage.setItem(accountKey(FAV), JSON.stringify(next));
     } catch {
       /* storage blocked */
     }

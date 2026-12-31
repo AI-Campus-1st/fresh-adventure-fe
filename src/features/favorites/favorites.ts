@@ -2,6 +2,7 @@
 // prototype-v2, until the backend has a favorites API. Completed reports only (no drafts). Each entry keeps the report
 // title and question so the list can show something even when the record is no longer in GET /v1/reports.
 import { useCallback, useEffect, useState } from 'react';
+import { accountKey, useAccount } from '../auth/login';
 
 export interface Favorite {
   research_id: string;
@@ -25,18 +26,19 @@ function local(): Store | null {
   }
 }
 
-export function loadFavorites(store: Store | null = local()): Favorite[] {
+/** 계정마다 따로 남겨요: 로그인하면 `fa-favorites:{login_id}`, 로그인 전이면 `fa-favorites`. */
+export function loadFavorites(store: Store | null = local(), key = accountKey(KEY)): Favorite[] {
   try {
-    const v = JSON.parse(store?.getItem(KEY) ?? '[]') as unknown;
+    const v = JSON.parse(store?.getItem(key) ?? '[]') as unknown;
     return Array.isArray(v) ? (v as Favorite[]).filter((f) => f && typeof f.research_id === 'string') : [];
   } catch {
     return [];
   }
 }
 
-export function saveFavorites(list: Favorite[], store: Store | null = local()) {
+export function saveFavorites(list: Favorite[], store: Store | null = local(), key = accountKey(KEY)) {
   try {
-    store?.setItem(KEY, JSON.stringify(list));
+    store?.setItem(key, JSON.stringify(list));
   } catch {
     // Storage unavailable: the change lasts until the page is left.
   }
@@ -52,6 +54,8 @@ export function toggleFavorite(list: Favorite[], fav: Omit<Favorite, 'at'>, now 
 /** The favorites, shared by every screen in the tab (and other tabs through the storage event). */
 export function useFavorites() {
   const [list, setList] = useState<Favorite[]>(() => loadFavorites());
+  const loginId = useAccount().login_id;
+  useEffect(() => setList(loadFavorites()), [loginId]); // 로그인·로그아웃하면 그 계정의 목록으로
   useEffect(() => {
     const sync = () => setList(loadFavorites());
     window.addEventListener(EVENT, sync);
