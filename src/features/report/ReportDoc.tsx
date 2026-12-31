@@ -19,7 +19,7 @@ import type {
   ReportSectionKey,
   ResearchData,
 } from '../../services/api/researchTypes';
-import { isoWeekText } from '../../components/charts/adapters';
+import { dataYear, isoWeekText } from '../../components/charts/adapters';
 import { GRADE_HIDDEN, GRADE_MEANING, GradeBadge, INPUT_NAME, gradeView, pctText, valueText } from '../intel/GradeSection';
 import { EvidenceTable, NOT_ADVICE, NOT_VALIDATED, Refs, evidenceNumbers, type EvidenceStatusCell } from '../research/ResearchView';
 import { ReportBands } from './ReportBands';
@@ -256,7 +256,7 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
               ))}
             </ul>
           )}
-          {sec.source === 'ai' && <Paragraphs sec={sec} no={no} scope={scope} />}
+          {sec.source === 'ai' && <Paragraphs sec={sec} no={no} scope={scope} year={dataYear(data)} />}
           {sec.key === 'summary' && <p className="small muted">{NOT_ADVICE}</p>}
           {sec.key === 'comparison' && <ComparisonLine itemIds={sec.item_ids} items={items} />}
           {sec.key === 'items' && <ItemLinks itemIds={sec.item_ids} name={name} />}
@@ -283,13 +283,13 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
   );
 }
 
-function Paragraphs({ sec, no, scope }: { sec: ReportSection; no: Map<string, number>; scope: string }) {
+function Paragraphs({ sec, no, scope, year }: { sec: ReportSection; no: Map<string, number>; scope: string; year?: number }) {
   if (!sec.paragraphs.length) return sec.key === 'risks' ? null : <p className="small muted">이 구역에 쓴 내용이 없어요.</p>;
   return (
     <>
       {sec.paragraphs.map((p, j) => (
         <p key={j} className="rp-para">
-          {isoWeekText(p.text)}
+          {isoWeekText(p.text, year)}
           <Refs ids={p.evidence_ids} no={no} scope={scope} />
         </p>
       ))}

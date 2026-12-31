@@ -7,8 +7,8 @@
 // reason (`display_reason`) takes the badge's place and the per-input table stays (DESIGN v0.7.14 §2.5).
 // v0.7.14 (fe #84): the C6 radar sits beside the per-input table (above it at 900px and below), at every V4 stage.
 import { useMemo } from 'react';
-import { GradeRadar } from '../../components/charts';
-import { radarGuide } from '../../components/charts/adapters';
+import { GradeRadar, type EvidenceResponse } from '../../components/charts';
+import { axisMarks, evidenceRowOf, radarGuide, RADAR_MARK_LABEL } from '../../components/charts/adapters';
 import { InfoTitle } from '../../components/common/InfoTitle';
 import type { Loaded } from '../../hooks/useApi';
 import type { GradeBody, GradeCohort, GradeComponent, GradeDirection, GradeLevel } from '../../services/api/gradeTypes';
@@ -119,6 +119,7 @@ export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; ev
   const g = grade.body.data;
   const notes = grade.body.meta.notes;
   const view = gradeView(g.cohort);
+  const mk01Row = evidence.state === 'ok' ? evidenceRowOf(evidence.body as unknown as EvidenceResponse, 'mk01_rel') : undefined;
   const level = g.status === 'available' && g.grade ? g.grade : null;
 
   return (
@@ -178,7 +179,20 @@ export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; ev
                 </td>
                 <td>{DIRECTION_TEXT[c.direction]}</td>
                 <td>{c.percentile === null ? '-' : pctText(c.percentile)}</td>
-                <td>{c.evidence_status ? EVIDENCE_LABEL[c.evidence_status] : '-'}</td>
+                <td>
+                  {c.evidence_status ? EVIDENCE_LABEL[c.evidence_status] : '-'}
+                  {/* 레이더에 툴팁이 없어서 '근거 일부'·'주의'의 서버 이유를 여기 한 줄로 (민지 리뷰 12/31 01:44 2번) */}
+                  {(() => {
+                    const m = axisMarks(g.flags, c.input_id, mk01Row);
+                    return m.marks.length ? (
+                      <div className="small muted">
+                        {m.marks.map((k) => RADAR_MARK_LABEL[k]).join(' · ')}
+                        {/* MK01 주의 이유(rel_caution)는 이 화면에 보이지 않기로 했어요(main #119 D2): 표시만 */}
+                        {c.input_id !== 'mk01_rel' && m.markReasons.length ? `: ${m.markReasons.join(' ')}` : ''}
+                      </div>
+                    ) : null;
+                  })()}
+                </td>
                 <td>{c.source ?? '-'}</td>
                 <td>{c.period ? period(c.period.from, c.period.to) : '-'}</td>
               </tr>

@@ -219,7 +219,13 @@ export function TargetStep({ itemId, itemName, draft, update, promo, setPromo, t
                     u={u}
                     sub={
                       p.market?.status === 'available'
-                        ? `최근 24개월 중 ${p.market.months_lower}개월은 도매가가 이보다 낮았어요 (KAMIS 값 있는 ${p.market.months_with_price}개월 기준)`
+                        ? // 선진 리뷰 12/31 01:45 2번: 서버 notes `kamis_history` 문장을 비교 줄 바로 아래에(main #194 민지 부탁).
+                          [
+                            `최근 24개월 중 ${p.market.months_lower}개월은 도매가가 이보다 낮았어요 (KAMIS 값 있는 ${p.market.months_with_price}개월 기준).`,
+                            p.notes?.find((n) => n.key === 'kamis_history')?.text,
+                          ]
+                            .filter(Boolean)
+                            .join(' ')
                         : null
                     }
                   />
@@ -227,7 +233,7 @@ export function TargetStep({ itemId, itemName, draft, update, promo, setPromo, t
                     <Tile
                       green
                       title={`행사가 ${num(p.promo.selling_price)}원 · 목표 마진 ${tm}%로 팔 때`}
-                      info={FORMULA}
+                      info={PROMO_FORMULA}
                       plan={p.promo}
                       u={u}
                       sub={p.promo_gap === null ? null : `정가 때보다 ${num(p.promo_gap)}원 낮아요`}
@@ -292,6 +298,9 @@ function Num({
 
 // 12/31 혜인: 공식 설명은 ⓘ 안으로
 const FORMULA = '목표 원가 = 판매가 × (1 − 수수료 − 목표 마진) − 배송·포장비 − 고정비 ÷ 물량. 넣은 값으로 서버가 계산해요.';
+// 선진 리뷰 12/31 01:45 3번: 행사 광고비도 물량으로 나눠 빼요(BUSINESS_ANALYTICS v0.20 §5.2.1).
+const PROMO_FORMULA =
+  '행사 목표 원가 = 행사가 × (1 − 수수료 − 목표 마진) − 배송·포장비 − (고정비 + 행사 광고비) ÷ 물량. 넣은 값으로 서버가 계산해요.';
 
 function Tile({ title, plan, u, green = false, sub = null, info }: { title: string; plan: TargetPlanPrice; u: string; green?: boolean; sub?: string | null; info?: string }) {
   return (

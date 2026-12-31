@@ -142,14 +142,21 @@ export interface SimAsk {
  * `SHIP_EXTRA_NOTE`를 붙여요 (fe #94 리뷰, 선진 1번: 12,000원/kg + 상자당 배송비 별도가 '충족'으로 보였어요).
  */
 /**
- * 가격 조건에 배송비가 별도인지. 조건을 마디로 나눠(쉼표·빗금·가운뎃점·줄바꿈, 숫자 속 쉼표 '3,000'은 빼고)
- * 배송비 말과 별도·미포함이 같은 마디에 있을 때만 참이에요: '배송비 상자당 3,000원 별도'는 참, '배송비 포함 / 부가세 별도'는 거짓(민지 리뷰 12/31 01:24).
+ * 가격 조건에 배송비가 별도인지(fe #94 민지 01:24·선진 01:45 리뷰). 배송비 말마다 **그 뒤에 처음 나오는** 상태 말을 봐요:
+ * 별도·미포함·불포함·착불이면 별도, 포함이면 아님. 상태 말이 없으면 애매하니 별도로 봐요(마진에 넣지 않았다고 알리는 쪽이 안전).
+ * '배송비·포장비 별도', '배송비/포장비 별도', '배송비, 부가세 별도', '택배비 착불', '배송비 상자당 3,000원 별도' → 별도.
+ * '배송비 포함 / 부가세 별도', '부가세 별도, 배송비 포함' → 아님.
  */
-export const shipExtra = (terms?: string | null): boolean =>
-  !!terms &&
-  terms
-    .split(/(?<!\d),|,(?!\d)|[/·;\n]/)
-    .some((part) => /배송비|택배비|운임|운송비/.test(part) && /별도|미포함|불포함/.test(part));
+const SHIP_WORD = /배송비|택배비|운임|운송비|물류비/g;
+const SHIP_STATE = /미포함|불포함|포함|별도|착불/;
+export const shipExtra = (terms?: string | null): boolean => {
+  if (!terms) return false;
+  for (const m of terms.matchAll(SHIP_WORD)) {
+    const st = terms.slice((m.index ?? 0) + m[0].length).match(SHIP_STATE)?.[0];
+    if (st !== '포함') return true;
+  }
+  return false;
+};
 export const SHIP_EXTRA_NOTE = '배송비 별도 · 마진에 미반영';
 
 /** 공급사 계산 결과. `sims`에는 지금 조건으로 받은 답만 있어요. */

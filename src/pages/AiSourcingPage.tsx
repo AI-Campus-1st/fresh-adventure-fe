@@ -5,7 +5,7 @@
 // `mode: "draft"`, be #35) and the screen moves to the report page, which shows `탐험 중`, the outline (구성안) and
 // `리포트 생성하기` (DESIGN §13.2·§14.6; 12/23 혜인 decision). The AI01 answer thread under the box is no longer used here.
 import { TodoZone } from '../features/briefing/TodoZone';
-import { plan, seasonAnswer, SEND_LABEL, type Ctx, type Sig } from '../features/ask/askPlan';
+import { josa, plan, seasonAnswer, SEND_LABEL, type Ctx, type Sig } from '../features/ask/askPlan';
 import { useApi } from '../hooks/useApi';
 import type { ItemsBody } from '../services/api/intelTypes';
 import { HOME_RESET, runPlan, useAsk } from '../features/ask/askState';
@@ -40,8 +40,16 @@ function Paws() {
 }
 
 /** 브리핑 기준 질문의 짧은 답. 목업: be 질문 모드에 기준이 아직 없어(#202 §3 'be 작업 담당 미정') 정해진 문장에 이번 주 카드 품목만 넣어요. */
-function critAnswer(sig: Sig, b: BriefingData | null): string {
+export function critAnswer(sig: Sig, b: BriefingData | null, list = false): string {
   const names = (k: Sig) => (b ? b[k].items.map((i) => i.item_name_ko).join('·') : '');
+  // '요즘 뜨는 품목'처럼 품목을 물으면 이번 주 카드 품목부터, 고른 기준은 한 줄로(12/31 혜인). 카드에 있는 품목만 말하고 순위를 만들지 않아요.
+  if (list) {
+    const n = names(sig);
+    const head = n ? `이번 주 '${SIGNAL_TITLE[sig]}' 카드에 든 품목은 ${josa(n, '이에요', '예요')}.` : `이번 주 '${SIGNAL_TITLE[sig]}' 카드는 비어 있어요.`;
+    if (sig === 'interest_surge') return `${head} 다른 품목 대비 관심의 최근 2주 평균이 직전 12주 평균보다 1.6배 이상 오른 품목이에요. 관심은 판매량이 아니에요.`;
+    if (sig === 'growth_with_interest') return `${head} 도매 거래량 성장률과 다른 품목 대비 관심이 모두 0보다 큰 품목을 관심 높은 순으로 최대 3개 골랐어요. 거래는 공영도매시장만 본 값이고, 관심은 판매량이 아니에요.`;
+    return `${head} 예년에 관심이 오르기 시작한 주가 앞으로 1~12주 안에 있는 품목이에요. 관심은 판매량이 아니에요.`;
+  }
   if (sig === 'interest_surge')
     return `관심 급상승은 품목마다 다른 품목 대비 관심의 최근 2주 평균을 직전 12주 평균과 비교해서, 1.6배 이상 오른 품목을 골라요. ${names(sig) ? `이번 주에는 ${names(sig)}이(가) 들어왔어요.` : '이번 주에는 1.6배를 넘은 품목이 없어서 카드가 비어 있어요.'} 관심은 판매량이 아니에요.`;
   if (sig === 'upcoming_season')
@@ -124,7 +132,7 @@ function AiSourcingHome() {
       </div>
       {/* 답은 질문 칸 위에 (12/31). 대화처럼: 내 질문은 오른쪽 말풍선, AI 답은 왼쪽에 AI 표시·생각 중 점·글이 써지는 효과. */}
       {ask.crit && (
-        <AiChat key={ask.critQ} q={ask.critQ} text={critAnswer(ask.crit, briefing)} more={{ label: 'AI 리포트로 더 알아보기 →', onClick: () => send(ask.critQ) }} />
+        <AiChat key={ask.critQ} q={ask.critQ} text={critAnswer(ask.crit, briefing, ask.critList)} more={{ label: 'AI 리포트로 더 알아보기 →', onClick: () => send(ask.critQ) }} />
       )}
       {/* 계절·달 질문(12/31): 리포트 대신 서버 출하 시기로 짧게. 숫자를 만들지 않고 품목을 고르지 않아요. */}
       {ask.season && items.state === 'ok' && (

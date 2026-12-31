@@ -83,6 +83,14 @@ describe('소싱 등급 구역', () => {
     expect(html(body())).not.toContain('저검색량');
   });
 
+  it("puts the radar marks' reasons under 근거, since the 4-1 radar has no tooltip (민지 리뷰 12/31 2번)", () => {
+    const b = body({ flags: [{ input_id: 'bs01', kind: 'caution', reason: '거래량이 적은 주가 많아요' }, { input_id: 'mk01_rel', kind: 'partial_evidence', reason: '지표 주의 표시: 저검색량' }] } as never);
+    const h = html(b);
+    expect(h).toContain('주의: 거래량이 적은 주가 많아요');
+    expect(h).toMatch(/>근거 일부<\/div>/);
+    expect(h).not.toContain('저검색량');
+  });
+
   it('shows N/A with the backend reason, not as a low grade', () => {
     const h = html(body({ status: 'na', grade: null, score: null, na_reason: '도매시장 거래 성장률 값이 없어요' }));
     expect(h).toContain('grade grade-NA');

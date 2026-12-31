@@ -35,6 +35,8 @@ interface Parsed {
   notes: string[];
   explore: boolean;
   criteria: Sig | null;
+  /** '요즘 뜨는 품목'·'거래량 늘어난 채소'처럼 브리핑 카드가 답하는 질문(12/31 혜인): 그 카드를 펼치고 카드 품목을 말로 설명해요. */
+  trend: Sig | null;
   /** 계절·달 질문(여름, 7월 등): 묻는 달과 화면에 쓸 이름. 품목 이름이 없을 때 출하 시기로 짧게 답해요(12/31). */
   months: { months: number[]; label: string; group: 'Fruit' | 'Vegetable' | null } | null;
 }
@@ -120,8 +122,17 @@ export function parse(text: string, now?: string | null): Parsed {
         ? 'growth_with_interest'
         : null;
   const criteria = sig && /기준|어떻게 (골라|뽑|정해)|왜 (비어|비었|없|안 나)/.test(text) ? sig : null;
+  // 품목 이름도 달도 없을 때만: '5월부터 관심이 오르는'처럼 달이 있으면 이번 주 카드가 답할 수 없어 리포트로 가요.
+  const trend: Sig | null =
+    ids.length || askedMonths(text, now)
+      ? null
+      : /뜨는|뜬 품목|인기|관심(이|도)?\s*(늘|오른|오르|올라|많이|높|급)/.test(text)
+        ? 'interest_surge'
+        : /거래(량)?(이|가)?\s*(늘|성장|오른|오르|올라)/.test(text)
+          ? 'growth_with_interest'
+          : null;
   const explore = ids.length === 0 && /과일|채소|품목|뭐|무엇|어떤|팔면|팔까|다음 달|요즘/.test(text);
-  return { ids, focus, intent, hard, notes, explore, criteria, months: askedMonths(text, now) };
+  return { ids, focus, intent, hard, notes, explore, criteria, trend, months: askedMonths(text, now) };
 }
 
 export interface Ctx {
@@ -142,7 +153,7 @@ export type Plan =
   | { kind: 'go'; ids: string[]; focus: Focus | null; keepAsk?: boolean; back?: boolean; hard?: boolean; notes?: string[]; msg?: string | null; preview: string }
   | { kind: 'askOne'; ids: string[]; preview: string }
   | { kind: 'stayOne'; preview: string }
-  | { kind: 'criteria'; sig: Sig; preview: string }
+  | { kind: 'criteria'; sig: Sig; preview: string; list?: boolean }
   | { kind: 'report'; ids: string[]; preview: string }
   | { kind: 'season'; months: number[]; label: string; group: 'Fruit' | 'Vegetable' | null; preview: string }
   | { kind: 'quote'; id: string; why: string; preview: string }
@@ -176,6 +187,14 @@ export function plan(text: string, s: Ctx): Plan {
       kind: 'criteria',
       sig: p.criteria,
       preview: `→ AI가 짧게 답해요 (리포트 아님, 15초쯤) · 브리핑 '${SIG_TITLE[p.criteria]}' 카드 기준도 같이 펼쳐요 · 기록에 남아요`,
+    };
+  // 브리핑 카드가 답하는 질문은 리포트 대신 그 카드를 펼치고 카드 품목을 말로 설명해요(12/31 혜인). '정리해 줘'면 리포트.
+  if (p.trend && p.intent !== 'report')
+    return {
+      kind: 'criteria',
+      sig: p.trend,
+      list: true,
+      preview: `→ 브리핑 '${SIG_TITLE[p.trend]}' 카드를 펼치고, 이번 주 카드 품목을 짧게 설명해요 (리포트 아님)`,
     };
   // 품목 없이 계절·달만 물으면 리포트 대신 출하 시기로 짧게 답해요(12/31 혜인). '정리해 줘'처럼 리포트를 바라면 리포트.
   // 가격·관심·거래량을 묻는 달 질문('7월 가격이 많이 오른 품목은?')은 출하 시기로 답하지 않고 리포트로(민지 리뷰 12/31 10:00 2번).

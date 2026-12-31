@@ -15,12 +15,14 @@ export interface AskState {
   msg: string | null;
   askOne: boolean;
   crit: Sig | null;
+  /** 카드 품목부터 말해요('요즘 뜨는 품목'): 기준만 묻는 질문은 false. */
+  critList: boolean;
   critQ: string;
   quoteWhy: string | null;
   /** 계절·달 질문의 짧은 답(12/31): 묻는 달과 이름. 질문 글은 critQ에 둬요. */
   season: { months: number[]; label: string; group: 'Fruit' | 'Vegetable' | null } | null;
 }
-const EMPTY: AskState = { askQ: '', focus: null, back: false, hard: false, notes: [], msg: null, askOne: false, crit: null, critQ: '', quoteWhy: null, season: null };
+const EMPTY: AskState = { askQ: '', focus: null, back: false, hard: false, notes: [], msg: null, askOne: false, crit: null, critList: false, critQ: '', quoteWhy: null, season: null };
 const KEY = 'fa.ask';
 const EVT = 'fa-ask';
 
@@ -88,7 +90,7 @@ export function runPlan(p: Plan, text: string, ctx: Ctx, startReport: (q: string
       setAsk({ askOne: false }, false);
       return;
     case 'criteria':
-      setAsk({ crit: p.sig, critQ: text });
+      setAsk({ crit: p.sig, critList: !!p.list, critQ: text });
       window.location.hash = toHash('ai');
       return;
     case 'report':

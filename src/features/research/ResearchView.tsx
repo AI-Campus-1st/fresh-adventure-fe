@@ -3,7 +3,7 @@
 // (답변·후보·근거·한계) → memo revision, a new answer in the same thread. The draft/outline step comes with AI02 (12/23).
 // Each answer carries "AI 응답 · 검증 전"; candidates link to Product Intelligence; the analytical APIs the AI read are
 // gathered in one table (근거 자료·출처); limits are `주의` rows. Text and values are shown as the backend returns them.
-import { isoWeekText } from '../../components/charts/adapters';
+import { dataYear, isoWeekText } from '../../components/charts/adapters';
 import { useId, useState, type ReactNode } from 'react';
 import { toHash } from '../../app/router';
 import { DigLoader } from '../../components/common/DigLoader';
@@ -284,7 +284,7 @@ export function Answer({ data, afterCandidates, status, evidenceFooter }: Answer
   return (
     <>
       {!r.validated ? <p className="rs-note">{NOT_VALIDATED}{r.fallback_reason ? ` (${r.fallback_reason})` : ''}</p> : null}
-      <p className="rs-answer">{isoWeekText(r.answer ?? '')}</p>
+      <p className="rs-answer">{isoWeekText(r.answer ?? '', dataYear(data))}</p>
       {r.outcome === 'answered' && !r.candidates.length ? (
         <section className="rs-block">
           <h3>살펴볼 후보</h3>
