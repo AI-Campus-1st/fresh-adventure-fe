@@ -5,6 +5,7 @@ import { InfoTitle } from '../../components/common/InfoTitle';
 import type { NoteKey, Scenario, Simulation, UnitBreakdown } from '../../services/api/simulationTypes';
 import { num, pct, unitWord, won, wonMan } from './labels';
 import { ResultMole } from './ReviewMole';
+import { SHIP_EXTRA_NOTE } from './flow';
 
 const note = (s: Simulation, key: NoteKey) => s.notes.find((n) => n.key === key)?.text ?? null;
 const numVal = (v: number | string | null) => (typeof v === 'number' ? v : null);
@@ -80,7 +81,35 @@ export function SimResult({ sim, promo = false, hideKpis = false }: { sim: Simul
  * 핵심 지표 4칸 (마진율·투자 수익률·손익분기 물량·소진율). 12/31 혜인: 계산 화면에서는 남는 돈 바로 아래로 올리고,
  * 정의 문장(SimFoot)은 제목 옆 ⓘ에 접어요. `withHead`가 없으면 예전처럼 칸만.
  */
-export function SimKpis({ sim, withHead = false }: { sim: Simulation; withHead?: boolean }) {
+/** 12/31 멘토 테스트: 목표 마진을 바꿔도 위쪽 마진율이 그대로라 고장처럼 보였어요. 마진율은 지금 매입가의 실제 결과라 그대로가
+ *  맞고, 목표와 견줘 `목표 n% 충족/미달`을 붙여요(③·⑤와 같은 말). 판단은 서버 값 `target_margin.purchase_price_gap`(매입가 − 목표 원가)의 부호.
+ *  고른 공급사 견적이 배송비 별도면 서버 마진에 그 배송비가 없어서, ③·⑤처럼 판단을 빼고 `SHIP_EXTRA_NOTE`를 보여요 (fe #94 리뷰, 선진 1번·6번). */
+export function targetVerdict(
+  sim: Pick<Simulation, 'target_margin'>,
+  target: string | undefined,
+  extraShip = false,
+): { tone: 'ok' | 'short' | 'muted'; text: string } | null {
+  const t = target?.trim();
+  if (extraShip) return { tone: 'muted', text: SHIP_EXTRA_NOTE };
+  const gap = sim.target_margin?.purchase_price_gap;
+  if (!t || gap === null || gap === undefined) return null;
+  return gap <= 0 ? { tone: 'ok', text: `목표 ${t}% 충족` } : { tone: 'short', text: `목표 ${t}% 미달` };
+}
+
+export function SimKpis({
+  sim,
+  withHead = false,
+  target,
+  extraShip = false,
+}: {
+  sim: Simulation;
+  withHead?: boolean;
+  /** 목표 마진(%) 입력값 */
+  target?: string;
+  /** 고른 공급사 견적이 배송비 별도인지 */
+  extraShip?: boolean;
+}) {
+  const verdict = targetVerdict(sim, target, extraShip);
   const loss = (sim.profit ?? 0) < 0;
   const u = unitWord(sim.base_unit);
   const beQty = sim.break_even_qty;
@@ -100,12 +129,19 @@ export function SimKpis({ sim, withHead = false }: { sim: Simulation; withHead?:
           info={
             <>
               {note(sim, 'margin') ?? '고정비 반영 전'} {sim.margin_pct === null ? '-' : pct(sim.margin_pct)}
+              <br />
+              지금 매입가로 계산한 실제 결과예요. 목표 마진은 아래 목표 원가에 쓰여요.
             </>
           }
         />
         <b className={(sim.net_margin_pct ?? 0) < 0 ? 'neg' : undefined}>
           {sim.net_margin_pct === null ? '-' : pct(sim.net_margin_pct)}
         </b>
+        {verdict && (
+          <small className={`sim-kpi__goal is-${verdict.tone}`} data-testid="margin-goal">
+            {verdict.text}
+          </small>
+        )}
       </div>
       <Kpi label="투자 수익률" value={sim.roi_pct === null ? '-' : pct(sim.roi_pct)} neg={loss} />
       <Kpi label="손익분기 물량" value={beQty === null ? '-' : `${num(beQty)}${u}`} sub={beQty === null ? '다 팔아도 손해예요' : null} />

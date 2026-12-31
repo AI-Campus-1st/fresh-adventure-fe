@@ -18,7 +18,7 @@ import { SuppliersStep } from '../features/review/SuppliersStep';
 import { CompareStep } from '../features/review/CompareStep';
 import { RequestStep } from '../features/review/RequestStep';
 import { RecheckStep, RecordStep } from '../features/review/RecordStep';
-import { priceOf, useFlow } from '../features/review/flow';
+import { priceOf, shipExtra, useFlow } from '../features/review/flow';
 import { num, unitWord, won } from '../features/review/labels';
 import { josa } from '../features/briefing/format';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -61,6 +61,7 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
   const [detailId, detailPrice] = (flow.detail ?? '').split('@');
   const detailPick = flow.picks.find((p) => p.id === detailId) ?? null;
   const detailValue = detailPick ? (detailPrice ? Number(detailPrice) : priceOf(detailPick, flow)) : null;
+  const detailShipExtra = step === 'detail' && detailPick ? shipExtra(flow.quotes[detailPick.id]?.terms) : false;
   // 수박(F02)은 개로 팔아요 (fe #94 리뷰, 민지 6번). 계산이 오면 서버 base_unit, 그 전에는 품목으로.
   const detailUnit = unitWord(sim?.base_unit ?? last?.base_unit ?? (itemId === 'F02' ? 'count' : 'kg'));
   useEffect(() => {
@@ -226,7 +227,7 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
             )}
           </div>
           {/* 12/31 혜인: 남는 돈 → 핵심 지표 4칸 → 목표 원가 → 그래프 순서 */}
-          {ready && sim && sim.revenue !== null && sim.profit !== null && <SimKpis sim={sim} withHead />}
+          {ready && sim && sim.revenue !== null && sim.profit !== null && <SimKpis sim={sim} withHead target={target} extraShip={detailShipExtra} />}
           {sim && <TargetCost sim={sim} promo={basis === 'promo'} />}
           {ready && sim && <SimResult sim={sim} promo={basis === 'promo'} hideKpis />}
           {ready && sim && <KamisHistoryStrip sim={sim} />}
