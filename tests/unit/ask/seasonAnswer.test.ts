@@ -31,8 +31,8 @@ describe('계절·달 질문', () => {
     expect(a.ids).toEqual(['F02', 'F07']);
     expect(a.text).toContain('수박(출하 5~7월) · 복숭아(출하 7~9월)');
     expect(a.text).toContain('소싱 추천이 아니에요');
-    expect(a.text).toContain('연중 출하 품목 1개');
-    expect(a.text).toContain('출하 시기 정보가 없는 품목 1개');
+    expect(a.text).toContain('연중 출하되는 품목은 배추예요.');
+    expect(a.text).toContain('고추는 출하 시기 정보가 없어요.');
     expect(seasonAnswer(ITEMS, [1], '1월').ids).toEqual(['F01']);
   });
   it("reads '지금 출하 중인' as the month of this briefing week, only when the week is known (12/31 브리핑 칩)", () => {
@@ -44,5 +44,28 @@ describe('계절·달 질문', () => {
   it('keeps only fruit or vegetables when asked', () => {
     expect(seasonAnswer(ITEMS, [6, 7, 8], '여름(6~8월)', 'Vegetable').ids).toEqual([]);
     expect(seasonAnswer(ITEMS, [6, 7, 8], '여름(6~8월)', 'Fruit').text).toContain('출하되는 과일은');
+  });
+
+  // 민지 리뷰 12/31 10:00
+  it('1. names year-round and no-data vegetables instead of saying there are none', () => {
+    const t = seasonAnswer(ITEMS, [6, 7, 8], '여름(6~8월)', 'Vegetable').text;
+    expect(t).toContain('여름(6~8월)에 출하 시기가 따로 걸리는 채소는 없어요.');
+    expect(t).toContain('연중 출하되는 채소는 배추예요.');
+    expect(t).toContain('고추는 출하 시기 정보가 없어요.');
+    expect(t).not.toContain('채소이 없어요');
+    const withApple = [...ITEMS, { item_id: 'F04', item_name_ko: '사과', item_group: 'Fruit', shipping_season: S(null, null, 'year_round') }];
+    expect(seasonAnswer(withApple, [7], '7월', 'Fruit').text).toContain('연중 출하되는 과일은 사과예요.');
+  });
+  it('2. sends price, interest and volume questions about a month to a report', () => {
+    expect(plan('7월 가격이 많이 오른 품목은?', ctx).kind).toBe('report');
+    expect(plan('5월부터 관심이 오르는 채소는?', ctx).kind).toBe('report');
+    expect(plan('2026년 11월 거래량이 늘어난 품목', ctx).kind).toBe('report');
+    expect(plan('지금 출하 중인 채소', { ...ctx, now: '2026-12-21' }).kind).toBe('season');
+  });
+  it('3. reads a month range', () => {
+    expect(askedMonths('6월~8월에 나오는 과일')).toEqual({ months: [6, 7, 8], label: '6~8월', group: 'Fruit' });
+    expect(askedMonths('6~8월 과일')).toMatchObject({ months: [6, 7, 8] });
+    expect(askedMonths('11월부터 2월까지 채소')).toMatchObject({ months: [11, 12, 1, 2], label: '11~2월' });
+    expect(plan('6월~8월에 나오는 과일', ctx)).toMatchObject({ kind: 'season', months: [6, 7, 8] });
   });
 });

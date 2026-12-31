@@ -55,6 +55,18 @@ export function askedMonths(text: string, now?: string | null): Parsed['months']
   if (nm >= 1 && nm <= 12 && /지금|이번 ?달|요즘/.test(text) && /출하|제철/.test(text))
     return { months: [nm], label: `이번 브리핑 기준 주(${now!.slice(5, 7).replace(/^0/, '')}/${now!.slice(8, 10).replace(/^0/, '')})가 속한 ${nm}월`, group };
   for (const [re, months, label] of SEASONS) if (re.test(text)) return { months, label, group };
+  // 'n월~m월', 'n~m월', 'n월부터 m월': 그 사이 달을 모두(연말을 넘으면 이어서). 민지 리뷰 12/31 10:00 3번.
+  const r = /(^|[^0-9])(1[0-2]|[1-9])\s*월?\s*(?:~|-|부터|에서)\s*(1[0-2]|[1-9])\s*월/.exec(text);
+  if (r) {
+    const a = Number(r[2]);
+    const b = Number(r[3]);
+    const months: number[] = [];
+    for (let k = a; ; k = (k % 12) + 1) {
+      months.push(k);
+      if (k === b) break;
+    }
+    return { months, label: `${a}~${b}월`, group };
+  }
   const m = /(^|[^0-9])(1[0-2]|[1-9])\s*월/.exec(text);
   if (m) {
     const n = Number(m[2]);
@@ -166,7 +178,8 @@ export function plan(text: string, s: Ctx): Plan {
       preview: `→ AI가 짧게 답해요 (리포트 아님, 15초쯤) · 브리핑 '${SIG_TITLE[p.criteria]}' 카드 기준도 같이 펼쳐요 · 기록에 남아요`,
     };
   // 품목 없이 계절·달만 물으면 리포트 대신 출하 시기로 짧게 답해요(12/31 혜인). '정리해 줘'처럼 리포트를 바라면 리포트.
-  if (p.months && !p.ids.length && p.intent !== 'report')
+  // 가격·관심·거래량을 묻는 달 질문('7월 가격이 많이 오른 품목은?')은 출하 시기로 답하지 않고 리포트로(민지 리뷰 12/31 10:00 2번).
+  if (p.months && !p.ids.length && p.intent !== 'report' && !TREND_WORDS.test(text))
     return { kind: 'season', months: p.months.months, label: p.months.label, group: p.months.group, preview: `→ ${p.months.label}에 출하되는 품목을 짧게 알려 줘요 (서버 출하 시기 기준 · 추천 아님)` };
   if (p.intent === 'report' || p.explore || (!p.ids.length && !(p.focus && cur.length) && !['remove', 'detail', 'cost', 'quote'].includes(p.intent))) {
     const rids = p.ids.length ? p.ids : p.intent === 'report' ? cur : [];
@@ -246,6 +259,8 @@ export function plan(text: string, s: Ctx): Plan {
   return { kind: 'focus', focus: p.focus, preview: `→ 지금 화면에서 ${p.focus ? FOCUS_NAMES[p.focus] : ''} 부분으로 가요` };
 }
 
+const TREND_WORDS = /가격|시세|값|비싸|싸게|관심|인기|검색|거래|오른|오르|올라|늘어|늘었|줄어|줄었|내린|내려|떨어/;
+
 interface SeasonItem {
   item_id: string;
   item_name_ko: string;
@@ -261,13 +276,13 @@ const inSpan = (m: number, a: number, b: number) => (a <= b ? m >= a && m <= b :
 export function seasonAnswer(items: SeasonItem[], months: number[], label: string, group: 'Fruit' | 'Vegetable' | null = null): { text: string; ids: string[] } {
   const hit: string[] = [];
   const ids: string[] = [];
-  let yearRound = 0;
-  let none = 0;
+  const yearRound: string[] = [];
+  const none: string[] = [];
   const word = group === 'Fruit' ? '과일' : group === 'Vegetable' ? '채소' : '품목';
   for (const i of items) {
     if (group && i.item_group !== group) continue;
     const s = i.shipping_season;
-    if (s?.season_type === 'year_round') yearRound += 1;
+    if (s?.season_type === 'year_round') yearRound.push(i.item_name_ko);
     else if (s?.season_start_month && s.season_end_month) {
       const a = s.season_start_month;
       const b = s.season_end_month;
@@ -275,11 +290,13 @@ export function seasonAnswer(items: SeasonItem[], months: number[], label: strin
         hit.push(`${i.item_name_ko}(출하 ${a}~${b}월)`);
         ids.push(i.item_id);
       }
-    } else none += 1;
+    } else none.push(i.item_name_ko);
   }
+  // 연중 출하·정보 없는 품목도 이름을 같이 적어요: 빼면 '여름 채소가 없다'로 읽혀요(민지 리뷰 12/31 10:00 1번).
   const head = hit.length
-    ? `${label}에 출하되는 ${word}은 ${hit.join(' · ')}예요.`
-    : `${label}에 출하 시기가 걸리는 ${word}이 없어요.`;
-  const rest = [yearRound ? `연중 출하 ${word} ${yearRound}개는 뺐어요.` : '', none ? `출하 시기 정보가 없는 ${word} ${none}개도 뺐어요.` : ''].filter(Boolean).join(' ');
-  return { text: `${head} 서버의 출하 시기 기준이고, 소싱 추천이 아니에요. ${rest}`.trim(), ids };
+    ? `${label}에 출하되는 ${josa(word, '은', '는')} ${hit.join(' · ')}예요.`
+    : `${label}에 출하 시기가 따로 걸리는 ${josa(word, '은', '는')} 없어요.`;
+  const yr = yearRound.length ? `연중 출하되는 ${josa(word, '은', '는')} ${josa(yearRound.join(' · '), '이에요', '예요')}.` : '';
+  const no = none.length ? `${josa(none.join(' · '), '은', '는')} 출하 시기 정보가 없어요.` : '';
+  return { text: [head, yr, no, '서버의 출하 시기 기준이고, 소싱 추천이 아니에요.'].filter(Boolean).join(' '), ids };
 }
