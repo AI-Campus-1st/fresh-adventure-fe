@@ -32,6 +32,7 @@ import type { RadarAxisId } from '../components/charts/types';
 import { PALETTE, PALETTE_SOFT } from '../components/charts/theme';
 import { useCandidates, type CandidateData } from '../features/compare/useCandidates';
 import { GradeBadge, gradeView } from '../features/intel/GradeSection';
+import { SCREEN_LABEL, screenLabel, screenShown } from '../features/intel/Screening';
 import { compareRadar } from '../features/intel/gradeRadar';
 import { EVIDENCE_LABEL, INDICATOR_LABEL, pct, shippingText, signedPct, tonnes } from '../features/intel/format';
 import { Pending, Section } from '../features/intel/Section';
@@ -161,6 +162,33 @@ export const ROWS: Row[] = [
   { label: '출하 시기', cell: (_c, item) => ({ text: item ? shippingText(item.shipping_season) : '…' }) },
   { label: '자료 충실도', cell: (c) => evidenceCell(c) },
 ];
+
+/** Model E rows (main #190, be #38): the backend's label or type name, or the item's N/A reason. */
+function screenCell(c: CandidateData | undefined, pick: 'screening' | 'profile'): Cell {
+  if (!c || c.grade.state === 'loading') return wait;
+  if (c.grade.state === 'error') return dash('불러오지 못했어요');
+  const g = c.grade.body.data;
+  const text = pick === 'screening' ? g.screening?.label : g.profile?.name;
+  return text ? { text } : dash(g.na_reason);
+}
+
+const screenTag: Row['tag'] = (cands) => {
+  for (const c of cands) if (c?.grade.state === 'ok' && c.grade.body.data.screening) return [screenLabel(c.grade.body.data)];
+  return [SCREEN_LABEL];
+};
+
+const SCREEN_ROW: Row = { label: '소싱 기준 충족', tag: screenTag, cell: (c) => screenCell(c, 'screening') };
+const PROFILE_ROW: Row = { label: '소싱 유형', tag: screenTag, cell: (c) => screenCell(c, 'profile') };
+
+/** The Model E rows to put on top of the table: none while be #38 is off (the default). */
+export function screenRows(cands: (CandidateData | undefined)[]): Row[] {
+  for (const c of cands) {
+    if (c?.grade.state !== 'ok') continue;
+    const on = screenShown(c.grade.body.data.cohort);
+    return [...(on.screening ? [SCREEN_ROW] : []), ...(on.profile ? [PROFILE_ROW] : [])];
+  }
+  return [];
+}
 
 /**
  * Evidence mark for one cell: nothing when sufficient; `근거 일부` / `근거 부족` / `해당 없음` otherwise, with the note in
@@ -322,7 +350,8 @@ export function ComparePage() {
   // inputs_only: no grade row at all (main #159 §6 (b)); the reason goes under the table.
   // 캔버스 시안 Compare: 거래량 줄은 빼고, 가격 변동성은 표에서 빼고 레이더로 (강사님 피드백).
   const DROP = new Set(['최근 12개월 거래량', '가격 변동성']);
-  const rows = (shown && !shown.grade && !shown.score ? ROWS.filter((r) => r.label !== GRADE_ROW) : ROWS).filter((r) => !DROP.has(r.label));
+  const baseRows = (shown && !shown.grade && !shown.score ? ROWS.filter((r) => r.label !== GRADE_ROW) : ROWS).filter((r) => !DROP.has(r.label));
+  const rows = [...screenRows(cands), ...baseRows];
   const notComparable = rows.filter((r) => !rowComparable(r, cands));
   const warns = [
     ...ids.flatMap((id) => naNotes(name(id), data[id])),

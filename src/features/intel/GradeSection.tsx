@@ -15,6 +15,7 @@ import type { GradeBody, GradeCohort, GradeComponent, GradeDirection, GradeLevel
 import type { EvidenceBody } from '../../services/api/intelTypes';
 import { EVIDENCE_LABEL, pct, period, signedPct } from './format';
 import { singleRadar } from './gradeRadar';
+import { ScreeningBlock } from './Screening';
 import { Pending } from './Section';
 
 /** PTS §8.2 meanings in the screen wording of prototype-v2 (GRADE_MEANING). */
@@ -149,6 +150,8 @@ export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; ev
           {g.status === 'na' ? <span className="small">{g.na_reason ?? '입력 지표가 모자라요.'}</span> : null}
         </div>
       )}
+
+      <ScreeningBlock item={g} />
 
       {/* 12/31 혜인: 레이더 옆 안내 두 줄은 이 줄 끝 ⓘ로 (누르면 아래에 펼쳐져요) */}
       <InfoTitle as="p" className="grade__cohort small muted" title={cohortLine(g.cohort)} label="백분위 설명 보기" info={<RadarGuideInfo n={g.cohort.cohort_size} />} />

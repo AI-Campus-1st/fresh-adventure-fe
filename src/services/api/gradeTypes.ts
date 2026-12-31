@@ -37,6 +37,28 @@ export interface GradeFlag {
   reason: string | null;
 }
 
+/** Model E screening (main #190, be #38) [Proposed]: exploratory thresholds, so `status_label` is always shown with it. */
+export interface Screening {
+  /** e2: pass|fail; e3: T1|T2|T3; e5: S–D. Screens show `label`, never this code. */
+  level: string;
+  label: string;
+  meaning: string;
+  /** Every threshold of the set (highest first) × the three inputs. */
+  conditions: { input_id: GradeInputId; threshold: number; passed: boolean }[];
+  /** The input(s) at the lowest percentile; more than one on a tie. */
+  limiting_inputs: GradeInputId[];
+  method_version: string;
+  status_label: string;
+}
+
+/** Which inputs stand out (main #190, be #38) [Proposed]: not a level, not a recommendation. */
+export interface SourcingProfile {
+  kind: 'balanced' | 'combined' | 'single' | 'unclassified';
+  inputs: GradeInputId[];
+  name: string;
+  note: string;
+}
+
 export interface GradeCohort {
   method_version: string;
   display?: GradeDisplay;
@@ -49,6 +71,9 @@ export interface GradeCohort {
   levels: string[];
   constant_inputs: string[];
   inputs: { input_id: GradeInputId; field: string; direction: GradeDirection; weight: number | null }[]; // null under display inputs_only (be #37)
+  /** Missing while be #38 is off (the default). */
+  screening_enabled?: boolean;
+  profile_enabled?: boolean;
 }
 
 export interface ItemGrade {
@@ -63,6 +88,9 @@ export interface ItemGrade {
   score: number | null;
   components: GradeComponent[];
   flags: GradeFlag[];
+  /** Missing while be #38 is off; null when that part is off or the item is N/A. */
+  screening?: Screening | null;
+  profile?: SourcingProfile | null;
   cohort: GradeCohort;
   units: Record<string, string>;
 }
