@@ -138,7 +138,7 @@ export function TargetStep({ itemId, itemName, draft, update, promo, setPromo, t
               label: '도매가 24개월 범위',
               value:
                 o?.wholesale_range?.min_price != null && o.wholesale_range.max_price != null
-                  ? `${num(Math.round(o.wholesale_range.min_price))}~${num(Math.round(o.wholesale_range.max_price))}원`
+                  ? `${num(Math.round(o.wholesale_range.min_price))}~\u200b${num(Math.round(o.wholesale_range.max_price))}원`
                   : '-',
               foot: o?.wholesale_range ? `최저 ${o.wholesale_range.min_ym ?? '-'} · 최고 ${o.wholesale_range.max_ym ?? '-'}` : null,
             },

@@ -70,7 +70,7 @@ export function PromoMarket({ itemId, itemName }: { itemId: string; itemName: st
               { label: '할인 중인 상품', value: `${d.sample_count}개 중 ${d.on_sale_count}개`, foot: '잘 팔리는 순 상위' },
               {
                 label: '할인 폭',
-                value: d.discount_pct ? `${num(d.discount_pct.min)}~${num(d.discount_pct.max)}%` : '-',
+                value: d.discount_pct ? `${num(d.discount_pct.min)}~\u200b${num(d.discount_pct.max)}%` : '-',
                 foot: d.discount_pct ? `중간값 ${num(d.discount_pct.median)}%` : '할인 중인 상품이 없어요',
               },
             ]}
