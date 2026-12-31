@@ -75,9 +75,11 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
     target,
     own.filter((p) => p.price !== null).map((p) => ({ key: p.id, price: p.price as number })),
   );
-  const picked = (id: string) => flow.picks.some((p) => p.id === id);
+  // 번호만 같고 이름이 다르면 다른 공급사예요: 적재 뒤 supplier_id가 다시 매겨질 수 있어서 이름도 같이 봐요(API_SPEC 0.10 §3.6, main #208).
+  const same = (p: Pick, id: string, name: string) => p.id === id && p.name === name;
+  const picked = (id: string, name: string) => flow.picks.some((p) => same(p, id, name));
   const toggle = (p: Pick) =>
-    change((f) => ({ ...f, picks: picked(p.id) ? f.picks.filter((x) => x.id !== p.id) : addPick(f.picks, p) }));
+    change((f) => ({ ...f, picks: picked(p.id, p.name) ? f.picks.filter((x) => !same(x, p.id, p.name)) : addPick(f.picks, p) }));
   const full = flow.picks.length >= MAX_PICKS;
 
   const rows = (list?.data.suppliers ?? []).filter((r) => !onlyWithin || r.within);
@@ -130,7 +132,7 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
             </thead>
             <tbody>
               {rows.map((r) => {
-                const on = picked(r.supplier_id);
+                const on = picked(r.supplier_id, r.supplier_name);
                 return (
                   <tr key={r.supplier_id} className={r.stale ? 'dim' : undefined}>
                     <td>

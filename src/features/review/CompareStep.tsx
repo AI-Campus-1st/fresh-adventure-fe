@@ -279,7 +279,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                             title="내 메일 앱이 제목·본문이 채워진 채로 열려요. 보내기는 직접 눌러요."
                             onClick={async () => {
                               if (!loggedIn) return goLogin('supplier');
-                              const m = await openMail(c.id, c.name, `${itemName} 견적 문의`, text);
+                              const m = await openMail(itemId, c.name, `${itemName} 견적 문의`, text);
                               setMailMsg((x) => ({ ...x, [c.id]: m ?? '' }));
                             }}
                           >

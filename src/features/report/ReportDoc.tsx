@@ -339,7 +339,7 @@ function ItemLinks({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
  * is hidden (`cohort.display` not `full`, main #159 §6, be #37) each row is the item and its three input values with their
  * percentiles instead, and the backend's reason stays on top (it is also the grade API's meta.notes).
  */
-const INPUTS_NOTE = '백분위는 비교한 품목 안에서 지표마다 따로 본 위치예요. 구매 추천이 아니에요.';
+const INPUTS_NOTE = '백분위는 비교한 품목 안에서 지표마다 따로 본 위치예요. 점수나 순위가 아니고, 구매 추천도 아니에요.'; // main #159 조건 문장, 리포트엔 레이더 옆 줄이 없어 그대로 둬요 (data #117 리뷰 12/31)
 
 /** `거래 성장률 +12.0% (백분위 80.0) · …`: one item's input values with their percentiles, when the grade is hidden. */
 export function inputsLine(components: GradeComponent[]): string {

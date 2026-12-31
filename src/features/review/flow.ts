@@ -258,10 +258,19 @@ export function useSuppliers(itemId: string, maxPrice: number | null) {
   return list;
 }
 
-/** 업체 메일을 열어 메일 앱에 넣어요. 주소는 화면에 미리 보여 주지 않아요. */
-export async function openMail(supplierId: string, supplierName: string, subject: string, text: string): Promise<string | null> {
+/**
+ * 업체 메일을 열어 메일 앱에 넣어요. 주소는 화면에 미리 보여 주지 않아요.
+ * `supplier_id`는 새 업체 파일을 적재하면 다시 매겨져서(API_SPEC 0.10 §3.6, main #208) 브라우저에 남긴 번호를 쓰지 않고,
+ * 누를 때마다 지금 목록에서 이름으로 번호를 다시 찾아요. 같은 이름이 둘 이상이면 어느 곳인지 알 수 없어 열지 않아요.
+ */
+export async function openMail(itemId: string, supplierName: string, subject: string, text: string): Promise<string | null> {
   try {
-    const b = await apiGet<{ data: { supplier_name: string; email: string } }>(`/suppliers/${supplierId}/email`);
+    const list = await apiGet<{ data: SupplierList }>(`/items/${encodeURIComponent(itemId)}/suppliers`);
+    const same = list.data.suppliers.filter((r) => r.supplier_name === supplierName);
+    if (same.length === 0) return '지금 공급사 목록에 이 이름이 없어서 메일을 열지 않았어요. ②에서 다시 골라 주세요.';
+    if (same.length > 1) return '같은 이름의 공급사가 여럿이라 어느 곳인지 알 수 없어 메일을 열지 않았어요.';
+    if (!same[0]!.has_email) return '메일 정보 없음';
+    const b = await apiGet<{ data: { supplier_name: string; email: string } }>(`/suppliers/${encodeURIComponent(same[0]!.supplier_id)}/email`);
     if (b.data.supplier_name !== supplierName) return '목록의 공급사 이름과 메일 정보의 이름이 달라 열지 않았어요.';
     window.location.href = `mailto:${b.data.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
     return null;
