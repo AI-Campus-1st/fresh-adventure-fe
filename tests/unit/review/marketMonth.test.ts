@@ -28,12 +28,16 @@ describe('startPrice', () => {
 });
 
 describe('monthNote', () => {
-  it('최신 달이 아닌 이유만 짧게', () => {
-    expect(monthNote(ov(null, { ym: '2026-08', latest_ym: '2026-11' }), false)).toBe('2026년 11월 도매가가 없어 8월 값으로 대체했어요.');
-    expect(monthNote(ov(null, { ym: '2025-12', latest_ym: '2026-11' }), false)).toBe('2026년 11월 도매가가 없어 2025년 12월 값으로 대체했어요.');
+  it('최신 달에 도매가가 없으면 그 이유 (BUSINESS_ANALYTICS 0.22 §5.7)', () => {
+    expect(monthNote(ov(null, { ym: '2026-08', latest_ym: '2026-11', months: ['2026-07', '2026-08'] }), false)).toBe('2026년 8월 기준 · 11월은 KAMIS 도매 조사 가격이 없어요.');
+    expect(monthNote(ov(null, { ym: '2025-12', latest_ym: '2026-11' }), false)).toBe('2025년 12월 기준 · 11월은 KAMIS 도매 조사 가격이 없어요.');
   });
-  it('MD가 고른 달이면 견적 비교 기준만', () => {
-    expect(monthNote(ov(null, { ym: '2026-03', latest_ym: '2026-11' }), true)).toBe('견적 비교는 2026년 11월 기준이에요.');
+  it('최신 달에 가격이 있는데 옛 달을 고르면 가장 최근 달', () => {
+    expect(monthNote(ov(null, { ym: '2026-03', latest_ym: '2026-11', months: ['2026-03', '2026-11'] }), true)).toBe('2026년 3월 기준이에요. 가장 최근 달은 2026년 11월이에요.');
+    expect(monthNote(ov(null, { ym: '2026-03', latest_ym: '2026-11' }), true)).toBe('2026년 3월 기준이에요. 가장 최근 달은 2026년 11월이에요.');
+  });
+  it('최신 달에 가격이 없으면 골라도 그 이유', () => {
+    expect(monthNote(ov(null, { ym: '2026-07', latest_ym: '2026-11', months: ['2026-07', '2026-08'] }), true)).toBe('2026년 7월 기준 · 11월은 KAMIS 도매 조사 가격이 없어요.');
   });
   it('최신 달이면 없음', () => {
     expect(monthNote(ov(null, { ym: '2026-11', latest_ym: '2026-11' }), true)).toBeNull();

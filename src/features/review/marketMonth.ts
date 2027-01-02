@@ -26,14 +26,16 @@ export function startPrice(o: MarketOverview | null, baseUnit: 'kg' | 'count', m
 
 /**
  * 시세 참고 아래 한 줄 (1/1 혜인: 짧게). 카드 달이 KAMIS 최신 달일 때는 없어요.
- * - MD가 달을 골랐으면: 견적 비교(③)는 그래도 최신 달 기준이라는 것만.
- * - 안 골랐는데 최신 달이 아니면(제철이 아닌 품목): 최신 달 도매가가 없어 그 달을 보여 준다는 것만.
+ * 문구는 BUSINESS_ANALYTICS 0.22 §5.7 (main #213, 1/2 혜인 리뷰에서 화면을 문서에 맞추기로).
+ * - 최신 달에 도매가가 없을 때: "{year}년 {month}월 기준 · {latest_month}월은 KAMIS 도매 조사 가격이 없어요."
+ * - 최신 달에 도매가가 있는데 MD가 옛 달을 골랐을 때: "{year}년 {month}월 기준이에요. 가장 최근 달은 {latest}이에요."
+ * 고를 수 있는 달(`months`)이 없으면 MD가 골랐는지로 나눠요.
  */
 export function monthNote(o: MarketOverview | null, picked: boolean): string | null {
   if (!o?.ym || !o.latest_ym || o.ym === o.latest_ym) return null;
-  if (picked) return `견적 비교는 ${ymLabel(o.latest_ym)} 기준이에요.`;
-  const shown = o.ym.slice(0, 4) === o.latest_ym.slice(0, 4) ? `${Number(o.ym.slice(5))}월` : ymLabel(o.ym);
-  return `${ymLabel(o.latest_ym)} 도매가가 없어 ${shown} 값으로 대체했어요.`;
+  const latestHasPrice = o.months ? o.months.includes(o.latest_ym) : picked;
+  if (latestHasPrice) return `${ymLabel(o.ym)} 기준이에요. 가장 최근 달은 ${ymLabel(o.latest_ym)}이에요.`;
+  return `${ymLabel(o.ym)} 기준 · ${Number(o.latest_ym.slice(5))}월은 KAMIS 도매 조사 가격이 없어요.`;
 }
 
 /**
