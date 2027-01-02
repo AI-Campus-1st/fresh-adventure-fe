@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Document | CHART_INTERFACE |
-| Version | 0.13 |
+| Version | 0.14 |
 | Status | DRAFT |
 | Document Owner | 김민지 |
 | Reviewer | 지혜인 (페이지 통합, J08b) |
 | Repository | `fresh-adventure-fe` |
 | Path | `docs/CHART_INTERFACE.md` |
-| Last Updated | 2026-12-29 |
+| Last Updated | 2026-12-31 |
 
 차트 컴포넌트(김민지)와 페이지(지혜인) 사이의 props 약속입니다(TEAM_ROLES §7.4, ROADMAP V02). 모양 규칙(색·축·툴팁·결측 표시 모양)은 [DESIGN](DESIGN.md) §7·§8을 따르고 여기서 다시 정하지 않습니다. 필드 이름은 API_SPEC v0.2(main #94)와 DATA_SPEC §5·§7(data)을 그대로 씁니다.
 
@@ -95,7 +95,7 @@ export interface Series {
 export interface BaseChartProps {
   meta: ChartSourceMeta;
   evidence?: EvidenceBadge;             // 단일 품목 차트. 비교 차트는 계열별로 받음
-  height?: number;                      // 기본 220 (스파크라인 제외)
+  height?: number;                      // 기본 220 (스파크라인 제외), C6은 360 (fe #94)
   ariaLabel: string;                    // 스크린리더용 차트 설명
   testId?: string;                      // BI04 대사 검증용
 }
@@ -224,7 +224,7 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
         onsetWeek: number;                // ISO 주 (마트 onset_week)
         onsetMonth: number;               // 1–12, 칸을 칠할 달
         weekLabel: string;                // 칸 안 글자, 예: '셋째 주'
-        onsetDate: string;                // 'YYYY-MM-DD', 툴팁용
+        onsetDate: string;                // 'YYYY-MM-DD', 기준 날짜 (v0.14: 화면에 안 보임)
         basis: 'shopping' | 'search';     // 툴팁 '기준'
       }
     | { status: 'na'; naReason: string }; // 무·양파: 줄 전체에 '해마다 시작하는 때가 달라요' (정상 결측, 빗금 아님)
@@ -237,14 +237,16 @@ export interface SeasonalityCalendarProps extends BaseChartProps {
   price: HeatmapCell[] | null;            // calendar만: C3 히트맵의 최근 12개월 12칸 (같은 달 칸, 평균 내지 않음). band는 null
   breaks?: [number, number, number, number]; // calendar 가격 칸 색 단계, C3와 같음 ([70, 85, 115, 130])
   bare?: boolean;                         // band만: 범례·캡션·API 안내 없이 칸만 (띠를 쌓고 아래에 SeasonBandLegend 한 번)
+  holidays?: Array<{ month: number; label: string; date: string }>; // calendar만: 명절 줄. 날짜만 놓고 해석은 붙이지 않음 (fe #94)
 }
 ```
 
 - C3와 다른 차트로 둡니다(fe #19, 김민지 결정): C3는 품목 × 24개월 값 칸, C5는 1–12월 구간 표시라 props와 BI04 기준이 다릅니다. **가격 줄 `가격 (최근 12개월)`**: `/price-index/monthly` 24칸 중 최근 12개월(`ym` 마지막 12개)을 어댑터가 `month`대로 1–12월 칸에 놓습니다. 평균 내지 않고, 색 단계·빗금은 C3와 같으며(`breaks`, §5), 툴팁에 연·월을 보여 줍니다. 24개월 전체는 같은 화면 비즈니스 분석의 C3로 링크합니다. 히트맵을 통째로 두 번 그리지 않습니다(DESIGN §8.5, fe #27; 지혜인, fe #23).
-- 색(DESIGN v0.6 §8.5): 관심 시작 달 칸 = 두더지 갈색(`--onset` `#48413f`, 흰 글자) + 칸 안에 `weekLabel`, 툴팁에 `onsetDate`·ISO 주·기준. 출하 월 칸 = 연한 초록(`--fill-green`). 기호(▲ 등)만으로 표시하지 않습니다. 범례: `예년에 관심이 오르기 시작하는 주`, `출하되는 달`.
-- `variant: 'band'`(리포트 시즌 띠): 품목마다 12칸 한 줄. 초록 = 출하 월, 갈색 = 관심 시작 달, 겹치면 반반. 범례 3개. 칸 안 글자는 넣지 않고 툴팁만. **가격 줄은 넣지 않습니다**(`price = null`). 관심 시작 주가 없는 품목(무·양파, MK02 `na`)은 띠 바로 아래에 작은 회색 글자로 `관심 시작: 해마다 시작하는 때가 달라요` 한 줄(달력과 같은 문장, 빗금·경고 없음). 툴팁이 아니라 글자로 둬서 내려받은 리포트에도 남게 합니다(fe #64, 지혜인 결정). 이 품목은 범례에 관심 시작 항목이 없습니다. **리포트처럼 품목마다 띠를 쌓을 때**는 띠에 `bare`를 주면 범례·캡션·API 안내를 그리지 않고(칸과 무·양파 한 줄은 그대로), 띠들 아래에 `SeasonBandLegend`(`meta`, `testId?`)를 한 번 둡니다: 범례 3개는 무·양파가 섞여도 늘 3개, 캡션은 띠 하나일 때와 같은 글자(fe #64, 지혜인 부탁). `bare`는 `calendar`에서는 무시합니다.
+- 색(DESIGN v0.6 §8.5): 관심 시작 달 칸 = 두더지 갈색(`--onset` `#48413f`, 흰 글자) + 칸 안에 `weekLabel`, 툴팁에 `11월 셋째 주쯤 (검색 기준)`처럼 `onsetMonth`·`weekLabel`·기준(fe #94, ISO 주와 날짜는 보이지 않음). 출하 월 칸 = 연한 민트(`#d3f5ea`), 리포트 띠는 밝은 민트(`#3cc9a3`). 기호(▲ 등)만으로 표시하지 않습니다. 범례: `예년에 관심이 오르기 시작하는 주`, `출하되는 달`.
+- `variant: 'band'`(리포트 시즌 띠): 품목마다 12칸 한 줄. 민트 = 출하 월, 갈색 = 관심 시작 달, 겹치면 반반. 범례 3개. 칸 안 글자는 넣지 않고 툴팁만. **가격 줄은 넣지 않습니다**(`price = null`). 관심 시작 주가 없는 품목(무·양파, MK02 `na`)은 띠 바로 아래에 작은 회색 글자로 `관심 시작: 해마다 시작하는 때가 달라요` 한 줄(달력과 같은 문장, 빗금·경고 없음). 툴팁이 아니라 글자로 둬서 내려받은 리포트에도 남게 합니다(fe #64, 지혜인 결정). 이 품목은 범례에 관심 시작 항목이 없습니다. **리포트처럼 품목마다 띠를 쌓을 때**는 띠에 `bare`를 주면 범례·캡션·API 안내를 그리지 않고(칸과 무·양파 한 줄은 그대로), 띠들 아래에 `SeasonBandLegend`(`meta`, `testId?`)를 한 번 둡니다: 범례 3개는 무·양파가 섞여도 늘 3개, 캡션은 띠 하나일 때와 같은 글자(fe #64, 지혜인 부탁). `bare`는 `calendar`에서는 무시합니다.
 - 출하 줄: `/items`의 `shipping_season`(`season_type`, `season_start_month`, `season_end_month`)을 어댑터가 `months`로 펼칩니다. 해를 넘기는 시즌(딸기 12–5월, 감귤·단감 10–2월)도 1–12월 띠에 그대로 칠합니다. 연중 품목은 12칸 모두. 값 없음(고추)은 `-`와 `naReason`.
 - 관심 줄: MK02 `mk02_onset`(data #59 마트 표)의 `onset_week`, `GET /v1/items/{id}/onset`(be #22, API_SPEC v0.4 §2)으로 받습니다. `na` 행에도 `basis`가 오지만 어댑터는 쓰지 않습니다. `onsetMonth`·`onsetDate`·`weekLabel`은 어댑터가 정합니다: 기준 연도(`meta.as_of`의 연도)에서 그 ISO 주의 목요일 = `onsetDate`, 그 날짜가 든 달 = `onsetMonth`, 그 날짜의 일(day)로 `첫째`–`다섯째 주`(⌈일 ÷ 7⌉). 지수·곡선·높낮이는 그리지 않고 시작 시점 하나만(DESIGN §8.5).
+- AI 글의 주 표기(fe #94): `isoWeekText(text, year?)`(`adapters.ts`)가 AI 답과 리포트 글의 `ISO n주차`를 같은 규칙(그 주의 목요일이 든 달과 주)으로 `n월 n째 주`로 바꿉니다. `year`는 `dataYear(data)`로 넘깁니다: 그 글이 쓴 근거의 가장 늦은 `fetched_at` 연도이고, 근거 날짜가 없으면 글을 만든 연도입니다. 그래서 C5(데이터 기준 연도 `meta.as_of`)와 주가 맞고, 지난해 글을 다시 열어도 주가 바뀌지 않습니다. `year`를 주지 않으면 오늘 날짜의 연도를 쓰므로 화면에서는 늘 넘깁니다.
 - 관심·출하 두 줄을 잇는 화살표나 문장은 넣지 않습니다(MARKETING_ANALYTICS §3).
 - 페이지는 `/onset`이 올 때까지 달력을 그리지 않고 기다립니다(관심 줄이 나중에 끼어들지 않게). `/onset`이 실패하면 `interest.status = 'pending'`으로 관심 줄과 그 범례 없이 출하·가격 줄만 그리고, 달력 아래에 `관심 시작 줄을 불러오지 못했어요.` 한 줄을 둡니다.
 
@@ -300,22 +302,30 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   variant: 'single' | 'compare';
   series: RadarSeries[];       // single 1개, compare 2–4개 (칩 순서, 값으로 정렬하지 않음)
   cohortSize: number | null;   // 안내 ①의 n = 응답 cohort.cohort_size
+  // 아래는 fe #94
+  noTable?: boolean;           // 같은 값의 표가 바로 옆에 있을 때 `표로 보기`를 뺌 (4-1)
+  noGuide?: boolean;           // 안내 두 줄을 페이지가 ⓘ로 보일 때 (4-1, 후보 비교)
+  noTooltip?: boolean;         // 툴팁을 끔 (4-1)
+  selectedAxis?: RadarAxisId | null;     // 고른 축 강조
+  onAxis?: (axis: RadarAxisId) => void;  // 있으면 축 이름을 누를 수 있음
+  below?: ReactNode;           // 그림과 출처 줄 사이에 넣을 것
 }
 ```
 
 - 백분위 방향은 be가 이미 맞춰서 보냅니다. 0 = 가장 덜 선호, 100 = 가장 선호(be `app/services/grade.py` 3번). 그래서 가격 안정성 축도 바깥쪽이 더 안정적입니다. 어댑터와 차트는 뒤집지 않습니다.
 - 축: 위에서 시작해 시계 방향으로 거래 성장률 → 가격 안정성 → 지속 관심 (3개월). 격자 25·50·75·100, 축 최댓값 100 고정(fe #72, 지혜인 결정).
-- **면적 값 없음**: 다각형 넓이·합계·평균을 계산하거나 보이지 않습니다(fe #72). 축 끝 값 글자는 넣지 않고 툴팁(후보·축·백분위·원래 값·단위·기간, 부분 근거·주의면 사유)과 `표로 보기` 표에만 둡니다(DESIGN §8.6, 지혜인 fe #73 리뷰). ECharts radar는 꼭짓점이 아니라 다각형 단위로 툴팁이 떠서, 툴팁 하나에 그 후보의 세 축을 모두 보입니다: 줄마다 `축 · 백분위 · 원래 값 이름(RADAR_VALUE_LABEL) 값 단위 · 기간`, 표시가 있으면 `· 근거 일부: 사유`.
-- 색: DESIGN §8.1 계열 색 `PALETTE[slot]`. 4-1 한 품목은 slot 0(연두), 후보 비교는 칩 순서(fe #72). 면 채움은 같은 색으로 4-1 18%, 후보 비교는 평소 10%·강조한 후보 22%·흐려진 후보는 채움 없음, 선 2px(강조 3px), 꼭짓점 점 반지름 5px + 카드 색 테두리 2px, 격자 숫자는 50·100에만(DESIGN §8.6).
+- **면적 값 없음**: 다각형 넓이·합계·평균을 계산하거나 보이지 않습니다(fe #72). 축 끝 값 글자는 넣지 않고 툴팁(후보·축·백분위·원래 값·단위·기간, 부분 근거·주의면 사유)과 표에만 둡니다. 후보 비교는 툴팁과 늘 펼친 표, 4-1은 툴팁을 끄고(`noTooltip`, fe #94) 옆 입력별 표에 둡니다(DESIGN §8.6, 지혜인 fe #73 리뷰). ECharts radar는 꼭짓점이 아니라 다각형 단위로 툴팁이 떠서, 툴팁 하나에 그 후보의 세 축을 모두 보입니다: 줄마다 `축 · 백분위 · 원래 값 이름(RADAR_VALUE_LABEL) 값 단위 · 기간`, 표시가 있으면 `· 근거 일부: 사유`.
+- 색: DESIGN §8.1 계열 색 `PALETTE[slot]`. 4-1 한 품목은 slot 0(민트), 후보 비교는 칩 순서(fe #72). 면 채움은 같은 색으로 4-1 18%, 후보 비교는 평소 10%·강조한 후보 22%·흐려진 후보는 채움 없음, 선 2px(강조 3px), 꼭짓점 점 없음(fe #94), 격자 숫자는 50·100에만(DESIGN §8.6).
 - 후보 비교 겹침: 범례에 마우스를 올리면 그 품목만 진하게, 나머지는 흐리게. 터치는 범례를 눌러 켜고 끄고, 키보드 포커스는 마우스와 같게 움직입니다(fe #72). 범례 항목은 HTML 버튼이고, 누르면 강조가 고정되며(`aria-pressed="true"`) 다시 누르면 풀립니다.
 - **N/A**: 축 하나라도 N/A인 품목은 다각형을 그리지 않고 사유(`na_reason`)를 보입니다(fe #72). 4-1은 차트 자리에 사유, 후보 비교는 그 품목만 빼고 범례 자리에 회색 글자 `후보 이름 · 사유`(`데이터 없음` 같은 말 없이 사유 그대로), 다른 품목은 그대로 그립니다. N/A 배지는 쓰지 않습니다(DESIGN §8.6, v0.7.8 §7; 지혜인 fe #73 리뷰).
-- 부분 근거·주의(`flags`): 다각형은 그대로 그리고, 축 이름 아래 줄에 작은 회색 글자 `· 근거 일부`·`· 주의`를 붙이고 툴팁에 사유를 보입니다. 새 배지는 없습니다(fe #72, DESIGN §8.6). **MK01 `caution`(저검색량)은 레이더에 표시하지 않고** [근거 보기]에만 둡니다(DESIGN §8.6, §5 MK01 줄과 같음). **MK01이 저검색량 때문에만 `partial`인 경우**(관측은 다 있음, `coverage_pct = 100`)도 `· 근거 일부`를 붙이지 않습니다(DESIGN v0.7.10 §8.6, fe #75). `/grade` `flags`로는 이 경우를 가려낼 수 없어서(김한승 fe #74) `/evidence`의 `mk01_rel` 행으로 판정하고, 판정은 C1·C2 캡션과 같은 `isCautionOnlyMk01Partial`(`adapters.ts`)을 씁니다.
+- 부분 근거·주의(`flags`): 다각형은 그대로 그리고, 축 이름 아래 줄에 작은 회색 글자 `· 근거 일부`·`· 주의`를 붙이고 툴팁에 사유를 보입니다. 4-1은 툴팁을 꺼서(`noTooltip`, fe #94) 옆 입력별 표의 `근거` 칸에서 상태 아래에 `근거 일부: 사유`를 한 줄로 보입니다. 표시와 사유는 레이더와 같은 `axisMarks`(`adapters.ts`)로 정합니다. MK01은 표시만 두고 사유는 보이지 않습니다(main #119 D2). 새 배지는 없습니다(fe #72, DESIGN §8.6). **MK01 `caution`(저검색량)은 레이더에 표시하지 않고** [근거 보기]에만 둡니다(DESIGN §8.6, §5 MK01 줄과 같음). **MK01이 저검색량 때문에만 `partial`인 경우**(관측은 다 있음, `coverage_pct = 100`)도 `· 근거 일부`를 붙이지 않습니다(DESIGN v0.7.10 §8.6, fe #75). `/grade` `flags`로는 이 경우를 가려낼 수 없어서(김한승 fe #74) `/evidence`의 `mk01_rel` 행으로 판정하고, 판정은 C1·C2 캡션과 같은 `isCautionOnlyMk01Partial`(`adapters.ts`)을 씁니다.
 - **V4 (b) (`cohort.display = 'inputs_only'`)에서도 그립니다.** 레이더는 입력별 백분위만 쓰고 등급(`grade`)·종합점수(`score`)는 읽지 않으므로, `display` 값(`inputs_only`·`score_only`·`full`, be #37)과 상관없이 같게 그립니다. **2026-12-23 V4 결과를 본 뒤 바꾼 규칙**입니다: 12/21 합의 표(main #159 §6)에서 입력별 백분위는 (a) 줄에만 있었고, v0.9–0.10은 (b)면 숨겼습니다(`hiddenReason: 'stage_b'`, 김민지 fe #72). 결과 뒤 지혜인·김한승 제안, 네 명 동의(main #159, 2026-12-23). DESIGN §2.5·§8.6(v0.7.14, fe #81), ANALYTICS §2.7(main #188)과 같은 기준입니다. `hiddenReason`과 빈 `<figure data-hidden="stage_b">`는 없앴습니다.
-- 안내 두 줄: 레이더 옆에 ① 백분위는 비교한 품목 n개 안의 위치이고 점수나 순위가 아니라는 문장 ② 가격 안정성은 가격이 싸다는 뜻이 아니라는 문장(가격 방향, 이선진·김한승, fe #72). 문구는 DESIGN §8.6 그대로(`radarGuide`)이고, 차트 옆에 늘 보입니다. v0.11: ①은 `백분위 = 비교한 품목 n개 안의 위치. 점수나 순위가 아니에요`(DESIGN v0.7.14 §8.6, 지혜인 fe #81; `등급을 받은 품목` → `비교한 품목`, 면적을 종합점수처럼 읽지 않게 뒤 문장 붙임). `cohortSize`가 null이면 `n개` 없이 `백분위 = 비교한 품목 안의 위치. 점수나 순위가 아니에요`.
+- 안내 두 줄: 레이더 옆에 ① 백분위는 비교한 품목 n개 안의 위치이고 점수나 순위가 아니라는 문장 ② 가격 안정성은 가격이 싸다는 뜻이 아니라는 문장(가격 방향, 이선진·김한승, fe #72). 문구는 `radarGuide`이고, 두 화면 모두 페이지의 ⓘ 안에 둡니다(`noGuide`, fe #94). 다만 `점수나 순위가 아니에요`는 접지 않고, 레이더 위 `비교한 품목 n개 기준 · 점수나 순위가 아니에요` 줄에 늘 보입니다(등급을 숨긴 (b) 기준, main #159, 김민지 fe #94 리뷰). ②에서 `(CV)`를 뺐습니다. v0.11: ①은 `백분위 = 비교한 품목 n개 안의 위치. 점수나 순위가 아니에요`(DESIGN v0.7.14 §8.6, 지혜인 fe #81; `등급을 받은 품목` → `비교한 품목`, 면적을 종합점수처럼 읽지 않게 뒤 문장 붙임). `cohortSize`가 null이면 `n개` 없이 `백분위 = 비교한 품목 안의 위치. 점수나 순위가 아니에요`.
 - 백분위 숫자는 4-1과 후보 비교 레이더에만 보이고, 비교표·칩은 등급 배지만(D8 변경, fe #72 네 명 동의 2026-12-22. ANALYTICS §2.7·§4는 김한승 PR).
 - 구현: 김민지(fe #72, 김한승 제안). 4-1(한 품목)과 후보 비교 겹쳐 보기를 한 PR로(12/28). 리뷰는 김한승(등급 규칙)·지혜인(페이지).
-- 캡션 기간: 모든 후보·축의 `period`를 합친 범위(가장 이른 시작 – 가장 늦은 끝). 세 입력의 기간이 서로 달라서이고, 축마다 기간은 툴팁과 `표로 보기`에 있습니다.
-- 그리는 방식: ECharts radar(SVG 렌더러). 두 화면 모두 레이더 아래 접힌 `표로 보기` 표(후보 × 3축 백분위·원래 값)에 값을 같이 두고, BI04 `data-*`도 이 표에 답니다(DESIGN §8.6). 4-1은 옆 입력별 표와 같은 값입니다.
+- 캡션 기간: 모든 후보·축의 `period`를 합친 범위(가장 이른 시작 – 가장 늦은 끝). 세 입력의 기간이 서로 달라서이고, 축마다 기간은 후보 비교는 툴팁에, 4-1은 옆 입력별 표에 있습니다.
+- 그리는 방식: ECharts radar(SVG 렌더러). 후보 비교는 레이더 아래 표(후보 × 3축 백분위·원래 값)를 늘 펼쳐 두고 BI04 `data-*`를 답니다. 4-1은 `noTable`로 이 표를 빼고 옆 입력별 표로 값을 보입니다(fe #94).
+- 후보 비교 범례(fe #94): 그래프 오른쪽에 세로로 둡니다(720px 이하는 줄바꿈). 레이더가 처음 보일 때 후보를 한 번씩 차례로 강조하고, 사용자가 손대면 멈춥니다. 움직임 줄이기면 하지 않습니다.
 - 어댑터 `toGradeRadar(resp, { variant, itemIds, evidence })`:
   - `evidence`: 품목별 `/v1/items/{id}/evidence`의 `mk01_rel` 행(`Partial<Record<ItemId, EvidenceRow>>`, `evidenceRowOf(resp, 'mk01_rel')`로 고름). 4-1은 C1·C2가 이미 받는 `/evidence` 응답을 같이 쓰고, 후보 비교는 후보마다 받습니다(최대 4번). 없으면 `partial_evidence` 표시를 그대로 둡니다(근거를 확인 못 했을 때 표시를 빼지 않음).
   - single: `/items/{id}/grade` 응답 → `series` 1개, `slot` 0.
@@ -352,8 +362,8 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
   - 그리는 방식: C1·C2·C4는 ECharts(SVG 렌더러), C3·C5는 HTML 표(칸마다 스크린리더 문구와 `data-*`가 필요해서). C1·C2·C4 값은 차트 아래 `표로 보기` 표에 같이 둡니다.
   - 공통: `<figure data-testid data-evidence>` (`data-evidence` = `chart` | `partial` | `insufficient` | `not_applicable`).
   - C1·C2 표 칸: `data-item`·`data-series`·`data-ym`·`data-status`·`data-value`(null이면 빈 값). C2에서 다른 품종 가격으로 이은 칸은 `data-filled-from`(그 품종)이 붙고, 대사는 그 품종의 API 행과 맞춥니다. C4: 바깥 `data-comparable`, 표 칸 `data-item`·`data-metric`·`data-status`·`data-value`.
-  - C3 칸: `data-item`·`data-ym`·`data-status`·`data-value`. C5: 줄 `data-row`(`interest`·`shipping`·`price`), 출하 칸 `data-month`·`data-shipping`, 가격 칸 `data-month`·`data-ym`·`data-status`·`data-value`, 관심 시작 칸 `data-onset`.
-  - C6: 바깥 `data-variant`(`single`·`compare`). 표 행 `data-item`, 표 칸 `data-item`·`data-slot`·`data-axis`·`data-status`·`data-percentile`(null이면 빈 값)·`data-value`(null이면 빈 값)·`data-marks`(`partial_evidence`·`caution`, 공백으로 구분). 그리지 않은 품목의 행은 `data-drawable="false"`·`data-na-reason`, 후보 비교 범례 자리는 `li.fa-radar__skip[data-item]`. 범례 버튼 `data-slot`. v0.11에서 `data-hidden` 없앰((b)에서도 그림).
+  - C3 칸: `data-item`·`data-ym`·`data-status`·`data-value`. C5: 줄 `data-row`(`interest`·`shipping`·`price`), 출하 칸 `data-month`·`data-shipping`, 가격 칸 `data-month`·`data-ym`·`data-status`·`data-value`, 관심 시작 칸 `data-onset`, 명절 줄 `data-row="holiday"`의 칸 `data-month`·`data-holiday`.
+  - C6: 바깥 `data-variant`(`single`·`compare`). 표 행 `data-item`, 표 칸 `data-item`·`data-slot`·`data-axis`·`data-status`·`data-percentile`(null이면 빈 값)·`data-value`(null이면 빈 값)·`data-marks`(`partial_evidence`·`caution`, 공백으로 구분). 그리지 않은 품목의 행은 `data-drawable="false"`·`data-na-reason`, 후보 비교 범례 자리는 `li.fa-radar__skip[data-item]`. 범례 버튼 `data-slot`. v0.11에서 `data-hidden` 없앰((b)에서도 그림). 4-1 화면은 `noTable`이라 이 표가 없습니다(fe #94). BI04의 4-1 대사는 표를 켠 컴포넌트를 따로 그려서 합니다.
 - C5 가격 줄: 16품목 × 12칸 = 192칸(2025-12 ~ 2026-11), `na` 46칸(출하 기간 아님 43 + 조사 가격 없음 3)이 마트 `bs02_price_index_monthly`와 같아야 함 (2026-12-10 마트 기준).
 - **실제 API 대사 테스트** `tests/integration/bi04_reconcile.test.tsx` (data #81, 지혜인 요청): 로컬 Compose API(`BI04_API_URL`, 기본 `http://127.0.0.1:8000` = data `compose.yaml` 백엔드 기본 포트. `BACKEND_PORT`를 바꿨으면 `BI04_API_URL=http://127.0.0.1:18000`처럼 지정) → 어댑터 → 컴포넌트 `data-*`가 API 값 그대로인지 칸마다 보고, 개수는 아래 마트 숫자와 맞춥니다. API가 없으면 건너뜁니다. 마트 CSV는 읽지도 레포에 두지도 않습니다. 품목을 하나씩 불러요(로컬 백엔드 DB 연결 15개).
 
@@ -363,7 +373,7 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | C2 가격 | API 전체 기간: 차트 16개, API 951행이 모두 그려짐(이은 칸 6 = 마늘 7월 ← 햇깐마늘), 나머지 칸은 빈 값(`na`). 화면 24개월: 조회 불가 6품목(딸기·참외·포도·감귤·복숭아·단감), 이은 칸 2 |
 | C3 히트맵 | 384칸, `na` 90칸 (DESIGN §16.4) |
 | C4 비교 막대 | 지표 3개 × 16 = 48개, `na` 1 (고추 거래 성장률) |
-| C5 계절성 달력 | 가격 192칸, `na` 46칸 (위 줄, DESIGN §16.4), 출하 칸 128개, 관심 시작 칸 14개(칸 툴팁에 API의 ISO 주, 칸 = 그 주 목요일이 든 달, 기준 연도 2026), 관심 문장 줄 2개(무·양파, `na_reason` 그대로) |
+| C5 계절성 달력 | 가격 192칸, `na` 46칸 (위 줄, DESIGN §16.4), 출하 칸 128개, 관심 시작 칸 14개(칸 툴팁의 `n월 n째 주` = API ISO 주의 목요일이 든 달과 주, 기준 연도 2026), 관심 문장 줄 2개(무·양파, `na_reason` 그대로) |
 | 자료 충실도 | C1(`bs01`)·C2(`bs02`) 차트 32개의 `data-evidence` = `/evidence` |
 | C6 소싱 등급 레이더 | 4-1: 16품목 × 3축 = 48칸, 백분위 없는 칸 3 (고추: BS01 `na`라 비교 품목 밖, 그리지 않음). 칸마다 `data-percentile`·`data-value`·`data-status`·`data-marks`가 `/grade` 그대로. 후보 비교: 4개씩 4묶음 × 3축 = 48칸, `/grades` 백분위 = `/grade`, 칩 순서 = `data-slot`. `display = 'inputs_only'`(be #37) 기준 |
 
@@ -418,3 +428,4 @@ export interface GradeRadarProps extends Omit<BaseChartProps, 'evidence'> {
 | 0.11 | 2026-12-23 | DRAFT | C6 V4 (b) 뒤 (main #159): **(b)에서도 레이더를 그림** — 2026-12-23 V4 결과를 본 뒤 바꾼 규칙(12/21 합의 표에서 백분위는 (a)에만), 네 명 동의. `hiddenReason`·`data-hidden` 없앰, `cohort.display`·`display_reason`(be #37, API_SPEC 0.8 main #188)은 어댑터가 읽지 않음, §5 행 바꿈. C6 구현과 맞춤: `RadarAxisValue.markReasons`, `RADAR_VALUE_LABEL`(가격 축 원래 값 `가격 변동성`)·`RADAR_MARK_LABEL`·`radarGuide`, 툴팁은 후보 하나에 세 축(ECharts radar), 캡션 기간은 모든 축 기간을 합친 범위, 어댑터 오류 조건 4개, 범례 버튼 고정(`aria-pressed`), §6 `data-*` 추가(표 행 `data-item`, `fa-radar__skip`, 범례 `data-slot`). 안내 첫 줄 `백분위 = 비교한 품목 n개 안의 위치. 점수나 순위가 아니에요`(DESIGN v0.7.14 §8.6, 지혜인 fe #81). §7: 안내 문구 확정(fe #81), 표시 위치 축 이름 아래 줄·화면 읽기 이름 `소싱 지표 백분위 레이더` 확정(지혜인 fe #84 리뷰). §6 C6 BI04 대사 추가(be #37 병합 뒤 로컬 API, zip v5): 4-1 48칸(백분위 없는 칸 3), 후보 비교 48칸 |
 | 0.12 | 2026-12-29 | DRAFT | §6 BI04 기대값을 zip v6(2026-12-28, 첫 수집 갱신, main #171) 기준으로: C1 16품목 × 71개월 = 1,136칸 = API 1,133행 + 행 없는 달 3칸(2026-11 한 달 추가). C2–C6·근거 상태 기대값은 그대로(v6 로컬 API에서 통과). 테스트 `EXPECT.c1` 같이 고침 |
 | 0.13 | 2026-12-29 | DRAFT | 화면 이름 `근거 상태` → `자료 충실도`(지혜인 결정, fe #92). §6 표와 설명의 이름만 바꿈. 값, `data-evidence`, `/evidence` API, 기대값은 그대로 |
+| 0.14 | 2026-12-31 | DRAFT | fe #94 화면에 맞춤. C5: 관심 시작 툴팁 ISO 주 → `n월 n째 주쯤`, 출하 색 민트, 명절 줄 `holidays`, AI 글 주 표기 `isoWeekText`(연도는 `dataYear`). C6: 꼭짓점 점 없음, 새 props 6개, 안내 두 줄은 ⓘ로(`점수나 순위가 아니에요`는 늘 보임), 값·기간·사유 위치를 화면별로 적음(4-1 사유는 옆 표 `근거` 칸, `axisMarks`), 후보 비교 표는 펼침·4-1 표와 툴팁은 뺌, 범례 위치와 첫 강조. §6: C5 관심 시작 기대값 문장, 명절 줄 `data-*`, 4-1 대사는 컴포넌트 기준. 값과 개수 기대값은 그대로 |
