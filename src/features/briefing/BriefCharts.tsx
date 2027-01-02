@@ -8,7 +8,7 @@ export function BriefCharts({ b }: { b: BriefingData }) {
   if (g.items.length === 0) return null;
   return (
     <section className="brief-charts" aria-label="이번 주 브리핑 그래프">
-      <GrowthInterestTrend summary={b.summary} s={g} trend={TREND_PREVIEW} price={PRICE_PREVIEW} />
+      <GrowthInterestTrend s={g} trend={TREND_PREVIEW} price={PRICE_PREVIEW} />
     </section>
   );
 }

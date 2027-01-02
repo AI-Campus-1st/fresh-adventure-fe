@@ -155,13 +155,10 @@ function ItemLines({ name, points, scale }: { name: string; points: readonly Tre
 }
 
 export function GrowthInterestTrend({
-  summary,
   s,
   trend,
   price,
 }: {
-  /** The briefing sentence as the server gives it. */
-  summary: string;
   s: GrowthSignal;
   trend: Readonly<Record<string, TrendPoint[]>>;
   price: Readonly<Record<string, AvgPrice | null>>;
@@ -181,9 +178,6 @@ export function GrowthInterestTrend({
   if (items.length === 0) return null;
   return (
     <figure className="brief-trend" aria-label="품목별 거래와 관심의 1년 흐름">
-      <p className="brief-charts__title">
-        <b>{summary}</b>
-      </p>
       <div className="brief-trend__items">
         {items.map((i) => (
           <div key={i.id} className="brief-trend__col">

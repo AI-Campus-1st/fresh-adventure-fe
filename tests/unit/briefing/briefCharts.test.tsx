@@ -22,7 +22,7 @@ describe('거래 성장·관심 우위 lines', () => {
     const o = JSON.stringify(trendOption(points, { min: -80, max: 80 }, 1).series);
     expect(o).toContain('"거래"');
     expect(o).toContain('"관심"');
-    const html = renderToStaticMarkup(<GrowthInterestTrend summary={b.summary} s={{ ...s, items: [item] }} trend={{ V05: points }} price={{}} />);
+    const html = renderToStaticMarkup(<GrowthInterestTrend s={{ ...s, items: [item] }} trend={{ V05: points }} price={{}} />);
     expect(html).toMatch(/거래<\/dt><dd>\+10\.4%/);
     expect(html).toMatch(/관심<\/dt><dd>\+43\.7%/);
   });
@@ -31,15 +31,15 @@ describe('거래 성장·관심 우위 lines', () => {
     expect(matchesCard(points, item)).toBe(true);
     expect(matchesCard(points, { ...item, market_growth_pct: 9.5 })).toBe(false);
     expect(matchesCard(undefined, item)).toBe(false);
-    expect(renderToStaticMarkup(<GrowthInterestTrend summary={b.summary} s={{ ...s, items: [item] }} trend={{}} price={{}} />)).toBe('');
+    expect(renderToStaticMarkup(<GrowthInterestTrend s={{ ...s, items: [item] }} trend={{}} price={{}} />)).toBe('');
   });
 
   it('shows every item at once on one scale, without buttons', () => {
     const minari = { ...item, item_id: 'V02', item_name_ko: '미나리' };
-    const html = renderToStaticMarkup(<GrowthInterestTrend summary={b.summary} s={{ ...s, items: [item, minari] }} trend={{ V05: points, V02: points }} price={{}} />);
+    const html = renderToStaticMarkup(<GrowthInterestTrend s={{ ...s, items: [item, minari] }} trend={{ V05: points, V02: points }} price={{}} />);
     expect(html.match(/brief-trend__item"/g)).toHaveLength(2);
     expect(html).not.toContain('<button');
-    expect(html).toContain(b.summary);
+    expect(html.split(b.summary)).toHaveLength(1); // 요약 문장은 카드 위에 한 번만 (혜인, fe #101)
     expect(sharedScale([points])).toEqual({ min: -80, max: 80 });
     expect(sharedScale([[{ ym: '2026-11', trade: 0, interest: 95 }]])).toEqual({ min: -80, max: 120 });
   });
@@ -56,7 +56,7 @@ describe('charts under the cards', () => {
     const zone = (isExample: boolean, open: 'growth_with_interest' | null) =>
       renderToStaticMarkup(<BriefingZone briefing={b} isExample={isExample} open={open} onOpen={() => {}} />);
     const html = zone(false, null);
-    expect(html).toContain(b.summary);
+    expect(html.split(b.summary)).toHaveLength(2);
     expect(html.lastIndexOf('sig-card ')).toBeLessThan(html.indexOf('brief-charts'));
     expect(html.indexOf('brief-charts')).toBeLessThan(html.indexOf('brief-foot'));
     expect(zone(true, null)).not.toContain('brief-charts');

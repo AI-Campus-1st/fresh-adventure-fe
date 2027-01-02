@@ -84,18 +84,16 @@
 
 /* 브리핑 카드 아래: 품목별 선그래프와 시세로 계산한 마진율 (민지, 2026-12-31). */
 /* Same card, gap and text sizes as .sig-card above, so the two rows line up. */
-.brief-charts { margin: 16px 0 0; font-variant-numeric: tabular-nums; }
+.brief-charts { margin: 12px 0 0; font-variant-numeric: tabular-nums; }
 .brief-charts figure { margin: 0; }
 .brief-charts figcaption { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
-.brief-charts__title { margin: 0; }
-.brief-charts__title b { font-size: 15px; line-height: 1.55; font-weight: 600; }
 .brief-charts summary { width: fit-content; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .brief-charts details > div { overflow-x: auto; }
 .brief-charts details ul { margin: 8px 0 0; padding-left: 18px; }
 .brief-charts table { width: 100%; max-width: 680px; margin-top: 8px; border-collapse: collapse; font-size: 13px; color: var(--text); white-space: nowrap; }
 .brief-charts th, .brief-charts td { padding: 5px 8px; border-bottom: 1px solid var(--border-strong); text-align: right; }
 .brief-charts th:first-child { text-align: left; }
-.brief-trend__items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.brief-trend__items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .brief-trend__col { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
 .brief-trend__head { display: flex; justify-content: space-between; align-items: baseline; }
 .brief-trend__head p { margin: 0; font-size: 15px; font-weight: 700; }
