@@ -16,6 +16,7 @@ import type { EvidenceBody } from '../../services/api/intelTypes';
 import { EVIDENCE_LABEL, pct, period, signedPct } from './format';
 import { singleRadar } from './gradeRadar';
 import { Pending } from './Section';
+import { MemoPin } from '../memo/MemoPin';
 
 /** PTS §8.2 meanings in the screen wording of prototype-v2 (GRADE_MEANING). */
 export const GRADE_MEANING: Record<GradeLevel, string> = {
@@ -154,6 +155,7 @@ export function GradeSection({ grade, evidence }: { grade: Loaded<GradeBody>; ev
       <InfoTitle as="p" className="grade__cohort small muted" title={cohortLine(g.cohort)} label="백분위 설명 보기" info={<RadarGuideInfo n={g.cohort.cohort_size} />} />
       <div className="grade__body">
       <div className="grade__radar">
+        <MemoPin label="레이더" />
         <Radar grade={grade.body} evidence={evidence} />
       </div>
       <div className="table-wrap grade__table">

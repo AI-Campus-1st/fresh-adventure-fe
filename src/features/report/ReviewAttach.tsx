@@ -4,8 +4,10 @@
 import { useState } from 'react';
 import { toHash } from '../../app/router';
 import { DECISION_LABEL, readAllRecords, type RecordVersion } from '../records/reviewRecords';
-import { pct, unitWord, won, wonMan } from '../review/labels';
+import { num, pct, unitWord, won, wonMan } from '../review/labels';
 import '../records/records.css';
+import '../review/review.css';
+import { ComparedTable, comparedOf, quoteCountOf, recordLead } from '../records/RecordReport';
 
 const key = (researchId: string) => `fa.report.attach.${researchId}`;
 function loadAttach(researchId: string): string[] {
@@ -49,7 +51,7 @@ export function useAttach(researchId: string) {
 
 const day = (at: string) => at.slice(5, 10).replace('-', '/');
 
-/** 결론 품목 한 줄: 이름 [근거 더 보기] … [도입 검토하기 →]. 기록이 있으면 민트 칸 + 기록 안내 + [리포트에 붙이기]. */
+/** 결론 품목 한 줄: 이름 [근거 더 보기] … [도입 검토]. 기록이 있으면 민트 칸 + 기록 안내 + [리포트에 붙이기]. */
 export function AttachBox({
   itemId,
   rec,
@@ -71,7 +73,7 @@ export function AttachBox({
         <strong>{name}</strong>
         {rec && (
           <span className="small muted">
-            {day(rec.at)}에 도입 검토한 기록이 있어요 · {DECISION_LABEL[rec.decision]} · {rec.version}차{on ? ' · 아래에 붙였어요' : ''}
+            {day(rec.at)}에 도입 검토한 기록이 있어요 · {DECISION_LABEL[rec.decision]} · {rec.version}차{on ? ' · 결론 아래 MD 도입 검토에 붙였어요' : ''}
           </span>
         )}
       </div>
@@ -96,8 +98,8 @@ export function AttachBox({
             )}
           </>
         ) : (
-          <a className="btn primary" href={toHash('review', itemId, 'target')}>
-            도입 검토하기 →
+          <a className="btn primary btn-strong" href={toHash('review', itemId, 'target')}>
+            도입 검토
           </a>
         )}
       </div>
@@ -105,81 +107,73 @@ export function AttachBox({
   );
 }
 
-/** 결론 아래 붙인 기록 표. */
+/**
+ * 1/2 혜인: 결론 다음 따로 된 칸 'MD 도입 검토 (AI가 쓴 글 아님)'. MD가 [붙이기]를 누른 품목만.
+ * 검토 기록 화면(상사 보고형)을 줄인 것: 결론 한 줄 · 공급사 비교표 · 수익성 숫자 4칸 · MD 의견 · [기록 전체 보기].
+ * 값은 저장할 때의 서버 계산 그대로예요(새로 계산하지 않음). 그래프는 기록 화면에만 있어요.
+ */
 export function AttachedReviews({ recs, name, onRemove }: { recs: RecordVersion[]; name: (id: string) => string; onRemove: (id: string) => void }) {
   if (!recs.length) return null;
   return (
-    <div className="rp-att">
-      <div className="rp-att__head">
-        <strong>도입 검토 기록</strong>
-        <span className="small muted">MD가 붙인 기록이에요. AI가 쓴 글이 아니고, 저장할 때의 계산 결과 그대로예요. MD가 넣은 값으로 계산한 결과이고 예측이 아니에요.</span>
-      </div>
-      <div className="table-wrap">
-        <table className="data-table rp-att__table">
-          <thead>
-            <tr>
-              <th scope="col">품목 · 차수</th>
-              <th scope="col">결정</th>
-              <th scope="col">공급사</th>
-              <th scope="col" className="num">
-                매입가
-              </th>
-              <th scope="col" className="num">
-                그때 목표 원가
-              </th>
-              <th scope="col" className="num">
-                판매가
-              </th>
-              <th scope="col" className="num">
-                마진율 (목표)
-              </th>
-              <th scope="col" className="num">
-                이익·손해
-              </th>
-              <th scope="col">
-                <span className="sr-only">열기·빼기</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {recs.map((r) => {
-              const u = unitWord(r.itemId === 'F02' ? 'count' : 'kg');
-              return (
-                <tr key={r.id}>
-                  <td>
-                    <b>{name(r.itemId)}</b>
-                    <div className="small muted">
-                      {r.version}차 · {r.at.slice(0, 10)}
-                    </div>
-                  </td>
-                  <td>
-                    <span className={`rv-pill rv-pill--${r.decision}`}>{DECISION_LABEL[r.decision]}</span>
-                  </td>
-                  <td className="small">{r.supplierName || '-'}</td>
-                  <td className="num">
-                    {won(r.price)}/{u}
-                  </td>
-                  <td className="num">{r.maxPurchase != null ? `${won(r.maxPurchase)}/${u}` : '-'}</td>
-                  <td className="num">{r.selling ? won(Number(r.selling)) : '-'}</td>
-                  <td className="num">
-                    {r.netMargin != null ? pct(r.netMargin) : '-'}
-                    {r.target ? <span className="small muted"> ({r.target}%)</span> : null}
-                  </td>
-                  <td className="num">{r.profit == null ? '-' : `${r.profit < 0 ? '손해 ' : '이익 '}${wonMan(Math.abs(r.profit))}`}</td>
-                  <td className="nowrap">
-                    <a className="btn fl-sm" href={toHash('reviews', r.id)}>
-                      기록 열기
-                    </a>{' '}
-                    <button type="button" className="btn fl-sm" onClick={() => onRemove(r.itemId)}>
-                      빼기
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <section className="rp-sec rp-md" data-section="md_review" aria-label="MD 도입 검토">
+      <h2 className="rp-sec__title">
+        MD 도입 검토 <small className="rp-md__tag">AI가 쓴 글 아님</small>
+      </h2>
+      <p className="small muted">MD가 리포트에 붙인 도입 검토 기록이에요. 저장할 때 MD가 넣은 값으로 계산한 결과 그대로이고, 예측이 아니에요.</p>
+      {recs.map((r) => {
+        const u = unitWord(r.itemId === 'F02' ? 'count' : 'kg');
+        const rows = comparedOf(r);
+        const loss = (r.profit ?? 0) < 0;
+        return (
+          <div key={r.id} className="rp-md__one">
+            <div className="rp-md__head">
+              <strong>
+                {name(r.itemId)} <span className="small muted">{r.version}차 · {r.at.slice(0, 10)}</span>
+              </strong>
+              <span className={`rv-pill rv-pill--${r.decision}`}>{DECISION_LABEL[r.decision]}</span>
+              <span className="rp-md__btns">
+                <a className="btn fl-sm" href={toHash('reviews', r.id)}>
+                  기록 전체 보기
+                </a>
+                <button type="button" className="btn fl-sm" onClick={() => onRemove(r.itemId)}>
+                  빼기
+                </button>
+              </span>
+            </div>
+            <p className="rp-md__lead">{recordLead(r, u)}</p>
+            <p className="small muted">
+              비교한 공급사 {rows.length}곳 · 받은 견적 {quoteCountOf(rows)}곳
+              {!r.compared?.length && ' · 비교 목록을 저장하기 전 기록이라 고른 공급사만 있어요'}
+            </p>
+            <ComparedTable r={r} u={u} newQuotes={[]} />
+            <div className="sim-kpis rv-kpis rp-md__kpis">
+              <div>
+                <span>마진율 (목표 {r.target || '-'}%)</span>
+                <b>{r.netMargin != null ? pct(r.netMargin) : '-'}</b>
+              </div>
+              <div>
+                <span>손익분기 (소진율)</span>
+                <b>{r.beQty != null ? `${num(r.beQty)}${u}` : '-'}</b>
+                <small className="rv-kpis__who">{r.beQty != null ? `소진율 ${pct(r.beRate ?? 0)}` : '이 조건으로는 다 팔아도 손해예요'}</small>
+              </div>
+              <div>
+                <span>{loss ? '손해' : '이익'}</span>
+                <b className={r.profit == null ? 'rv-ns' : loss ? 'neg' : 'pos'}>{r.profit == null ? '-' : wonMan(Math.abs(r.profit))}</b>
+                {r.quantity ? <small className="rv-kpis__who">초도 물량 {num(Number(r.quantity))}{u} 다 팔면</small> : null}
+              </div>
+              <div>
+                <span>총 매입</span>
+                <b>{r.orderAmount == null ? '-' : wonMan(r.orderAmount)}</b>
+                {r.maxPurchase != null && <small className="rv-kpis__who">그때 목표 원가 {won(r.maxPurchase)}/{u}</small>}
+              </div>
+            </div>
+            <p className="rv-memo">
+              <b>MD 의견</b> {r.condition ? `보류 조건: ${r.condition}. ` : ''}
+              {r.memo || <span className="muted">의견 없음</span>}
+            </p>
+          </div>
+        );
+      })}
+    </section>
   );
 }

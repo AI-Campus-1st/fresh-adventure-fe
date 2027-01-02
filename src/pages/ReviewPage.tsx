@@ -2,9 +2,13 @@
 // One screen: left '내 가정', right the conclusion, bar, four KPIs and 매입가 변동. Results are calculations under the
 // MD's own assumptions, computed by the server; inputs are never filled from market prices (CLAUDE.md, PTS §11.2).
 // Not in this step: 검토 기록 저장 (의견·상태·버전), 1장 내보내기, 이 기록으로 질문하기 — no records API yet.
+import { PdfButton } from '../components/common/PdfSave';
 import { toHash, type ReviewStep } from '../app/router';
 import { PageHead } from '../components/common/PageHead';
 import { ItemPicker } from '../features/intel/ItemPicker';
+import { ItemPickCard } from '../features/intel/ItemPickCard';
+import { ItemTitle } from '../features/review/ItemTitle';
+import { useOpenItems } from '../features/ask/openItems';
 import '../features/intel/intel.css';
 import { INPUT_LABEL, pointText } from '../features/review/labels';
 import { PriceBasisFilter, SimHead, SimKpis, SimResult } from '../features/review/SimResult';
@@ -18,12 +22,13 @@ import { SuppliersStep } from '../features/review/SuppliersStep';
 import { CompareStep } from '../features/review/CompareStep';
 import { RequestStep } from '../features/review/RequestStep';
 import { RecheckStep, RecordStep } from '../features/review/RecordStep';
-import { priceOf, useFlow } from '../features/review/flow';
+import { priceOf, shipExtra, useFlow } from '../features/review/flow';
 import { num, unitWord, won } from '../features/review/labels';
 import { josa } from '../features/briefing/format';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useAsk } from '../features/ask/askState';
 import { TourBar, type TourStep } from '../features/tour/TourBar';
+import { ReviewAsk } from '../features/review/ReviewAsk';
 import '../features/review/review.css';
 import { useApi } from '../hooks/useApi';
 import type { ItemsBody } from '../services/api/intelTypes';
@@ -57,10 +62,12 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
   const marketNote = (sim ?? last)?.notes.find((n) => n.key === 'market_price')?.text ?? null;
   const [flow] = useFlow(itemId ?? '');
   const ask = useAsk();
+  const openItems = useOpenItems();
   // 자세히 보기: ③에서 누른 공급사 단가를 매입가 칸에 넣어 지금 계산 화면을 그대로 써요 (시안 Detail).
   const [detailId, detailPrice] = (flow.detail ?? '').split('@');
   const detailPick = flow.picks.find((p) => p.id === detailId) ?? null;
   const detailValue = detailPick ? (detailPrice ? Number(detailPrice) : priceOf(detailPick, flow)) : null;
+  const detailShipExtra = step === 'detail' && detailPick ? shipExtra(flow.quotes[detailPick.id]?.terms) : false;
   // 수박(F02)은 개로 팔아요 (fe #94 리뷰, 민지 6번). 계산이 오면 서버 base_unit, 그 전에는 품목으로.
   const detailUnit = unitWord(sim?.base_unit ?? last?.base_unit ?? (itemId === 'F02' ? 'count' : 'kg'));
   useEffect(() => {
@@ -83,7 +90,21 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
   );
   const head = (
     <>
-      <PageHead icon="abacus.png" title="도입 검토" description={null} />
+      {/* 1/2 혜인: 상품 인텔리전스처럼 '[수박 ⌄] 도입 검토' — 품목은 제목 안에서 바꿔요(②부터는 바꿀지 먼저 물어요). */}
+      <PageHead
+        icon="abacus.png"
+        title={
+          itemId && list.length ? (
+            <span className="ts-title">
+              <ItemTitle itemName={nameOf(itemId)} picker={picker} /> 도입 검토
+            </span>
+          ) : (
+            '도입 검토'
+          )
+        }
+        description={null}
+        aside={itemId && list.length ? <PdfButton /> : undefined}
+      />
       {switchTo && (
         <SwitchItemDialog
           from={nameOf(itemId)}
@@ -103,16 +124,38 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
     return (
       <>
         {head}
-        <div className="intel-bar">{picker}</div>
-        <p className="muted">품목을 고르면 ① 목표 원가부터 시작해요.</p>
+        {/* 1/2 혜인(품목 선택 강조 시안): 품목 고르기 카드를 첫 할 일로. 고르기 전에는 단계 표시를 두지 않아요(1/2 혜인). 도입 검토는 16개 모두 열려요. */}
+        <ItemPickCard
+          items={list}
+          heading="어떤 품목을 도입 검토할까요?"
+          sub="품목을 고르면 ① 목표 원가부터 시작해요. 시작값은 미리 채워져 있어요."
+          brief={openItems.brief}
+          recent={openItems.recent}
+          askExample="딸기 목표 원가 잡아 줘"
+          onPick={(id) => (window.location.hash = toHash('review', id, 'target'))}
+        />
       </>
     );
   }
 
+  // 사이드 패널: 말로 값 바꾸기 (1/1 혜인). 품목을 바꾸면 새로.
+  const askPanel = (
+    <ReviewAsk
+      key={itemId}
+      itemId={itemId}
+      step={step}
+      unit={unitWord(sim?.base_unit ?? last?.base_unit ?? (itemId === 'F02' ? 'count' : 'kg'))}
+      draft={draft}
+      update={update}
+      target={target}
+      setTarget={setTarget}
+    />
+  );
+  const steps = <StepBar step={step} />;
   const bar = (
     <>
+      {askPanel}
       {step !== 'detail' && <TourBar step={step as TourStep} itemId={itemId} />}
-      <StepBar itemId={itemId} step={step} />
     </>
   );
 
@@ -120,7 +163,6 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
     return (
       <>
         {head}
-        <div className="intel-bar">{picker}</div>
         {bar}
         {ask.quoteWhy !== null && (
           <div className="ask-answer">
@@ -137,13 +179,15 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
           setPromo={setPromo}
           target={target}
           setTarget={setTarget}
+          picker={picker}
+          steps={steps}
         />
       </>
     );
   }
 
   const itemName = list.find((i) => i.item_id === itemId)?.item_name_ko ?? '이 품목';
-  const fp = { itemId, itemName, draft, promo, target };
+  const fp = { itemId, itemName, draft, promo, target, picker, steps };
   const flowScreens: Partial<Record<ReviewStep, ReactElement>> = {
     suppliers: <SuppliersStep {...fp} />,
     compare: <CompareStep {...fp} />,
@@ -155,8 +199,12 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
     return (
       <>
         {head}
-        <div className="intel-bar">{picker}</div>
-        {step !== 'recheck' ? bar : <TourBar step="recheck" itemId={itemId} />}
+        {step !== 'recheck' ? bar : (
+          <>
+            {askPanel}
+            <TourBar step="recheck" itemId={itemId} />
+          </>
+        )}
         {flowScreens[step]}
       </>
     );
@@ -175,8 +223,9 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
   return (
     <>
       {head}
+      {askPanel}
       <div className="fl-row fl-row--start">
-        <a href={toHash('review', itemId, 'compare')}>‹ ③ 매입 조건 비교로</a>
+        <a href={toHash('review', itemId, 'compare')}>‹ 매입 조건 비교로</a>
       </div>
       {detailPick && detailValue !== null && (
         <div className="ts-head">
@@ -225,17 +274,18 @@ export function ReviewPage({ itemId, step = 'target' }: { itemId: string | null;
               <p className="say sim-wait">{waitLine}</p>
             )}
           </div>
-          {/* 12/31 혜인: 남는 돈 → 핵심 지표 4칸 → 목표 원가 → 그래프 순서 */}
-          {ready && sim && sim.revenue !== null && sim.profit !== null && <SimKpis sim={sim} withHead />}
+          {/* 12/31 혜인: 남는 돈 → 핵심 지표 4칸 → 목표 원가 → 그래프 순서.
+              1/2 혜인: 그래프도 ①과 같은 순서 — 24개월 시세와 비교 → 매입가별 이익 → 손익분기 판매가 → 판매가 구성 */}
+          {ready && sim && sim.revenue !== null && sim.profit !== null && <SimKpis sim={sim} withHead target={target} extraShip={detailShipExtra} />}
           {sim && <TargetCost sim={sim} promo={basis === 'promo'} />}
+          {ready && sim && <KamisHistoryStrip sim={sim} compact />}
           {ready && sim && <SimResult sim={sim} promo={basis === 'promo'} hideKpis />}
-          {ready && sim && <KamisHistoryStrip sim={sim} />}
           {result.state === 'error' && <p className="load-error">{result.message}</p>}
         </div>
       </div>
       <div className="sim-next">
         <a className="btn" href={toHash('review', itemId, 'compare')}>
-          ← ③ 다른 공급사와 비교
+          ← 다른 공급사와 비교
         </a>
         <a className="btn primary" href={toHash('review', itemId, 'compare')}>
           {detailPick ? `${detailPick.name} ` : ''}견적 요청서 쓰기 →
@@ -258,7 +308,7 @@ function SwitchItemDialog({ from, to, onCancel, onConfirm }: { from: string; to:
       <div className="rv-dlg" role="alertdialog" aria-modal="true" aria-labelledby="rv-dlg-t" aria-describedby="rv-dlg-d" onClick={(e) => e.stopPropagation()}>
         <h2 id="rv-dlg-t">{to}{roJosa(to)} 바꿀까요?</h2>
         <div id="rv-dlg-d">
-          <p>{to}{josa(to, '은', '는')} ① 목표 원가부터 처음 시작해요.</p>
+          <p>{to}{josa(to, '은', '는')} 목표 원가부터 처음 시작해요.</p>
           <p>
             {from}에서 넣은 값(목표 원가·고른 공급사·받은 견적)은 그대로 남아요. {from}{josa(from, '을', '를')} 다시 고르면 이어서 할 수 있어요.
           </p>

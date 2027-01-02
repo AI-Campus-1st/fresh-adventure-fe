@@ -1,14 +1,15 @@
 // 이어서 물어보기 (캔버스 시안 Ask `p-asknext`): 상품 인텔리전스·후보 비교 아래에 붙는 질문칸. 보내기 전에 어느 화면이
 // 열릴지 한 줄로 미리 알려 줘요. 품목을 말하면 AI 없이 화면을 열고, '정리해 줘'처럼 넓은 질문만 리포트 초안을 써요.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AiChat } from './AiChat';
 import { toHash } from '../../app/router';
 import { useApi } from '../../hooks/useApi';
 import { startDraft, startErrorText } from '../research/startDraft';
 import type { ItemsBody } from '../../services/api/intelTypes';
-import { josa, plan, SEND_LABEL, type Ctx } from './askPlan';
-import { runPlan, useAsk } from './askState';
+import { josa, plan, SEND_LABEL, type Ctx, type View } from './askPlan';
+import { loadLastItems, runPlan, saveLastItems, useAsk } from './askState';
 import { useOpenItems } from './openItems';
+import { ToPanel } from './SidePanel';
 
 export function useItemName() {
   const items = useApi<ItemsBody>('/items');
@@ -17,39 +18,61 @@ export function useItemName() {
 
 export function useStartReport() {
   const [err, setErr] = useState<string | null>(null);
-  const start = (q: string) => {
+  const start = (q: string, itemIds: string[] = []) => {
     setErr(null);
-    startDraft(q)
+    startDraft(q, undefined, itemIds)
       .then((id) => (window.location.hash = toHash('report', id)))
       .catch((e: unknown) => setErr(startErrorText(e)));
   };
   return { start, err };
 }
 
-export function AskNext({ view, cur }: { view: 'intel' | 'compare'; cur: string[] }) {
+export function AskNext({
+  view,
+  cur,
+  intercept,
+  chips,
+}: {
+  view: View;
+  cur: string[];
+  /** 화면이 먼저 읽는 말(도입 검토: '판매가 45,000원으로'). true면 일반 질문으로 보내지 않아요. */
+  intercept?: (q: string) => boolean;
+  /** 화면이 주는 예시 칩. 없으면 화면 종류에 맞는 기본 칩. */
+  chips?: string[];
+}) {
   const ask = useAsk();
   const name = useItemName();
   const [q, setQ] = useState('');
-  const [focused, setFocused] = useState(false);
   const { start, err } = useStartReport();
   const { isOpen } = useOpenItems();
-  const ctx: Ctx = { view, cur, askOne: ask.askOne, focus: ask.focus, name, isOpen };
+  const curKey = cur.join(',');
+  useEffect(() => {
+    if (curKey) saveLastItems(curKey.split(','));
+  }, [curKey]);
+  const ctx: Ctx = { view, cur, askOne: ask.askOne, focus: ask.focus, name, isOpen, last: cur.length ? undefined : loadLastItems() };
   const p = q.trim() ? plan(q.trim(), ctx) : null;
   const send = () => {
+    if (q.trim() && intercept?.(q.trim())) {
+      setQ('');
+      return;
+    }
     if (!p) return;
     runPlan(p, q.trim(), ctx, start);
     setQ('');
   };
   const n = name(cur[0] ?? '');
   const z = name(cur[cur.length - 1] ?? '');
-  const sugg =
+  const sugg = chips ?? (
     view === 'intel'
       ? ['참외도 같이 봐 줘', `${n} 가격은 어때?`, `${n} 공급사는 어디 있어?`, `${n} 마진 얼마나 남아?`]
-      : cur.length > 1
+      : view === 'compare' && cur.length > 1
         ? [`${n} 자세히 보여 줘`, `${josa(z, '은', '는')} 빼 줘`, '시기는 어때?', '대파도 같이 봐 줘']
-        : ['미나리·참외 비교해 줘', '딸기 언제 들여야 해?', '양파 가격은 어때?'];
-  // 글래스 알약 하나만 늘 보여요. 예시 칩은 칸을 눌렀을 때만, 어느 화면이 열릴지는 입력할 때만 위에 떠요(화면을 덜 가리게).
-  const showChips = focused && !q.trim();
+        : cur.length
+          ? // 1/2: 리포트 패널 [질문]처럼 품목이 정해진 화면은 그 품목으로 예시를 보여요.
+            [`${n} 가격은 어때?`, `${n} 공급사는 어디 있어?`, cur.length > 1 ? `${cur.slice(0, 3).map((id) => name(id)).join('·')} 비교해 줘` : `${n} 마진 얼마나 남아?`]
+          : ['미나리·참외 비교해 줘', '딸기 언제 들여야 해?', '양파 가격은 어때?']);
+  // 12/31 사이드 패널: 화면을 가리지 않으니 예시 칩은 칸이 비어 있으면 늘 보여요.
+  const showChips = !q.trim();
   return (
     <div className="ask-next">
       {/* 12/31 혜인: 입력할 때 뜨던 '→ … 화면으로 가요' 안내 줄은 뺌 (첫 화면 질문 칸과 같게). */}
@@ -81,8 +104,6 @@ export function AskNext({ view, cur }: { view: 'intel' | 'compare'; cur: string[
           value={q}
           autoComplete="off"
           onChange={(e) => setQ(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -107,8 +128,10 @@ export function AskAnswer({ children }: { children: React.ReactNode }) {
   const ask = useAsk();
   if (!ask.askQ) return null;
   return (
-    <AiChat key={ask.askQ} q={ask.askQ}>
-      {children}
-    </AiChat>
+    <ToPanel slot="answer">
+      <AiChat key={ask.askQ} q={ask.askQ}>
+        {children}
+      </AiChat>
+    </ToPanel>
   );
 }

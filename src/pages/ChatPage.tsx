@@ -8,7 +8,8 @@ import { toHash } from '../app/router';
 import { GemButton } from '../features/favorites/GemButton';
 import { useFavorites } from '../features/favorites/favorites';
 import { dateTimeText } from '../features/report/reportLogic';
-import type { ConvEntry, Conversation } from '../layouts/conversations';
+import { convTitle, type ConvEntry, type Conversation } from '../layouts/conversations';
+import { useItemName } from '../features/ask/AskNext';
 import { useConversations, useRowDetails } from '../layouts/useConversations';
 import '../features/favorites/favorites.css';
 import '../features/report/report.css';
@@ -75,6 +76,7 @@ export function ChatPage({ convId }: { convId: string | null }) {
   const conv = convs?.find((c) => c.id === convId || c.entries.some((e) => e.id === convId || e.merged.includes(convId ?? ''))) ?? null;
   const details = useRowDetails(conv?.entries ?? EMPTY);
   const favorites = useFavorites();
+  const itemName = useItemName();
 
   if (convs === null) return <p className="muted">대화를 불러오는 중이에요.</p>;
   if (!conv) {
@@ -84,19 +86,21 @@ export function ChatPage({ convId }: { convId: string | null }) {
       </p>
     );
   }
+  const head = convTitle(conv, itemName);
   const nDone = conv.entries.filter((e) => rowState(e).k === 'done').length;
   const nDraft = conv.entries.filter((e) => e.draft && !e.busy).length;
   return (
     <>
       <p className="crumb">
-        <a href={toHash('history')}>기록</a> › <b>{conv.title}</b>
+        <a href={toHash('history')}>기록</a> › <b>{head.title}</b>
       </p>
       <header className="page-head chat-head">
         <div className="page-head-main">
           <h1 className="menu-title">
             <img className="fx-ic" src="/icons/speech_balloon.png" alt="" width={30} height={30} />
-            {conv.title}
+            {head.title}
           </h1>
+          {head.byItems && <p className="small muted chat-q">질문 “{conv.title}”</p>}
           <p className="chat-stats">
             <span>시작 {dateTimeText(conv.started)}</span>
             <span className="dotsep">·</span>

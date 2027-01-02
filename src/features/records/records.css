@@ -56,3 +56,4 @@ tr.rv-open > td { border-bottom-color: transparent; }
 /* 12/31: 기록 › 리포트 전체 표의 최근 리포트 옆 별 (글자 줄에 맞춘 작은 별) */
 .hist-star { margin-left: 4px; padding: 2px; }
 .hist-star .fav-gem { width: 20px; height: 20px; }
+

@@ -9,21 +9,31 @@ interface Branch {
   children: ReactNode;
 }
 
-export function NextSplit({ report, review, foot }: { report: Branch; review: Branch; foot?: ReactNode }) {
+/** pdf: 1/2 혜인 — 도입 검토 칸 아래 남던 여백에 'PDF로 저장' 블록. 왼쪽 리포트 칸과 높이를 맞춰요. */
+export function NextSplit({ report, review, foot, pdf }: { report: Branch; review: Branch; foot?: ReactNode; pdf?: ReactNode }) {
+  const card = (b: Branch) => (
+    <div key={b.title} className="next-split__card">
+      <div className="next-split__head">
+        <img src={`/icons/${b.icon}`} alt="" width={28} height={28} />
+        <strong>{b.title}</strong>
+      </div>
+      <p>{b.when}</p>
+      <div className="next-split__act">{b.children}</div>
+    </div>
+  );
   return (
     <section className="next-split" aria-label="다음 단계">
       <h2 className="next-split__title">다음 단계</h2>
       <div className="next-split__grid">
-        {[report, review].map((b) => (
-          <div key={b.title} className="next-split__card">
-            <div className="next-split__head">
-              <img src={`/icons/${b.icon}`} alt="" width={28} height={28} />
-              <strong>{b.title}</strong>
-            </div>
-            <p>{b.when}</p>
-            <div className="next-split__act">{b.children}</div>
+        {card(report)}
+        {pdf ? (
+          <div className="next-split__col">
+            {card(review)}
+            {pdf}
           </div>
-        ))}
+        ) : (
+          card(review)
+        )}
       </div>
       {foot && <p className="next-split__foot">{foot}</p>}
     </section>

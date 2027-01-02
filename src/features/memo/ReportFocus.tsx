@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { toHash } from '../../app/router';
 import { startRevision, startErrorText } from '../research/startDraft';
 import { findQuote, QuotePop, type Spot } from './MemoLayer';
+import { ToPanel, usePanel } from '../ask/SidePanel';
+import { pinHost, pinWhere } from './MemoPin';
 import { cleanQuote, loadMemos, MAX_MEMOS, memoEntries, saveMemos, type Memo, touchesNoMemo } from './memoLogic';
 
 export interface FromReport {
@@ -77,6 +79,15 @@ export function ReportFocus({ screen, basketKey, sections, defaultOn, head, make
   const [fab, setFab] = useState<(Spot & { sec: string }) | null>(null);
   const [pop, setPop] = useState<(Spot & { sec: string }) | null>(null);
   const full = memos.length >= MAX_MEMOS;
+  // 1/2 혜인: 담으면 AI 패널이 닫혀 있어도 열어서, 담긴 게 바로 보이게 해요.
+  const panel = usePanel();
+
+  // 1/2: 블록 ✎(MemoPin) — 누르면 인용 없이 블록 자리만 담는 메모 창을 열어요.
+  useEffect(() => pinHost.mount((o) => {
+    setFab(null);
+    setPop({ quote: '', left: o.left, top: o.top, bottom: o.bottom, sec: pinWhere(o.sec, o.label) });
+  }), []);
+  useEffect(() => pinHost.setWheres(memos.map((m) => m.where ?? '')), [memos]);
 
   // 화면 구역(.intel-sec) 안 글을 드래그하면 ✎ 메모. 다음 단계·질문 칸 글은 빼요.
   useEffect(() => {
@@ -133,7 +144,7 @@ export function ReportFocus({ screen, basketKey, sections, defaultOn, head, make
   }, [quotesKey]);
 
   // 꼭 넣을 것: 기본(물어본 구역 + 메모 단 구역)에서 MD가 끄고 켠 것만 바꿔요.
-  const memoSecs = useMemo(() => sections.filter((s) => memos.some((m) => m.where?.endsWith(`· ${s}`))), [sections, memos]);
+  const memoSecs = useMemo(() => sections.filter((s) => memos.some((m) => m.where?.endsWith(`· ${s}`) || m.where?.includes(`· ${s} · `))), [sections, memos]);
   const [flip, setFlip] = useState<Record<string, boolean>>({});
   const isOn = (s: string) => flip[s] ?? (defaultOn.includes(s) || memoSecs.includes(s));
   const focus = sections.filter(isOn);
@@ -175,7 +186,7 @@ export function ReportFocus({ screen, basketKey, sections, defaultOn, head, make
             setFab(null);
           }}
         >
-          ✎ 리포트 메모
+          + AI 담기
         </button>
       )}
       {pop && (
@@ -185,8 +196,9 @@ export function ReportFocus({ screen, basketKey, sections, defaultOn, head, make
           where={`${screen} · ${pop.sec}`}
           onCancel={() => setPop(null)}
           onSave={(note) => {
-            update((ms) => [...ms, { id: newId(), quote: pop.quote, note: note.trim(), where: `${screen} · ${pop.sec}` }]);
+            update((ms) => [...ms, { id: newId(), quote: pop.quote || null, note: note.trim(), where: `${screen} · ${pop.sec}` }]);
             setPop(null);
+            panel?.setOpen(true);
             window.getSelection()?.removeAllRanges();
           }}
         />
@@ -222,18 +234,21 @@ export function ReportFocus({ screen, basketKey, sections, defaultOn, head, make
         </div>
       </div>
 
-      <div className="rf-sec">
+      {/* 1/2 혜인: 리포트 메모 목록은 리포트 화면처럼 오른쪽 AI 패널에 모여요. 카드에는 개수만. */}
+      <p className="rf-hint">
+        {mine.length ? `AI 패널에 메모 ${mine.length}개를 담았어요. ` : ''}화면 글을 드래그하거나 차트·표의 [+ AI 담기]를 누르면 오른쪽 AI 패널에 메모가 담겨요. 패널에서 한꺼번에 리포트로 보내요 · 최대 {MAX_MEMOS}개
+      </p>
+      {mine.length > 0 && (
+      <ToPanel slot="ask">
+      <div className="rf-panel" role="region" aria-label="리포트 메모">
         <span className="rf-label">
-          메모 {mine.length}개{from && memos.length > mine.length ? ` · 리포트에서 단 메모 ${memos.length - mine.length}개` : ''}
+          담은 메모 {mine.length}개{from && memos.length > mine.length ? ` · 리포트에서 단 메모 ${memos.length - mine.length}개` : ''}
         </span>
-        {mine.length === 0 ? (
-          <p className="rf-hint">위 화면 글을 드래그하면 ✎ 리포트 메모를 달 수 있어요 · 최대 {MAX_MEMOS}개</p>
-        ) : (
           <ol className="rf-list">
             {mine.map((m) => (
               <li key={m.id}>
                 <span className="rf-where">{m.where?.slice(screen.length + 3)}</span>
-                <span className="mq">“{m.quote}”</span>
+                {m.quote && <span className="mq">“{m.quote}”</span>}
                 <span>{m.note}</span>
                 <button type="button" className="memo-dock__x" aria-label="메모 지우기" title="지우기" onClick={() => update((ms) => ms.filter((x) => x.id !== m.id))}>
                   ×
@@ -241,8 +256,25 @@ export function ReportFocus({ screen, basketKey, sections, defaultOn, head, make
               </li>
             ))}
           </ol>
-        )}
+        {/* 1/2 혜인: 담은 메모는 패널에서 한꺼번에 보내요('리포트에 꼭 넣을 것'도 같이). 왼쪽 카드 버튼과 같은 일을 해요. */}
+        <div className="rf-panel__acts">
+          {from ? (
+            <button type="button" className="btn primary sm" disabled={busy || entries.length === 0} onClick={revise}>
+              {busy ? '보내는 중이에요…' : `메모 ${entries.length}개로 ‘${from.title}’ 수정하기 →`}
+            </button>
+          ) : (
+            <button type="button" className="btn primary sm" onClick={makeNew}>
+              메모 {mine.length}개로 리포트 만들기 →
+            </button>
+          )}
+          <button type="button" className="as-link small" onClick={() => update((ms) => ms.filter((m) => !m.where?.startsWith(screen)))}>
+            비우기
+          </button>
+        </div>
+        {focus.length > 0 && !from && <p className="rf-hint">‘{focus.join(' · ')}’도 꼭 넣어 달라고 같이 보내요.</p>}
       </div>
+      </ToPanel>
+      )}
 
       <div className="rf-acts">
         {from ? (

@@ -5,6 +5,7 @@ import { InfoTitle } from '../../components/common/InfoTitle';
 import type { NoteKey, Scenario, Simulation, UnitBreakdown } from '../../services/api/simulationTypes';
 import { num, pct, unitWord, won, wonMan } from './labels';
 import { ResultMole } from './ReviewMole';
+import { SHIP_EXTRA_NOTE } from './flow';
 
 const note = (s: Simulation, key: NoteKey) => s.notes.find((n) => n.key === key)?.text ?? null;
 const numVal = (v: number | string | null) => (typeof v === 'number' ? v : null);
@@ -65,12 +66,11 @@ export function SimResult({ sim, promo = false, hideKpis = false }: { sim: Simul
   if (revenue === null || profit === null) return null;
   return (
     <div className="sim-res">
-      <PriceLine sim={sim} word={promo ? '행사가' : '내 판매가'} />
-      {sim.unit_breakdown && <UnitBar sim={sim} b={sim.unit_breakdown} />}
-
+      {/* 1/2 혜인: 중요한 순서 — 매입가별 이익 → 손익분기 판매가 → 판매가 구성. 제목은 할 일(행동형), 원래 이름은 옆에 작게 */}
       {!hideKpis && <SimKpis sim={sim} />}
-
-      <CostRangeRows sim={sim} />
+      <CostRangeRows sim={sim} compact />
+      <PriceLine sim={sim} word={promo ? '행사가' : '내 판매가'} />
+      {sim.unit_breakdown && <UnitBar sim={sim} b={sim.unit_breakdown} lead />}
       {!hideKpis && <SimFoot sim={sim} />}
     </div>
   );
@@ -80,7 +80,35 @@ export function SimResult({ sim, promo = false, hideKpis = false }: { sim: Simul
  * 핵심 지표 4칸 (마진율·투자 수익률·손익분기 물량·소진율). 12/31 혜인: 계산 화면에서는 남는 돈 바로 아래로 올리고,
  * 정의 문장(SimFoot)은 제목 옆 ⓘ에 접어요. `withHead`가 없으면 예전처럼 칸만.
  */
-export function SimKpis({ sim, withHead = false }: { sim: Simulation; withHead?: boolean }) {
+/** 12/31 멘토 테스트: 목표 마진을 바꿔도 위쪽 마진율이 그대로라 고장처럼 보였어요. 마진율은 지금 매입가의 실제 결과라 그대로가
+ *  맞고, 목표와 견줘 `목표 n% 충족/미달`을 붙여요(③·⑤와 같은 말). 판단은 서버 값 `target_margin.purchase_price_gap`(매입가 − 목표 원가)의 부호.
+ *  고른 공급사 견적이 배송비 별도면 서버 마진에 그 배송비가 없어서, ③·⑤처럼 판단을 빼고 `SHIP_EXTRA_NOTE`를 보여요 (fe #94 리뷰, 선진 1번·6번). */
+export function targetVerdict(
+  sim: Pick<Simulation, 'target_margin'>,
+  target: string | undefined,
+  extraShip = false,
+): { tone: 'ok' | 'short' | 'muted'; text: string } | null {
+  const t = target?.trim();
+  if (extraShip) return { tone: 'muted', text: SHIP_EXTRA_NOTE };
+  const gap = sim.target_margin?.purchase_price_gap;
+  if (!t || gap === null || gap === undefined) return null;
+  return gap <= 0 ? { tone: 'ok', text: `목표 ${t}% 충족` } : { tone: 'short', text: `목표 ${t}% 미달` };
+}
+
+export function SimKpis({
+  sim,
+  withHead = false,
+  target,
+  extraShip = false,
+}: {
+  sim: Simulation;
+  withHead?: boolean;
+  /** 목표 마진(%) 입력값 */
+  target?: string;
+  /** 고른 공급사 견적이 배송비 별도인지 */
+  extraShip?: boolean;
+}) {
+  const verdict = targetVerdict(sim, target, extraShip);
   const loss = (sim.profit ?? 0) < 0;
   const u = unitWord(sim.base_unit);
   const beQty = sim.break_even_qty;
@@ -100,12 +128,19 @@ export function SimKpis({ sim, withHead = false }: { sim: Simulation; withHead?:
           info={
             <>
               {note(sim, 'margin') ?? '고정비 반영 전'} {sim.margin_pct === null ? '-' : pct(sim.margin_pct)}
+              <br />
+              지금 매입가로 계산한 실제 결과예요. 목표 마진은 아래 목표 원가에 쓰여요.
             </>
           }
         />
         <b className={(sim.net_margin_pct ?? 0) < 0 ? 'neg' : undefined}>
           {sim.net_margin_pct === null ? '-' : pct(sim.net_margin_pct)}
         </b>
+        {verdict && (
+          <small className={`sim-kpi__goal is-${verdict.tone}`} data-testid="margin-goal">
+            {verdict.text}
+          </small>
+        )}
       </div>
       <Kpi label="투자 수익률" value={sim.roi_pct === null ? '-' : pct(sim.roi_pct)} neg={loss} />
       <Kpi label="손익분기 물량" value={beQty === null ? '-' : `${num(beQty)}${u}`} sub={beQty === null ? '다 팔아도 손해예요' : null} />
@@ -137,7 +172,9 @@ function PriceLine({ sim, word }: { sim: Simulation; word: string }) {
   const allSold = note(sim, 'break_even_price');
   return (
     <section className="sim-price" aria-label="손익분기 판매가">
-      <h2>손익분기 판매가</h2>
+      <h2>
+        행사가 하한선 확인하기 <small className="sim-h2sub">손익분기 판매가</small>
+      </h2>
       <div className="sim-pnums">
         <div>
           <span>손해 안 보는 가격</span>
@@ -173,12 +210,25 @@ interface Part {
  * 고정비 → 남는 돈. In a loss the costs fill the bar and the part the price does not cover is hatched red. Widths are
  * drawing only; amounts are the server's whole-KRW values (their total can differ from the price by 1원).
  */
-function UnitBar({ sim, b }: { sim: Simulation; b: UnitBreakdown }) {
+export function UnitBar({
+  sim,
+  b,
+  buyLabel = '매입가',
+  lead = false,
+  title = '줄일 수 있는 비용 찾기',
+}: {
+  sim: Simulation;
+  b: UnitBreakdown;
+  buyLabel?: string;
+  lead?: boolean;
+  /** 1/2 혜인: 검토 기록(상사 보고)에서는 할 일 제목 대신 보고용 이름 */
+  title?: string;
+}) {
   const u = unitWord(sim.base_unit);
   const a = sim.assumptions;
   const p = numVal(a.selling_price.value);
   const parts: Part[] = [
-    { key: 'purchase', label: '매입가', amount: b.purchase, missing: false },
+    { key: 'purchase', label: buyLabel, amount: b.purchase, missing: false },
     { key: 'commission', label: '수수료', amount: b.commission, missing: a.commission_pct.value === null },
     {
       key: 'delivery',
@@ -198,8 +248,14 @@ function UnitBar({ sim, b }: { sim: Simulation; b: UnitBreakdown }) {
   return (
     <section className="sim-unit" aria-label="1단위 판매가 나눔">
       <h2>
-        판매가 구성 · {one.slice(0, -1)}{p === null ? '' : ` ${won(p)}`}
+        {title} <small className="sim-h2sub">판매가 구성{p === null ? '' : ` · ${one.slice(0, -1)} ${won(p)}`}</small>
       </h2>
+      {/* 1/2 혜인: ① 오른쪽 칸은 제목 아래 한 줄 결론 먼저 (서버 unit_breakdown.profit) */}
+      {lead && (
+        <p className="sim-lead">
+          {one.slice(0, -1)} 팔면 {b.profit < 0 ? <b className="neg">{won(-b.profit)} 모자라요</b> : <b className="pos">{won(b.profit)} 남아요</b>}
+        </p>
+      )}
       <div
         className="sim-ubar"
         role="img"
@@ -256,7 +312,18 @@ function UnitBar({ sim, b }: { sim: Simulation; b: UnitBreakdown }) {
  * `profit` (entered row: `sim.profit`; low/high: `cost_range.low/high.profit`); the widths only place
  * `break_even_rate_pct` (CLAUDE.md: no frontend calculation).
  */
-function CostRangeRows({ sim }: { sim: Simulation }) {
+export function CostRangeRows({
+  sim,
+  mineLabel = '입력값',
+  compact = false,
+  title = '시세 변동에 따른 이익 확인하기',
+}: {
+  sim: Simulation;
+  mineLabel?: string;
+  compact?: boolean;
+  /** 1/2 혜인: 검토 기록(상사 보고)에서는 보고용 이름 */
+  title?: string;
+}) {
   const cr = sim.cost_range;
   if (!cr) return null;
   const u = unitWord(sim.base_unit);
@@ -277,7 +344,7 @@ function CostRangeRows({ sim }: { sim: Simulation }) {
     cr.status === 'available' && cr.low && cr.high && me
       ? [
           ['낮을 때', cr.low, false],
-          ['입력값', me, true],
+          [mineLabel, me, true],
           ['높을 때', cr.high, false],
         ]
       : [];
@@ -287,21 +354,46 @@ function CostRangeRows({ sim }: { sim: Simulation }) {
   const lowAbove = rows.length > 0 && c !== null && cr.low!.purchase_price > c;
   const highBelow = rows.length > 0 && c !== null && cr.high!.purchase_price < c;
   const qty = q === null ? '' : `${num(q)}${u}`;
+  // 1/2 혜인: ① 오른쪽 칸(compact)은 표 아래 회색 설명을 ⓘ 안으로 접어요. 주의(caution)는 계속 굵게 보여요.
+  const costNote = note(sim, 'cost_range');
+  const foot = [
+    mineLabel === '입력값' ? costNote : costNote?.replace('입력한 매입가', mineLabel),
+    lowAbove ? COST_RANGE_LOW_ABOVE.replace('입력값', mineLabel) : null,
+    highBelow ? COST_RANGE_HIGH_BELOW.replace('입력값', mineLabel) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className="sim-var">
       <div className="sim-vh">
         <InfoTitle
           as="h2"
-          title={`매입가별 이익${qty ? ` · ${qty} 판매 기준` : ''}`}
+          title={
+            <>
+              {title} <small className="sim-h2sub">매입가별 이익{qty ? ` · ${qty} 판매 기준` : ''}</small>
+            </>
+          }
           label="읽는 법 보기"
           info={
             <>
               이익·손해는 전량 판매 시 남거나 모자라는 돈이에요.
+              {compact && foot && (
+                <>
+                  <br />
+                  {foot}
+                </>
+              )}
             </>
           }
         />
         <span className="small">최근 24개월 도매가 변동 폭 적용</span>
       </div>
+      {compact && mineLabel !== '입력값' && sim.profit !== null && (
+        <p className="sim-lead">
+          {mineLabel}로 사면 {qty}에{' '}
+          {sim.profit < 0 ? <b className="neg">{wonMan(-sim.profit)} 손해예요</b> : <b className="pos">{wonMan(sim.profit)} 남아요</b>}
+        </p>
+      )}
       {cr.status === 'na' ? (
         <p className="sim-na">{cr.na_reason}</p>
       ) : (
@@ -315,26 +407,33 @@ function CostRangeRows({ sim }: { sim: Simulation }) {
                 </th>
                 <th scope="col">매입가</th>
                 <th scope="col">손익</th>
-                <th scope="col">
-                  마진율{netNote && <small className="sim-note"> {netNote}</small>}
-                </th>
+                {!compact && (
+                  <th scope="col">
+                    마진율{netNote && <small className="sim-note"> {netNote}</small>}
+                  </th>
+                )}
                 <th scope="col">손익분기</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(([t, sc, mine]) => (
-                <VRow key={t} t={t} s={sc} mine={mine} u={u} qty={qty} />
+                <VRow key={t} t={t} s={sc} mine={mine} u={u} qty={qty} noMargin={compact} />
               ))}
             </tbody>
           </table>
         </>
       )}
-      {(note(sim, 'cost_range') || (cr.caution && cr.caution_reason) || lowAbove || highBelow) && (
+      {!compact && (note(sim, 'cost_range') || (cr.caution && cr.caution_reason) || lowAbove || highBelow) && (
         <p className="sim-foot">
-          {note(sim, 'cost_range')}
-          {lowAbove && <> {COST_RANGE_LOW_ABOVE}</>}
-          {highBelow && <> {COST_RANGE_HIGH_BELOW}</>}
+          {mineLabel === '입력값' ? note(sim, 'cost_range') : note(sim, 'cost_range')?.replace('입력한 매입가', mineLabel)}
+          {lowAbove && <> {COST_RANGE_LOW_ABOVE.replace('입력값', mineLabel)}</>}
+          {highBelow && <> {COST_RANGE_HIGH_BELOW.replace('입력값', mineLabel)}</>}
           {cr.caution && cr.caution_reason && <b> {cr.caution_reason}</b>}
+        </p>
+      )}
+      {compact && cr.caution && cr.caution_reason && (
+        <p className="sim-foot">
+          <b>{cr.caution_reason}</b>
         </p>
       )}
     </div>
@@ -347,7 +446,7 @@ export const COST_RANGE_HIGH_BELOW =
   "최근 24개월은 가장 비쌌던 달도 평년(2021~2025년 같은 달 평균)보다 쌌어요. 그래서 '높을 때'도 입력값보다 낮아요.";
 
 /** 매입가별 이익 표 한 줄 (12/31 혜인). 숫자는 모두 서버 값. */
-function VRow({ t, s, mine, u, qty }: { t: string; s: Scenario; mine: boolean; u: string; qty: string }) {
+function VRow({ t, s, mine, u, qty, noMargin = false }: { t: string; s: Scenario; mine: boolean; u: string; qty: string; noMargin?: boolean }) {
   const profit = s.profit ?? null;
   const loss = profit !== null && profit < 0;
   const rate = s.break_even_rate_pct;
@@ -358,7 +457,7 @@ function VRow({ t, s, mine, u, qty }: { t: string; s: Scenario; mine: boolean; u
         {num(s.purchase_price)}원/{u}
       </td>
       <td className={profit === null ? undefined : loss ? 'neg' : 'pos'}>{profit === null ? '-' : `${loss ? '손해' : '이익'} ${wonMan(Math.abs(profit))}`}</td>
-      <td className={s.net_margin_pct < 0 ? 'neg' : undefined}>{pct(s.net_margin_pct)}</td>
+      {!noMargin && <td className={s.net_margin_pct < 0 ? 'neg' : undefined}>{pct(s.net_margin_pct)}</td>}
       <td>
         {s.break_even_qty === null ? (
           <span className="sim-vtable__sub">팔수록 손해라 회수할 수 없어요</span>
@@ -366,7 +465,7 @@ function VRow({ t, s, mine, u, qty }: { t: string; s: Scenario; mine: boolean; u
           <>
             {num(s.break_even_qty)}
             {u}
-            {rate !== null && rate > 100 && <span className="sim-vtable__sub"> · {qty || '물량'}으로는 못 미침</span>}
+            {rate !== null && rate > 100 && <span className="sim-vtable__sub"><span className="sim-vtable__dot"> · </span>{qty || '물량'}으로는 못 미침</span>}
           </>
         )}
       </td>

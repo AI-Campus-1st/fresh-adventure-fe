@@ -126,11 +126,28 @@ export const SECTION_ORDER: readonly ReportSectionKey[] = [
   'conclusion',
 ];
 
+/**
+ * 1/2 혜인(12/31 멘토 '업무 보고서 형태'): 리포트 본문은 결론부터 — 결론 → 요약 → (핵심 숫자) → 분석 → 리스크 → 추가 조사,
+ * 근거 자료·출처는 부록처럼 맨 끝. 초안(outline)은 SECTION_ORDER 그대로.
+ */
+export const REPORT_ORDER: readonly ReportSectionKey[] = [
+  'conclusion',
+  'summary',
+  'comparison',
+  'items',
+  'business',
+  'marketing',
+  'grade',
+  'risks',
+  'next_steps',
+  'evidence',
+];
+
 /** Sections in the fixed order, whatever order they arrive in; unknown keys go last. */
-export function orderSections<T extends { key: string }>(sections: readonly T[]): T[] {
+export function orderSections<T extends { key: string }>(sections: readonly T[], order: readonly string[] = SECTION_ORDER): T[] {
   const rank = (k: string) => {
-    const i = (SECTION_ORDER as readonly string[]).indexOf(k);
-    return i === -1 ? SECTION_ORDER.length : i;
+    const i = order.indexOf(k);
+    return i === -1 ? order.length : i;
   };
   return [...sections].sort((a, b) => rank(a.key) - rank(b.key));
 }
@@ -146,3 +163,20 @@ export function reportTitle(r: { mode: string; question: string | null; reportTi
   if (r.question) return questionHead(r.question) ?? r.question;
   return r.mode === 'item_interpretation' ? `AI 해석${itemName ? ` · ${itemName}` : ''}` : '질문 없음';
 }
+
+/**
+ * 1/2 혜인: 품목이 2개 이상인 리포트(후보 비교에서 온 것)는 후보 비교 화면 순서로 — 결론 → 요약 → 후보 비교(비교표·히트맵·막대)
+ * → 소싱 지표(레이더) → 품목 요약 → 비즈니스·마케팅 → 리스크 → 추가 조사 → 근거. 품목 하나면 REPORT_ORDER.
+ */
+export const REPORT_ORDER_MULTI: readonly ReportSectionKey[] = [
+  'conclusion',
+  'summary',
+  'comparison',
+  'grade',
+  'items',
+  'business',
+  'marketing',
+  'risks',
+  'next_steps',
+  'evidence',
+];

@@ -108,3 +108,51 @@
 /* 리스크·한계 (12/31): 제목이 있어 아이콘 없이 점 목록 */
 .risk-list { margin: 10px 0 14px; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.6; color: var(--text); }
 .risk-list li::marker { color: #7fd9c9; }
+
+/* 1/2 품목 고르기 카드 (ItemPickCard, 캔버스 '품목 선택 강조 시안') */
+.ipc { max-width: 600px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 22px 24px 18px; margin: 4px 0 20px; background: #fff; border: 2px solid #8fdcc2; border-radius: 18px; box-shadow: 0 6px 24px rgba(15, 107, 80, .08); }
+.ipc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ipc-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.ipc-badge { padding: 4px 10px; border-radius: 999px; background: linear-gradient(90deg, #3cc9a3, #4fb3ea); color: #fff; font-size: 12px; font-weight: 700; }
+.ipc-sub { margin: -6px 0 0; font-size: 13px; color: var(--text-2); }
+.ipc-find { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1px solid var(--border-strong, #cdd5dc); border-radius: 12px; background: #fbfcfc; color: var(--text-3); }
+.ipc-find:focus-within { border-color: var(--key-500, #20c997); box-shadow: 0 0 0 3px rgba(32, 201, 151, .18); }
+.ipc-find input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--text); outline: none; }
+.ipc-group { display: flex; flex-direction: column; gap: 6px; }
+.ipc-group__t { margin: 0; font-size: 12px; font-weight: 700; color: var(--key-700, #0b6e57); }
+.ipc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ipc-chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #bcd7cc; background: #fff; font: inherit; font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; }
+.ipc-chip:hover { background: var(--key-50, #eefbf6); }
+.ipc-chip.is-on { background: #0f6b50; border-color: #0f6b50; color: #fff; }
+.ipc-chip.is-lock { background: #f3f5f6; border-style: dashed; border-color: #cdd5dc; color: #7a848c; cursor: not-allowed; }
+.ipc-chip--s { min-height: 34px; padding: 0 11px; font-size: 13px; }
+.ipc-all { border-top: 1px solid var(--border, #eef1f3); padding-top: 10px; }
+.ipc-all summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
+.ipc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ipc-row__t { width: 34px; font-size: 12px; color: var(--text-3); }
+.ipc-none { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
+.ipc-ask { margin: 0; padding: 9px 12px; border-radius: 10px; background: #f1f8fd; font-size: 13px; color: var(--text-2); }
+.ipc-ask b { color: #1c5d86; }
+/* 후보 비교: 빈 칸 4개 */
+.ipc-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 760px; margin: 4px 0 8px; }
+.ipc-slot { position: relative; min-height: 64px; box-sizing: border-box; border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 2px; background: #fbfcfc; border: 2px dashed #cdd5dc; }
+.ipc-slot small { font-size: 11px; color: var(--text-3); }
+.ipc-slot b { font-size: 16px; color: #7a848c; }
+.ipc-slot.is-on { background: #effaf5; border: 2px solid #8fdcc2; }
+.ipc-slot.is-on b { color: #0f6b50; }
+.ipc-slot .cmp-chip__x { position: absolute; top: 6px; right: 8px; }
+.ipc-left { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: #0f6b50; }
+/* 1/2: 화면 제목 바로 아래 첫 구역은 위 여백을 줄여요(제목 밑 빈 공간). */
+.page-head + .intel-sec { margin-top: 8px; }
+.intel-sup-more { margin: 10px 0 0; font-size: 14px; color: var(--text-2); }
+.intel-sup-more a { font-weight: 700; color: var(--key-700, #0b6e57); }
+/* 1/2 리서치 이력: 이 품목이 나온 리포트 */
+.item-reports { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; }
+.item-reports li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.item-reports a { font-weight: 600; color: var(--text); text-decoration: none; }
+.item-reports a:hover { text-decoration: underline; }
+
+/* 1/2 마케팅 분석: 이번 주 브리핑 연결 줄, 관심 시작 근거 줄 */
+.brief-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: var(--key-50, #f3f8f5); font-size: 13.5px; color: var(--text); }
+.brief-in__tag { padding: 2px 8px; border-radius: 999px; background: var(--key-600, #2f7f52); color: #fff; font-size: 11.5px; font-weight: 700; }
+.onset-basis { margin: 6px 0 0; }

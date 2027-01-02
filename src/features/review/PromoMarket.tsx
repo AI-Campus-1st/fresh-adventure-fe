@@ -1,7 +1,7 @@
 // ① '행사 계획할 때 참고': 11번가에서 지금 잘 팔리는 같은 품목의 정가·할인가·상품명 특징.
 // 제안 API `GET /v1/items/{id}/promo-market` (be 아직 없음, 목업은 개발 서버가 11번가 Open API를 그때그때 불러요).
 // 11번가 약관 제6조 ④ 때문에 저장하지 않고 열 때마다 불러요. 집계(할인율·말 세기)는 서버 값만 보여 줘요.
-// 행사가 칸은 채우지 않아요(PTS §12.2). "이렇게 하세요"라고 말하지 않아요(PTS §11.2).
+// 행사 계획을 열면 할인 중간값으로 행사가 시작값을 채워요(1/1 혜인, MD가 고쳐요). "이렇게 하세요"라고 말하지 않아요(PTS §11.2).
 import { useEffect, useState } from 'react';
 import { apiGet } from '../../services/api/client';
 import { num, won } from './labels';
@@ -32,9 +32,11 @@ interface PromoMarketData {
   top?: PromoProduct[];
 }
 
-type S = { state: 'loading' } | { state: 'ok'; d: PromoMarketData } | { state: 'error' };
+export type PromoMarketState = { state: 'loading' } | { state: 'ok'; d: PromoMarketData } | { state: 'error' };
+type S = PromoMarketState;
 
-function usePromoMarket(itemId: string): S {
+/** 한 번만 불러서 11번가 현황 표와 행사 계획 시작값(할인 중간값)이 같이 써요(1/1 혜인). */
+export function usePromoMarket(itemId: string): S {
   const [s, setS] = useState<S>({ state: 'loading' });
   useEffect(() => {
     const ctrl = new AbortController();
@@ -49,8 +51,7 @@ function usePromoMarket(itemId: string): S {
   return s;
 }
 
-export function PromoMarket({ itemId, itemName }: { itemId: string; itemName: string }) {
-  const s = usePromoMarket(itemId);
+export function PromoMarket({ itemName, s }: { itemName: string; s: S }) {
   const d = s.state === 'ok' ? s.d : null;
   const time = d?.fetched_at ? new Date(d.fetched_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
 
@@ -146,8 +147,8 @@ export function PromoMarket({ itemId, itemName }: { itemId: string; itemName: st
             출처 11번가 · 검색어 "{d.keyword}" · 판매순이지 판매량이 아니고, 쇼핑몰 한 곳이라 시장 전체를 대표하지 않아요.
           </p>
           <p className="ts-muted pm-src">
-            {d.dropped_count ? `관련 없어 보이는 상품 ${d.dropped_count}개는 상품명으로 걸렀어요(완벽하지 않아요). ` : '상품명으로 걸렀어요(완벽하지 않아요). '}
-            할인 폭은 정가 대비 할인가로 셌고, 60% 넘는 할인은 뺐어요. 저장하지 않고 열 때마다 불러와요. 행사가 칸은 채우지 않아요.
+            {d.dropped_count ? `상품명으로 관련 없는 상품 ${d.dropped_count}개를 뺐어요(일부 섞일 수 있어요). ` : '상품명으로 관련 없는 상품을 뺐어요(일부 섞일 수 있어요). '}
+            할인 폭은 정가 대비 할인가로 셌고, 60% 넘는 할인은 뺐어요. 저장하지 않고 열 때마다 불러와요. 행사 계획을 열면 할인 중간값으로 행사가 시작값을 채워요.
           </p>
         </>
       )}
@@ -190,8 +191,8 @@ export function PromoTags({ itemId, itemName }: { itemId: string; itemName: stri
           )}
           <p className="ts-muted small">
             잘 팔리는 순 상위 {d.sample_count}개 상품명에서 센 개수예요.{' '}
-            {d.dropped_count ? `관련 없어 보이는 상품 ${d.dropped_count}개는 상품명으로 걸렀어요(완벽하지 않아요). ` : '상품명으로 걸렀어요(완벽하지 않아요). '}
-            쇼핑몰 한 곳의 결과라 시장 전체를 대표하지 않고, 이 말을 쓰라는 뜻은 아니에요.
+            {d.dropped_count ? `상품명으로 관련 없는 상품 ${d.dropped_count}개를 뺐어요(일부 섞일 수 있어요). ` : '상품명으로 관련 없는 상품을 뺐어요(일부 섞일 수 있어요). '}
+            쇼핑몰 한 곳 결과라 시장 전체와 다를 수 있어요.
           </p>
         </>
       )}

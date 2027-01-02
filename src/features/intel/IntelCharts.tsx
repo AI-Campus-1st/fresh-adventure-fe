@@ -28,6 +28,7 @@ import {
 } from '../../components/charts';
 import { InfoTitle } from '../../components/common/InfoTitle';
 import type { Loaded } from '../../hooks/useApi';
+import { MemoPin } from '../memo/MemoPin';
 
 type Built<P> = { ok: true; props: P } | { ok: false; message: string } | null;
 
@@ -50,6 +51,7 @@ function Slot<P>({ title, info, loaded, built, children }: { title: string; info
   else body = children(built.props);
   return (
     <div className="chart-block">
+      <MemoPin label={title} />
       {info ? (
         <InfoTitle className="chart-block__title" title={title} label={info.label} info={info.content} />
       ) : (
@@ -67,7 +69,7 @@ const body = <T,>(r: Loaded<T>): T | null => (r.state === 'ok' ? r.body : null);
  * line up month by month (2026-12-11, 혜인). The adapter fills a month without a volume row with 0 ('거래 없음');
  * months after the last row are not "no trades" but "not loaded yet", so they become empty points with a footnote.
  */
-function volumeInWindow(resp: MarketMonthlyResponse, span: { from: string; to: string }, props: MonthlyVolumeLineProps): MonthlyVolumeLineProps {
+export function volumeInWindow(resp: MarketMonthlyResponse, span: { from: string; to: string }, props: MonthlyVolumeLineProps): MonthlyVolumeLineProps {
   const last = resp.data.rows.reduce<string | null>((m, r) => (m === null || r.ym > m ? r.ym : m), null);
   if (last === null || last >= span.to) return props;
   const [series] = props.series;

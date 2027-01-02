@@ -8,8 +8,9 @@
 // - 키·비밀값을 읽지 않아요.
 // - 나머지 /v1 요청은 그대로 be로 넘겨요(vite.config.ts의 proxy).
 //
-// be API가 생기면(be #43 공급사, 목표 원가 target-plan, 행사 promo-market) 그 경로를 여기서 지우면 돼요.
-import type { IncomingMessage, ServerResponse } from 'node:http';
+// be API가 생기면(be #43 공급사) 그 경로를 여기서 지우면 돼요. 11번가 promo-market은 be #48로 넘겨요(1/1 혜인). 목표 원가 target-plan은 be #45·#49에
+// 들어와서 1/1 지웠어요(기준 달 선택 be #53도 그대로 be 값을 써요).
+import type { ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { DEMO_PRICES, DEMO_SUPPLIERS, demoSupplier } from '../src/dev/demoSuppliers';
 
@@ -30,7 +31,6 @@ export function exampleApi(api: string): Plugin {
     return j.data;
   }
   const v = (x: number | null) => ({ value: x, source: null, checked_on: null });
-  const withPrice = (a: Assum, k: string, x: number | null) => ({ ...a, [k]: { ...((a[k] as object) ?? {}), value: x } });
   // 시장 숫자만 받으려고 자리 값(매입 1원, 판매 10만 원, 1개)을 넣어요. 계산 결과는 쓰지 않아요.
   const PROBE: Assum = { selling_price: v(100000), purchase_price: v(1), quantity: v(1), fixed_cost: v(0), commission_pct: v(10), shipping_cost: v(0), packaging_cost: v(0), units_per_box: v(1) };
 
@@ -86,100 +86,6 @@ export function exampleApi(api: string): Plugin {
     };
   }
 
-  // ① 목표 원가: 계산은 be(`target_margin_pct` → `target_margin.max_purchase_price`)가 해요. 광고비 나누기만 예시 모드가 해요.
-  async function plan(item: string, a: Assum, selling: number) {
-    const base = withPrice(withPrice(a, 'selling_price', selling), 'purchase_price', null);
-    const t = await simulate(item, base);
-    const be = await simulate(item, { ...base, target_margin_pct: 0 });
-    return {
-      sim: t,
-      plan: {
-        selling_price: selling,
-        status: t.target_margin?.status ?? 'na',
-        na_reason: t.target_margin?.na_reason ?? null,
-        max_purchase_price: t.target_margin?.max_purchase_price ?? null,
-        break_even_purchase_price: be.target_margin?.max_purchase_price ?? null,
-      },
-    };
-  }
-  async function overview(item: string, a: Assum) {
-    try {
-      const s = await simulate(item, withPrice(withPrice(withPrice(a, 'purchase_price', 1), 'selling_price', 100000), 'quantity', 1));
-      const h = s.kamis_history as SimData | null;
-      const rows = (h?.rows ?? []) as Array<{ ym: string }>;
-      return {
-        wholesale_latest: s.kamis_reference_price == null ? null : { price: s.kamis_reference_price, ym: s.kamis_reference_ym },
-        wholesale_range:
-          h && h.status === 'available'
-            ? { from_ym: h.from_ym, to_ym: h.to_ym, months_with_price: h.months_with_price, min_price: h.min_price, min_ym: h.min_ym, max_price: h.max_price, max_ym: h.max_ym, last_ym: rows[rows.length - 1]?.ym ?? null }
-            : null,
-        retail: s.kamis_retail_reference_price == null ? null : { price: s.kamis_retail_reference_price, ym: s.kamis_retail_reference_ym, unit: s.kamis_retail_reference_unit, per_kg: s.kamis_retail_reference_price_per_kg ?? null },
-      };
-    } catch {
-      return null;
-    }
-  }
-  async function targetPlan(q: { item_id: string; assumptions: Assum; promo_price?: number | null; promo_ad_cost?: number | null }) {
-    const a = q.assumptions;
-    const ov = await overview(q.item_id, a);
-    const regularPrice = (a.selling_price as { value: number | null } | undefined)?.value ?? null;
-    const tm = a.target_margin_pct as number | undefined;
-    if (regularPrice === null || tm === undefined) {
-      return { data: { item_id: q.item_id, status: 'na', na_reason: '판매가와 목표 마진을 넣으면 계산해요.', regular: null, promo: null, promo_gap: null, market: null, overview: ov, notes: [] }, meta: meta() };
-    }
-    const reg = await plan(q.item_id, a, regularPrice);
-    let promo = null;
-    let gap = null;
-    if (q.promo_price) {
-      const p = await plan(q.item_id, a, q.promo_price);
-      const qty = (a.quantity as { value: number | null } | undefined)?.value;
-      const ad = q.promo_ad_cost && qty ? Math.round(q.promo_ad_cost / qty) : 0;
-      const max = p.plan.max_purchase_price === null ? null : p.plan.max_purchase_price - ad;
-      promo = { ...p.plan, max_purchase_price: max, ad_cost: q.promo_ad_cost ?? null };
-      gap = max === null || reg.plan.max_purchase_price === null ? null : reg.plan.max_purchase_price - max;
-    }
-    let market = null;
-    const notes: Array<{ key: string; text: string }> = [];
-    if (reg.plan.max_purchase_price !== null) {
-      const m = await simulate(q.item_id, withPrice(a, 'purchase_price', reg.plan.max_purchase_price));
-      market = m.kamis_history ?? null;
-      for (const n of (m.notes ?? []) as Array<{ key: string; text: string }>)
-        if (n.key.startsWith('kamis_history')) notes.push({ ...n, text: n.text.replace('입력한 매입가', `목표 원가 ${reg.plan.max_purchase_price.toLocaleString('ko-KR')}원`) });
-    }
-    const s = reg.sim;
-    for (const n of (s.notes ?? []) as Array<{ key: string; text: string }>) if (n.key === 'target_not_advice') notes.push(n);
-    return {
-      data: {
-        item_id: q.item_id,
-        item_name_ko: s.item_name_ko,
-        base_unit: s.base_unit,
-        status: 'available',
-        na_reason: null,
-        target_margin_pct: tm,
-        regular: reg.plan,
-        promo,
-        promo_gap: gap,
-        market,
-        overview: ov,
-        retail_reference: s.kamis_retail_reference_price == null ? null : { price: s.kamis_retail_reference_price, ym: s.kamis_retail_reference_ym, unit: s.kamis_retail_reference_unit, per_kg: s.kamis_retail_reference_price_per_kg ?? null },
-        notes,
-      },
-      meta: meta(['숫자는 로컬 be 계산이고, 행사 광고비 나누기만 예시 모드가 해요.']),
-    };
-  }
-
-  const body = (req: IncomingMessage) =>
-    new Promise<unknown>((ok) => {
-      let s = '';
-      req.on('data', (c) => (s += c));
-      req.on('end', () => {
-        try {
-          ok(s ? JSON.parse(s) : null);
-        } catch {
-          ok(null);
-        }
-      });
-    });
   const send = (res: ServerResponse, status: number, b: unknown) => {
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -194,15 +100,6 @@ export function exampleApi(api: string): Plugin {
         const url = new URL(req.url, 'http://x');
         const m = req.method ?? 'GET';
         try {
-          if (m === 'POST' && url.pathname === '/v1/simulations/target-plan') {
-            const q = (await body(req)) as Parameters<typeof targetPlan>[0] | null;
-            if (!q?.item_id || !q.assumptions) return send(res, 422, { code: 'invalid', message: 'item_id와 assumptions가 필요해요.' });
-            return send(res, 200, await targetPlan(q));
-          }
-          const pm = url.pathname.match(/^\/v1\/items\/([^/]+)\/promo-market$/);
-          if (m === 'GET' && pm) {
-            return send(res, 200, { data: { item_id: pm[1], status: 'na', na_reason: '예시 모드에서는 11번가를 불러오지 않아요(be API 준비 전).' }, meta: meta() });
-          }
           const sm = url.pathname.match(/^\/v1\/items\/([^/]+)\/suppliers$/);
           if (m === 'GET' && sm) {
             const mp = url.searchParams.get('max_price');

@@ -30,6 +30,17 @@ const PATHS: Record<keyof CandidateData, string> = {
 const loading = (): CandidateData =>
   Object.fromEntries(Object.keys(PATHS).map((k) => [k, { state: 'loading' }])) as unknown as CandidateData;
 
+// 1/2: 리포트는 한 화면에서 이 훅을 여러 번 써요(표·막대·레이더·맨 위 한 줄). 같은 요청은 1분 동안 한 번만 보내요.
+const CACHE = new Map<string, { at: number; p: Promise<unknown> }>();
+function cachedGet(path: string): Promise<unknown> {
+  const hit = CACHE.get(path);
+  if (hit && Date.now() - hit.at < 60_000) return hit.p;
+  const p = apiGet(path);
+  CACHE.set(path, { at: Date.now(), p });
+  p.catch(() => CACHE.delete(path));
+  return p;
+}
+
 export function useCandidates(ids: string[]): Record<string, CandidateData> {
   const [data, setData] = useState<Record<string, CandidateData>>({});
   const started = useRef(new Set<string>());
@@ -53,7 +64,7 @@ export function useCandidates(ids: string[]): Record<string, CandidateData> {
       started.current.add(id);
       setData((d) => ({ ...d, [id]: loading() }));
       for (const [key, path] of Object.entries(PATHS) as [keyof CandidateData, string][]) {
-        apiGet(`/items/${encodeURIComponent(id)}/${path}`)
+        cachedGet(`/items/${encodeURIComponent(id)}/${path}`)
           .then((body) => setData((d) => ({ ...d, [id]: { ...d[id]!, [key]: { state: 'ok', body } } })))
           .catch((e: unknown) =>
             setData((d) => ({ ...d, [id]: { ...d[id]!, [key]: { state: 'error', message: e instanceof Error ? e.message : String(e) } } })),

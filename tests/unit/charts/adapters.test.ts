@@ -248,7 +248,7 @@ describe('C2 sparse prices: no chart, one grey sentence (DESIGN §7, fe #38)', (
       coveredMonths: 11,
       totalMonths: 24,
       seasonLabel: '12–5월',
-      text: '제철(12–5월)에만 도매가격을 조사해서 24개월 흐름을 보여 드리기엔 자료가 부족해요. 월별 가격 흐름은 아래 월별 가격 지수에서 볼 수 있어요.',
+      text: '제철(12–5월)에만 도매가격을 조사해서 24개월 가격 선은 그리지 않아요. 월별 흐름은 아래 월별 가격 지수에서 봐요.',
     });
   });
 

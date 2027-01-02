@@ -7,10 +7,12 @@ import { goLogin, logOut, useAccount } from '../features/auth/login';
 import { readInbox } from '../features/records/reviewRecords';
 import { demoReply, withDemoRows } from '../dev/demoReplies';
 
-const Sparkle = () => (
-  <svg className="nav-spark" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z" />
-    <path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z" />
+// 1/2 혜인: '이번 주 브리핑'은 AI가 쓰는 글이 아니라서 반짝이 대신 달력 아이콘.
+const WeekIcon = () => (
+  <svg className="nav-spark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+    <path d="M7.5 14h3M13.5 14h3M7.5 17h3" />
   </svg>
 );
 
@@ -40,8 +42,9 @@ export function Sidebar({ route }: { route: Route }) {
       </a>
       <nav className="nav" aria-label="주 메뉴">
         <a href={toHash('ai')} className={['nav-main', on('ai')].filter(Boolean).join(' ')} aria-current={current('ai')} onClick={resetHome}>
-          <Sparkle />
-          <span>AI 소싱</span>
+          <WeekIcon />
+          {/* 1/2 혜인: AI 질문은 오른쪽 패널로 빠져서 첫 화면은 브리핑이 중심 → 메뉴 이름 'AI 소싱' → '이번 주 브리핑' */}
+          <span>이번 주 브리핑</span>
         </a>
         {/* 메뉴 다섯 개 (#202 §4 구두 동의, 캔버스 시안 Ask): 새 상품 찾기 / 도입 검토 두 흐름으로 나눠요. */}
         <div className="nav-group" role="group" aria-labelledby="ng-find">

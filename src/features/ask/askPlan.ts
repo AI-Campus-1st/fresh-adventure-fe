@@ -23,6 +23,7 @@ const ALIAS_NOTE: Record<string, string> = {
 };
 
 export function josa(w: string, a: string, b: string): string {
+  if (/kg$/i.test(w)) return w + a; // 킬로그램
   const c = w.charCodeAt(w.length - 1) - 0xac00;
   return w + (c >= 0 && c % 28 !== 0 ? a : b);
 }
@@ -149,6 +150,8 @@ export interface Ctx {
   isOpen?: (id: string) => boolean;
   /** 이번 브리핑 기준 주(YYYY-MM-DD). '지금 출하 중인' 질문의 달을 정해요. 없으면 그 질문은 리포트로 가요. */
   now?: string | null;
+  /** 1/2 혜인: 바로 전에 본 품목(인텔·후보 비교·도입 검토). 품목 없는 화면에서 '리포트 만들어줘'면 이 품목으로 쓸지 물어요. */
+  last?: string[];
 }
 
 export type Plan =
@@ -160,7 +163,13 @@ export type Plan =
   | { kind: 'season'; months: number[]; label: string; group: 'Fruit' | 'Vegetable' | null; preview: string }
   | { kind: 'quote'; id: string; why: string; preview: string }
   | { kind: 'msg'; msg: string; preview: string }
-  | { kind: 'focus'; focus: Focus | null; preview: string };
+  /** 소싱과 상관없어 보이는 질문(12/31 혜인): 리포트를 쓰지 않고 AI가 되물어요. */
+  | { kind: 'clarify'; preview: string }
+  /** 보던 품목과 이어지지 않는 질문(12/31 혜인): 바로 옮기지 않고 '새로 볼까요, 같이 비교할까요?'를 물어요. `next`가 원래 계획. */
+  | { kind: 'switch'; from: string[]; to: string[]; next: Plan; preview: string }
+  | { kind: 'focus'; focus: Focus | null; preview: string }
+  /** 1/2 혜인: 품목 없이 리포트를 바라면 바로 전에 본 품목으로 쓸지 물어요(AI가 엉뚱한 품목을 고르지 않게). */
+  | { kind: 'reuse'; ids: string[]; preview: string };
 
 export const SEND_LABEL: Record<Plan['kind'], string> = {
   go: '화면 열기 ↑',
@@ -172,9 +181,32 @@ export const SEND_LABEL: Record<Plan['kind'], string> = {
   season: '답 보기 ↑',
   quote: '도입 검토로 ↑',
   msg: '보내기 ↑',
+  clarify: '보내기 ↑',
+  switch: '보내기 ↑',
+  reuse: '보내기 ↑',
 };
 
+/** 계획이 여는 품목. 화면을 옮기지 않는 계획은 빈 목록. */
+function targetIds(p: Plan): string[] {
+  if (p.kind === 'go' || p.kind === 'report') return p.ids;
+  if (p.kind === 'quote') return [p.id];
+  return [];
+}
+
+/**
+ * 질문 → 할 일. 보고 있는 품목(`s.cur`)이 있는데 질문이 그 품목을 하나도 담지 않은 다른 품목으로만 가면
+ * ('딸기' 화면에서 '양파 공급사 어디 있어?') 바로 옮기지 않고 되물어요(12/31 혜인, 사이드 패널).
+ * '양파도 같이 봐 줘'처럼 넓히는 말은 지금 품목을 담아서 그대로 가요. 첫 화면처럼 보던 품목이 없으면 묻지 않아요.
+ */
 export function plan(text: string, s: Ctx): Plan {
+  const p = planBase(text, s);
+  const to = targetIds(p);
+  if (!s.cur.length || !to.length || to.some((id) => s.cur.includes(id))) return p;
+  const names = (ids: string[]) => ids.map(s.name).join('·');
+  return { kind: 'switch', from: s.cur, to, next: p, preview: `→ 지금은 ${josa(names(s.cur), '을', '를')} 보고 있어서, ${josa(names(to), '을', '를')} 새로 볼지 먼저 물어요` };
+}
+
+function planBase(text: string, s: Ctx): Plan {
   const p = parse(text, s.now);
   const cur = s.cur;
   const names = (ids: string[]) => ids.map(s.name).join('·');
@@ -184,6 +216,8 @@ export function plan(text: string, s: Ctx): Plan {
     if (/^(아니|ㄴㄴ|아냐|괜찮)/.test(text)) return { kind: 'stayOne', preview: '→ 여기 후보 비교에 남아요' };
   }
   const one = p.ids[0] ?? (cur.length === 1 ? cur[0] : null) ?? null;
+  // 품목도 소싱 말도 없으면('점심 뭐 먹지', '회의록 정리해 줘') 리포트(1~2분)로 보내지 않고 되물어요 (12/31 혜인, 사이드 패널).
+  if (offTopic(text, p)) return { kind: 'clarify', preview: '→ 소싱 질문인지 AI가 되물어요' };
   if (p.criteria)
     return {
       kind: 'criteria',
@@ -203,6 +237,8 @@ export function plan(text: string, s: Ctx): Plan {
   // 가격·관심·거래량을 묻는 달 질문('7월 가격이 많이 오른 품목은?')은 출하 시기로 답하지 않고 리포트로(민지 리뷰 12/31 10:00 2번).
   if (p.months && !p.ids.length && p.intent !== 'report' && !TREND_WORDS.test(text))
     return { kind: 'season', months: p.months.months, label: p.months.label, group: p.months.group, preview: `→ ${p.months.label}에 출하되는 품목을 짧게 알려 줘요 (서버 출하 시기 기준 · 추천 아님)` };
+  if (p.intent === 'report' && !p.ids.length && !cur.length && s.last?.length)
+    return { kind: 'reuse', ids: s.last, preview: `→ 바로 전에 본 ${josa(names(s.last), '으로', '로')} 리포트를 쓸지 먼저 물어요` };
   if (p.intent === 'report' || p.explore || (!p.ids.length && !(p.focus && cur.length) && !['remove', 'detail', 'cost', 'quote'].includes(p.intent))) {
     const rids = p.ids.length ? p.ids : p.intent === 'report' ? cur : [];
     return {
@@ -212,7 +248,13 @@ export function plan(text: string, s: Ctx): Plan {
     };
   }
   if (p.intent === 'cost' || p.intent === 'quote') {
-    if (!one) return { kind: 'msg', msg: '어느 품목인지 이름을 넣어 주세요.', preview: '→ 어느 품목인지 이름이 필요해요' };
+    // 1/2 혜인: 품목 없는 화면(도입 검토 첫 화면 등)에서 값을 바꾸라면 무엇을 하면 되는지까지 말해요.
+    if (!one)
+      return {
+        kind: 'msg',
+        msg: p.intent === 'cost' ? '어느 품목인지 먼저 골라 주세요. 품목을 고른 뒤 말하면 판매가·목표 마진을 바로 바꿔 드려요. 예) "참외 마진 얼마나 남아?"' : '어느 품목인지 이름을 넣어 주세요.',
+        preview: '→ 어느 품목인지 이름이 필요해요',
+      };
     return {
       kind: 'quote',
       id: one,
@@ -235,7 +277,7 @@ export function plan(text: string, s: Ctx): Plan {
       focus: s.focus ?? null,
       preview:
         left.length === 0
-          ? '→ 모두 빠져서 AI 소싱 첫 화면으로 가요'
+          ? '→ 모두 빠져서 이번 주 브리핑 첫 화면으로 가요'
           : left.length === 1
             ? `→ ${s.name(left[0] ?? '')} 하나 남아서 상품 인텔리전스로 바꿔요`
             : `→ 후보 비교에서 빼요 (${names(left)})`,
@@ -282,6 +324,14 @@ export function plan(text: string, s: Ctx): Plan {
 }
 
 /** 줄거나 없는 쪽을 묻는 말: 브리핑 카드(오르는 품목)로 답하지 않아요. */
+/** 소싱과 이어지는 말. 하나도 없고 품목·달·브리핑 신호도 없으면 상관없는 질문으로 봐요. '날씨'만 있는 질문은 상관없어요. */
+const DOMAIN_WORDS =
+  /소싱|품목|상품|과일|채소|야채|농산|작물|가격|시세|값|비싸|싸게|싼|마진|원가|매입|판매|이익|손해|남아|남을|남길|수익|출하|제철|시즌|공급|업체|거래|관심|인기|검색|수요|트렌드|도매|소매|마트|견적|발주|물량|재고|리포트|브리핑|비교|도입|팔|들여|유통|산지|수확|소비자|품질|신선|경쟁|브랜드|kg|키로/i;
+export function offTopic(text: string, p: Pick<Parsed, 'ids' | 'criteria' | 'trend' | 'months' | 'focus' | 'intent'>): boolean {
+  // '시기는 어때?', '자세히 보여 줘', '빼 줘'처럼 지금 화면 품목에 대한 말은 상관있는 질문이에요.
+  if (p.focus || ['remove', 'detail', 'cost', 'quote', 'add'].includes(p.intent)) return false;
+  return !p.ids.length && !p.criteria && !p.trend && !p.months && !DOMAIN_WORDS.test(text);
+}
 const TREND_DOWN = /없는|없어|없을|줄어|줄었|줄은|줄고|떨어|낮은|낮아|적은|하락|감소|식은|안 (팔|나가)/;
 const TREND_WORDS = /가격|시세|값|비싸|싸게|관심|인기|검색|거래|오른|오르|올라|늘어|늘었|줄어|줄었|내린|내려|떨어/;
 

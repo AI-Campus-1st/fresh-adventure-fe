@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { OutlineView, ReportDoc } from '../../../src/features/report/ReportDoc';
-import { MODE_TAG, SECTION_ORDER, orderSections, periodText, reportItemIds, reportTitle } from '../../../src/features/report/reportLogic';
+import { MODE_TAG, REPORT_ORDER_MULTI, SECTION_ORDER, orderSections, periodText, reportItemIds, reportTitle } from '../../../src/features/report/reportLogic';
 import type {
   EvidenceEntry,
   ReportSectionKey,
@@ -160,8 +160,11 @@ describe('리포트 (report sections)', () => {
   const html = renderToStaticMarkup(
     <ReportDoc data={report} items={{ state: 'idle' }} status={() => ({ text: '충분', note: null })} evidenceFooter={<p>자료 충실도는 지금 데이터 기준이에요.</p>} refreshedLine={null} />,
   );
-  it('10 sections in the fixed order', () => {
-    expect(sectionsOf(html)).toEqual([...SECTION_ORDER]);
+  it('여러 품목: 결론부터, 후보 비교 화면 순서(비교 → 소싱 지표), 핵심 숫자 표는 후보 비교 안, 근거 자료는 맨 끝 (1/2)', () => {
+    expect(sectionsOf(html)).toEqual([...REPORT_ORDER_MULTI]);
+    expect(html).toContain('<span class="rp-sec__no">1</span>결론');
+    const cmp = html.split('data-section="comparison"')[1]!.split('data-section="grade"')[0]!;
+    expect(cmp).toContain('rp-nums');
   });
   it('AI paragraphs carry [n] by the evidence table row', () => {
     expect(html).toContain('요약 문단');

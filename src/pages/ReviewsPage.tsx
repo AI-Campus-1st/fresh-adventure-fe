@@ -11,6 +11,11 @@ import { DECISION_LABEL, findRecord, readAllRecords, recordId, useReviewFavs, ty
 import { num, pct, unitWord, won, wonMan } from '../features/review/labels';
 import { loadFlowOf } from '../features/review/flow';
 import { useApi } from '../hooks/useApi';
+import { AiLead } from '../components/common/AiLead';
+import { PdfBlock, PdfButton } from '../components/common/PdfSave';
+import { CostRangeRows, UnitBar } from '../features/review/SimResult';
+import { ComparedTable, comparedOf, quoteCountOf, recordLead } from '../features/records/RecordReport';
+import { MIN_QUOTES_TO_ADOPT } from '../features/review/RecordStep';
 import type { ItemsBody } from '../services/api/intelTypes';
 import '../features/report/report.css';
 import '../features/review/review.css';
@@ -181,23 +186,40 @@ function RecordOne({ id }: { id: string }) {
         <h1>
           {n} <span className="rv-ver">{r.version}차 검토</span> <DecisionPill d={r.decision} />
         </h1>
-        <GemButton on={favs.list.includes(r.itemId)} onToggle={() => favs.toggle(r.itemId)} label={`${n} 관심 품목`} />
+        <div className="rv-head__side">
+          <GemButton on={favs.list.includes(r.itemId)} onToggle={() => favs.toggle(r.itemId)} label={`${n} 관심 품목`} />
+          <PdfButton />
+        </div>
       </div>
       <p className="ts-muted">{r.at} 저장</p>
       {newQuotes.length > 0 && (
         <p className="rv-newq">
           <span>
-            이 기록 뒤에 <b>{newQuotes.map((p) => p.name).join(' · ')}</b> 견적이 들어왔어요. 이 기록은 저장할 때 값 그대로예요.
+            이 기록 뒤에 <b>{newQuotes.map((p) => p.name).join(' · ')}</b> 견적이 들어왔어요. 아래 비교표에 '새 견적'으로 넣었고, 이 기록의 숫자는 저장할 때 그대로예요.
           </span>
-          <a className="btn fl-sm" href={toHash('review', r.itemId, 'record')}>
-            견적으로 다시 검토 ›
+          <a className="btn primary fl-sm" href={toHash('review', r.itemId, 'record')}>
+            새 견적 넣어 다시 기록하기 ({group.versions.length + 1}차) ›
           </a>
         </p>
       )}
 
+      {/* 1/2 혜인: 상사 보고용 — 결론 한 줄, 공급사 비교표 (단가 막대는 표와 겹쳐 뺌) */}
+      <AiLead>{recordLead(r, u)}</AiLead>
+      <section className="rv-sec" aria-label="공급사 비교">
+        <h2 className="rv-sec__title">공급사 비교</h2>
+        <p className={`rec-quotes${quoteCountOf(comparedOf(r)) >= MIN_QUOTES_TO_ADOPT ? ' is-ok' : ''}`}>
+          비교한 공급사 {comparedOf(r).length}곳 · 받은 견적 <b>{quoteCountOf(comparedOf(r))}곳</b>
+          {!r.compared?.length && ' · 이 기록은 비교 목록을 저장하기 전에 남겨서 고른 공급사만 있어요'}
+        </p>
+        <ComparedTable r={r} u={u} newQuotes={newQuotes.map((p) => ({ pick: p, quote: flow.quotes[p.id]! }))} />
+      </section>
+
       {/* 12/31 혜인: 인텔 틀 — 결과 KPI 한 줄, 입력값·의견은 소제목 구역, 안내는 아래 작은 글씨 */}
-      <section className="rv-sec" aria-label="저장할 때의 결과">
-        <h2 className="rv-sec__title">저장할 때의 결과</h2>
+      {/* 1/2 혜인: '저장할 때의 결과' → 보고용 이름. 그래프는 저장할 때 서버 계산 그대로(r.sim) */}
+      <section className="rv-sec" aria-label="수익성">
+        <h2 className="rv-sec__title">
+          수익성 <small className="rv-sec__sub">{r.supplierName} {won(r.price)}/{u} 기준</small>
+        </h2>
         <div className="sim-kpis rv-kpis">
           <div>
             <span>마진율 (목표 {r.target || '-'}%)</span>
@@ -218,6 +240,14 @@ function RecordOne({ id }: { id: string }) {
             {r.maxPurchase != null && <small className="rv-kpis__who">그때 목표 원가 {won(r.maxPurchase)}/{u}</small>}
           </div>
         </div>
+        {r.sim ? (
+          <div className="rv-graphs">
+            {r.sim.unit_breakdown && <UnitBar sim={r.sim} b={r.sim.unit_breakdown} lead title="1단위로 보면" />}
+            <CostRangeRows sim={r.sim} compact mineLabel="이 견적" title="매입가가 달라지면" />
+          </div>
+        ) : (
+          <p className="ts-muted rv-graphs__none">이 기록은 그래프용 계산을 저장하기 전에 남겨서 숫자만 있어요. 다시 기록하면 그래프가 생겨요.</p>
+        )}
       </section>
 
       <section className="rv-sec" aria-label="입력값">
@@ -246,6 +276,11 @@ function RecordOne({ id }: { id: string }) {
         <p>저장할 때의 입력값과 결과예요. 지금 데이터로 다시 계산하지 않아요.</p>
         <p>넣은 값으로 한 계산이에요. 이 계산은 브리핑과 품목 순서에 반영되지 않아요.</p>
       </div>
+
+      <PdfBlock
+        className="pdf-block--end"
+        what={`${n} ${r.version}차 도입 검토를 보고서로 남겨요. 결론·공급사 비교·수익성 그래프·입력값·의견이 들어가요.`}
+      />
 
       <div className="rv-end">
         {group.versions.length > 1 ? (

@@ -16,7 +16,7 @@ import { toHash } from '../app/router';
 import type { EvidenceResponse, ItemsResponse } from '../components/charts';
 import { useApi, useApiMany, type Loaded } from '../hooks/useApi';
 import { ApiError, apiGet } from '../services/api/client';
-import { OutlineView, ReportDoc } from '../features/report/ReportDoc';
+import { NoReportView, OutlineView, ReportDoc } from '../features/report/ReportDoc';
 import { ReportBands } from '../features/report/ReportBands';
 import {
   REFRESHED_NOTE,
@@ -28,6 +28,7 @@ import {
   reportTitle,
 } from '../features/report/reportLogic';
 import { AI_LABEL, Answer, Exploring } from '../features/research/ResearchView';
+import { PdfBlock, PdfButton } from '../components/common/PdfSave';
 import { GemButton } from '../features/favorites/GemButton';
 import { useFavorites } from '../features/favorites/favorites';
 import { setFromReport } from '../features/memo/ReportFocus';
@@ -35,7 +36,9 @@ import { MemoLayer } from '../features/memo/MemoLayer';
 import { saveMemos } from '../features/memo/memoLogic';
 import { PARENT_MISSING } from '../features/research/runResearch';
 import { startRevision } from '../features/research/startDraft';
-import { autoReportable, reportFor } from '../features/research/autoReport';
+import { ERROR_TEXT } from '../features/research/ResearchView';
+import type { ResearchErrorCode } from '../services/api/researchTypes';
+import { autoReportable, reportFor, retryReport } from '../features/research/autoReport';
 import type { ResearchResponse } from '../services/api/researchTypes';
 import '../features/intel/intel.css';
 import '../features/research/research.css';
@@ -137,6 +140,18 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
         setGenerateError(`리포트를 만들지 못했어요. (${e instanceof Error ? e.message : String(e)})`);
       });
   };
+  // 리포트 쓰기가 실패했을 때(AI 시간 초과 등) 같은 초안에서 다시 만들어요 (1/2).
+  const retry = () => {
+    if (!d.parent_research_id) return;
+    setGenerating(true);
+    setGenerateError(null);
+    retryReport(d.parent_research_id)
+      .then((rid) => window.location.replace(toHash('report', rid)))
+      .catch((e: unknown) => {
+        setGenerating(false);
+        setGenerateError(`리포트를 만들지 못했어요. (${e instanceof Error ? e.message : String(e)})`);
+      });
+  };
   const revise = (notes: string[]) => {
     setRevising(true);
     setReviseError(null);
@@ -194,11 +209,17 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
             <span className="sim-label">{AI_LABEL}</span> 작성 {dateTimeText(d.created_at)}
           </p>
         </div>
-        {reportAsOf && (
-          <p className="page-month">
-            데이터 기준 <b>{reportAsOf.slice(0, 10)}</b>
-          </p>
-        )}
+        <div className="rp-head__side">
+          {reportAsOf && (
+            <p className="page-month">
+              데이터 기준 <b>{reportAsOf.slice(0, 10)}</b>
+            </p>
+          )}
+          {/* 1/2 혜인: 상품 인텔리전스처럼 PDF로 저장 (브라우저 인쇄 → PDF). 버튼·메모 칸·11번가 글은 인쇄에서 빠져요. */}
+          {canFavorite && (
+            <PdfButton />
+          )}
+        </div>
       </header>
       {/* Drafts and reports show their memos in the cream box (ReportIntro); AI01 answers keep this block. */}
       {d.notes && d.notes.length > 0 && d.mode !== 'draft' && d.mode !== 'report' && (
@@ -234,6 +255,8 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
           )
         ) : autoId && !generateError ? (
           <Exploring trace={d.trace} title="리포트를 작성하고 있어요…" note="구성을 잡았어요. 이제 10개 섹션의 내용을 채워요." />
+        ) : d.state === 'completed' && d.mode === 'draft' && d.result?.outline && d.result.outcome !== 'answered' ? (
+          <NoReportView data={d} />
         ) : d.state === 'completed' && d.mode === 'draft' && d.result?.outline ? (
           <OutlineView data={d} onGenerate={generate} generating={generating} generateError={generateError} />
         ) : d.state === 'completed' && d.mode === 'report' && d.result?.report ? (
@@ -244,6 +267,19 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
             evidenceFooter={<p className="muted small">{STATUS_NOW_NOTE}</p>}
             refreshedLine={refreshedLine}
           />
+        ) : d.state === 'failed' && d.mode === 'report' && d.parent_research_id ? (
+          <div className="rs-note" role="alert" data-testid="report-failed">
+            <b>리포트를 다 쓰지 못했어요.</b> {ERROR_TEXT[d.error?.code as ResearchErrorCode] ?? d.error?.message ?? '잠시 뒤 다시 시도해 주세요.'}{' '}
+            <button type="button" className="btn btn-strong" onClick={retry} disabled={generating}>
+              {generating ? '다시 만드는 중…' : '다시 만들기'}
+            </button>
+            {generateError && (
+              <span className="load-error" role="alert">
+                {' '}
+                {generateError}
+              </span>
+            )}
+          </div>
         ) : (
           <Answer
             data={d}
@@ -266,15 +302,17 @@ export function ReportPage({ researchId }: { researchId: string | null }) {
             </a>
           </NextAction>
         ) : null}
+        {canFavorite && <PdfBlock className="pdf-block--end" what="이 리포트를 그대로 파일로 남겨요. 팀장 보고나 회의 자료로 보낼 때 써요. 버튼·메모 칸은 파일에 들어가지 않아요." />}
       </div>
       {canRevise && (
         <MemoLayer
           scope={docRef}
           researchId={d.research_id}
-          kind={d.mode === 'draft' ? '초안' : '리포트'}
+          kind="리포트"
           onSend={revise}
           busy={revising}
           error={reviseError}
+          askCur={itemIds}
         />
       )}
     </article>

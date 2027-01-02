@@ -1,10 +1,11 @@
 // ③ 매입 조건 비교 (캔버스 시안 Step3b). ②에서 가져온 공급사를 나란히 놓고 공급사별 견적 요청서를 써요.
 // 칸마다 POST /v1/simulations를 한 번씩(행사가가 있으면 한 번 더) 불러 서버 값만 보여 줘요. 어느 곳이 좋은지 추천하지 않아요.
 // 메일은 한 곳씩, 메일 앱의 받는 칸에만 넣어요(주소를 화면에 보여 주지 않음). 보내기는 MD가 해요.
-import { useState } from 'react';
+import { NextBar } from './StepBar';
+import { type ReactNode, useState } from 'react';
 import { toHash } from '../../app/router';
 import type { Simulation } from '../../services/api/simulationTypes';
-import { ASK_TERMS, openMail, priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, slotOf, sourceOf, useFlow, usePlan, useSims, type Pick, type SimAsk } from './flow';
+import { ASK_TERMS, basicAsk, openMail, priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, slotOf, sourceOf, useFlow, usePlan, useSims, type Pick, type SimAsk } from './flow';
 import { PALETTE, PALETTE_SOFT } from '../../components/charts/theme';
 import type { CSSProperties } from 'react';
 import { num, pct, unitWord, won, wonMan } from './labels';
@@ -36,7 +37,7 @@ function Margin({ s, target, wait, extraShip }: { s: Simulation | undefined; tar
 const be = (s: Simulation | undefined, u: string) =>
   s?.break_even_qty != null ? `${num(s.break_even_qty)}${u} (${pct(s.break_even_rate_pct ?? 0)})` : s ? '다 팔아도 손해' : '…';
 
-export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProps) {
+export function CompareStep({ itemId, itemName, steps, draft, promo, target }: FlowProps) {
   const { plan } = usePlan(itemId, draft, promo, target);
   const [flow, change] = useFlow(itemId);
   const [copied, setCopied] = useState<string | null>(null);
@@ -55,6 +56,14 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
   const altQty = flow.alt?.qty && /^\d+$/.test(flow.alt.qty.trim()) ? flow.alt.qty.trim() : undefined;
   if (altBase && (altPrice !== null || altQty))
     cols.push({ ...altBase, id: `${altBase.id}-alt`, cur: altPrice ?? altBase.cur, alt: true, qty: altQty });
+  // 1/2 혜인: 단가 모르는 곳도 열로 보여요. 계산 칸은 비워 두고(숫자를 지어 넣지 않아요), 견적이 오면 단가 열로 바뀌어요.
+  const pend = flow.picks.filter((p) => priceOf(p, flow) === null);
+  const pendTds = (body: (p: Pick) => ReactNode = () => '—') =>
+    pend.map((p) => (
+      <td key={p.id} className="rv-col pend" style={colSty(p)}>
+        {body(p)}
+      </td>
+    ));
   const altLabel = [altPrice !== null ? '단가' : null, altQty ? '물량' : null].filter(Boolean).join('·');
 
   const asks: SimAsk[] = cols.flatMap((c) => [
@@ -76,17 +85,67 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
   };
   const real = cols.filter((c) => !c.alt);
   // 12/31 혜인: 후보 비교 표처럼 공급사마다 색 열 (색은 고른 자리 slot을 따라가요, 조건 바꿔 본 열은 같은 공급사 색을 옅게)
-  const colCls = (c: (typeof cols)[number]) => `rv-col${c.alt ? ' alt' : ''}`;
-  const colSty = (c: (typeof cols)[number]): CSSProperties => {
+  const colCls = (c: { alt?: boolean }) => `rv-col${c.alt ? ' alt' : ''}`;
+  const colSty = (c: { id: string }): CSSProperties => {
     const base = flow.picks.find((p) => p.id === c.id.replace(/-alt$/, ''));
     const i = base ? slotOf(base, flow.picks) : 0;
     return { ['--c' as string]: PALETTE[i], ['--c-soft' as string]: PALETTE_SOFT[i] } as CSSProperties;
   };
 
+  // 견적 요청 칸 (메일 앱 열기 또는 문구 복사 + 요청 보냄). 단가 있는 열과 단가 모르는 열이 같이 써요(1/2 혜인).
+  const askCell = (c: Pick, text: string) => (
+    <>
+      {c.hasEmail ? (
+        <button
+          type="button"
+          className="btn primary fl-sm"
+          title="내 메일 앱이 제목·본문이 채워진 채로 열려요. 보내기는 직접 눌러요."
+          onClick={async () => {
+            if (!loggedIn) return goLogin('supplier');
+            const m = await openMail(itemId, c.name, `${itemName} 견적 문의`, text);
+            setMailMsg((x) => ({ ...x, [c.id]: m ?? '' }));
+          }}
+        >
+          {loggedIn ? '✉ 메일 앱에서 열기' : '✉ 메일 앱에서 열기 · 로그인'}
+        </button>
+      ) : (
+        <>
+          <span className="ts-muted fl-nomail">메일 정보 없음</span>
+          <button
+            type="button"
+            className="btn fl-sm"
+            onClick={() => {
+              void navigator.clipboard?.writeText(text);
+              setCopied(c.id);
+            }}
+          >
+            {copied === c.id ? '복사했어요' : '문구 복사'}
+          </button>
+        </>
+      )}
+      {mailMsg[c.id] && <p className="ts-err">{mailMsg[c.id]}</p>}
+      {/* 12/31 혜인: 요청 보냄 표시도 공급사 칸마다 (보내기는 직접, 표시만 남겨요) */}
+      <label className="fl-sent" title="보내기는 직접 해요. 표시하면 첫 화면 '이어서 할 일'에 '견적 기다리는 중'으로 남아요.">
+        <input
+          type="checkbox"
+          checked={flow.requested.includes(c.id)}
+          onChange={(e) =>
+            change((f) => ({
+              ...f,
+              requested: e.target.checked ? Array.from(new Set([...f.requested, c.id])) : f.requested.filter((x) => x !== c.id),
+            }))
+          }
+        />
+        요청 보냄
+      </label>
+    </>
+  );
+
   return (
     <>
       <div className="ts-head">
-        <h1>{itemName} 매입 조건 비교</h1>
+        {/* 1/2 혜인: 품목 이름은 화면 제목 '[품목 ⌄] 도입 검토'로 옮기고 단계 제목 줄은 뺐어요. 단계 이름은 단계 표시에 있어요. */}
+        {steps}
       </div>
 
       {/* 12/31 혜인: 내가 정한 기준을 KPI 칸으로 (인텔처럼 소제목+구분선) */}
@@ -94,7 +153,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
         <h2 className="rv-sec__title">
           내가 정한 기준
           <a className="rv-sec__link" href={toHash('review', itemId, 'target')}>
-            ①에서 바꾸기
+            목표 원가에서 바꾸기
           </a>
         </h2>
         <div className="sim-kpis rv-kpis">
@@ -124,11 +183,11 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
 
       <section className="rv-sec" aria-label="공급사 비교">
         <h2 className="rv-sec__title">공급사 비교</h2>
-      {cols.length === 0 ? (
+      {cols.length === 0 && pend.length === 0 ? (
         <section className="fl-box">
-          <p className="ts-muted">아직 비교할 공급사가 없어요. ②에서 [이 등록 단가로 비교]를 누르거나 지난 단가를 넣은 거래처를 추가해 주세요.</p>
+          <p className="ts-muted">아직 비교할 공급사가 없어요. 공급사 찾기에서 [이 등록 단가로 비교]를 누르거나 지난 단가를 넣은 거래처를 추가해 주세요.</p>
           <a className="btn fl-self" href={toHash('review', itemId, 'suppliers')}>
-            ② 공급사 찾기로
+            공급사 찾기로
           </a>
         </section>
       ) : (
@@ -148,6 +207,14 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       </span>
                     </th>
                   ))}
+                  {pend.map((p) => (
+                    <th key={p.id} className="rv-col pend" style={colSty(p)}>
+                      {p.name}
+                      {p.source === 'own' ? ' (기존 거래처)' : ''}
+                      <br />
+                      <span className="fl-src pend">단가 모름</span>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -158,6 +225,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       {won(c.cur)} × {qty}
                     </td>
                   ))}
+                  {pendTds(() => <span className="ts-muted">견적 오면 채워져요</span>)}
                 </tr>
                 <tr>
                   <th>마진율 (목표 {target || '-'}%)</th>
@@ -166,6 +234,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       <Margin s={sims[c.id]} target={target} wait={simWait(simSt, c.id)} extraShip={shipExtra(termsOf(c))} />
                     </td>
                   ))}
+                  {pendTds()}
                 </tr>
                 <tr>
                   <th>목표 원가와의 차이</th>
@@ -177,6 +246,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       </td>
                     );
                   })}
+                  {pendTds()}
                 </tr>
                 <tr>
                   <th>총 매입</th>
@@ -185,6 +255,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       {sims[c.id]?.order_amount != null ? wonMan(sims[c.id]?.order_amount as number) : '…'}
                     </td>
                   ))}
+                  {pendTds()}
                 </tr>
                 <tr>
                   <th>손익분기 물량</th>
@@ -193,11 +264,12 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       {be(sims[c.id], u)}
                     </td>
                   ))}
+                  {pendTds()}
                 </tr>
                 {hasPromo && (
                   <tr className="promo">
                     <th>
-                      ① 행사가일 때
+                      행사가일 때
                       <br />
                       <span className="ts-muted">행사가 {won(Number(promo))}</span>
                     </th>
@@ -208,6 +280,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                         <span className="ts-muted">손익분기 {be(sims[`${c.id}:promo`], u)}</span>
                       </td>
                     ))}
+                  {pendTds()}
                   </tr>
                 )}
                 {hasPromo && (
@@ -225,6 +298,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                         </td>
                       );
                     })}
+                  {pendTds(() => <span className="ts-muted">견적 요청서에서 물어봐요</span>)}
                   </tr>
                 )}
                 <tr>
@@ -240,6 +314,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       </a>
                     </td>
                   ))}
+                  {pendTds()}
                 </tr>
                 {/* 12/31 혜인: 같은 단가라도 부가세·배송비 포함 여부로 실제 원가가 달라져요 */}
                 <tr>
@@ -252,6 +327,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       </td>
                     );
                   })}
+                  {pendTds(() => <span className="ts-muted">견적 요청 메일에서 물어봐요</span>)}
                 </tr>
                 <tr>
                   <th>품질·신선도</th>
@@ -263,61 +339,21 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
                       </td>
                     );
                   })}
+                  {pendTds(() => <span className="ts-muted">견적 요청 메일에서 물어봐요</span>)}
                 </tr>
                 {/* 12/31 혜인: 견적 요청은 표 안에서 바로 (문구 보기 구역 대신). 메일 주소가 없으면 문구 복사만 */}
                 <tr className="fl-ask-row">
                   <th>견적 요청</th>
                   {cols.map((c) => {
                     if (c.alt) return <td key={c.id} className={colCls(c)} style={colSty(c)} />;
-                    const text = letter(c);
                     return (
                       <td key={c.id} className={colCls(c)} style={colSty(c)}>
-                        {c.hasEmail ? (
-                          <button
-                            type="button"
-                            className="btn primary fl-sm"
-                            title="내 메일 앱이 제목·본문이 채워진 채로 열려요. 보내기는 직접 눌러요."
-                            onClick={async () => {
-                              if (!loggedIn) return goLogin('supplier');
-                              const m = await openMail(itemId, c.name, `${itemName} 견적 문의`, text);
-                              setMailMsg((x) => ({ ...x, [c.id]: m ?? '' }));
-                            }}
-                          >
-                            {loggedIn ? '✉ 메일 앱에서 열기' : '✉ 메일 앱에서 열기 · 로그인'}
-                          </button>
-                        ) : (
-                          <>
-                            <span className="ts-muted fl-nomail">메일 정보 없음</span>
-                            <button
-                              type="button"
-                              className="btn fl-sm"
-                              onClick={() => {
-                                void navigator.clipboard?.writeText(text);
-                                setCopied(c.id);
-                              }}
-                            >
-                              {copied === c.id ? '복사했어요' : '문구 복사'}
-                            </button>
-                          </>
-                        )}
-                        {mailMsg[c.id] && <p className="ts-err">{mailMsg[c.id]}</p>}
-                        {/* 12/31 혜인: 요청 보냄 표시도 공급사 칸마다 (보내기는 직접, 표시만 남겨요) */}
-                        <label className="fl-sent" title="보내기는 직접 해요. 표시하면 첫 화면 '이어서 할 일'에 '견적 기다리는 중'으로 남아요.">
-                          <input
-                            type="checkbox"
-                            checked={flow.requested.includes(c.id)}
-                            onChange={(e) =>
-                              change((f) => ({
-                                ...f,
-                                requested: e.target.checked ? Array.from(new Set([...f.requested, c.id])) : f.requested.filter((x) => x !== c.id),
-                              }))
-                            }
-                          />
-                          요청 보냄
-                        </label>
+                        {askCell(c, letter(c))}
                       </td>
                     );
                   })}
+                  {/* 1/2 혜인: 단가 모르는 곳도 여기서 바로 기본 견적 요청서로 요청해요 */}
+                  {pendTds((p) => askCell(p, basicAsk(p.name, itemName, draft.quantity.value ? qty : '초도 물량', u)))}
                 </tr>
               </tbody>
             </table>
@@ -348,7 +384,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
               <span className="ts-box fl-inline">
                 <input
                   inputMode="numeric"
-                  placeholder={`물량 (지금 ${draft.quantity.value || '-'})`}
+                  placeholder={`물량 (현재 ${draft.quantity.value || '-'})`}
                   value={flow.alt.qty ?? ''}
                   onChange={(e) => change((f) => ({ ...f, alt: f.alt ? { ...f.alt, qty: e.target.value } : null }))}
                 />
@@ -360,7 +396,7 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
             </>
           ) : (
             <button type="button" className="fl-dash" onClick={() => change((f) => ({ ...f, alt: { id: real[0]?.id ?? '', price: '', qty: '' } }))}>
-              + 조건 바꿔 보기: 단가 · 물량
+              + 조건 바꿔 보기
             </button>
           )}
         </div>
@@ -369,44 +405,27 @@ export function CompareStep({ itemId, itemName, draft, promo, target }: FlowProp
       {/* 12/31 혜인: 안내 문장은 표 아래 작은 글씨 한 묶음으로 */}
       <div className="sim-foot rv-foot">
         <p>계산만 나란히 놓고, 어느 공급사가 좋은지 추천하지 않아요. 손익분기 물량은 판매 예측이 아니라 입력값으로 한 계산이에요.</p>
-        <p>등록 단가는 실제 거래가가 아니에요. 견적이 오면 ④에서 바뀌어요.</p>
-        {hasPromo && <p>초록 두 줄이 행사예요. 행사가는 ①에서 정하고, 여기서는 공급사별로 행사가에서도 마진이 남는지 봐요.</p>}
-        {real.some((c) => c.hasEmail) && <p>메일 주소는 {EMAIL_NOTE}</p>}
+        <p>등록 단가는 실제 거래가가 아니에요. 견적이 오면 견적 값으로 바뀌어요.</p>
+        {hasPromo && <p>초록 두 줄이 행사예요. 행사가는 목표 원가에서 정하고, 여기서는 공급사별로 행사가에서도 마진이 남는지 봐요.</p>}
+        {[...real, ...pend].some((c) => c.hasEmail) && <p>메일 주소는 {EMAIL_NOTE}</p>}
       </div>
       </section>
 
-      {real.length > 0 && (
-        <>
-          {flow.picks.filter((p) => priceOf(p, flow) === null).length > 0 && (
-            <p className="ts-muted">
-              {flow.picks
-                .filter((p) => priceOf(p, flow) === null)
-                .map((p) => p.name)
-                .join(' · ')}
-              (단가 모름)은 ②에서 기본 견적 요청서를 보내요.
-            </p>
-          )}
-        </>
-      )}
-
-      <div className="sim-next">
-        <a className="btn" href={toHash('review', itemId, 'suppliers')}>
-          ← ② 공급사 다시 고르기
-        </a>
-        <span className="fl-btns">
-          <a className="btn" href={toHash('review', itemId, 'record')}>
-            요청 없이 ⑤ 기록만 남기기 (보류·포기)
+      <NextBar
+        itemId={itemId}
+        back={{ step: 'suppliers', label: '공급사 다시 고르기' }}
+        status={(() => {
+          const n = real.filter((c) => flow.requested.includes(c.id)).length;
+          const more = pend.length ? ` · 단가 모름 ${pend.length}곳` : '';
+          return n > 0 ? `${n}곳 요청 보냄${more}` : real.length ? `${real.length}곳 비교 중${more}` : pend.length ? `단가 모름 ${pend.length}곳` : null;
+        })()}
+        extra={
+          <a className="btn step-nav__extra" href={toHash('review', itemId, 'record')}>
+            요청 없이 기록만 (보류·포기)
           </a>
-          {(() => {
-            const n = real.filter((c) => flow.requested.includes(c.id)).length;
-            return (
-              <a className={`btn${n > 0 ? ' primary' : ''}`} href={toHash('review', itemId, 'request')}>
-                {n > 0 ? `${n}곳 요청 보냄 · ④ 견적 받기로 →` : '④ 견적 받기로 →'}
-              </a>
-            );
-          })()}
-        </span>
-      </div>
+        }
+        next={{ step: 'request', label: '견적 받기' }}
+      />
     </>
   );
 }

@@ -11,6 +11,7 @@ import { readInbox } from '../features/records/reviewRecords';
 import { startTour, TOUR_ITEM } from '../features/tour/TourBar';
 import { unitWord, won } from '../features/review/labels';
 import { useApi } from '../hooks/useApi';
+import { MIN_QUOTES_TO_ADOPT } from '../features/review/RecordStep';
 import type { ItemsBody } from '../services/api/intelTypes';
 import '../features/report/report.css';
 import '../features/review/review.css';
@@ -28,6 +29,16 @@ export function InboxPage() {
   // 12/31 혜인: 시연용 예시 회신. 회신이 왔지만 아직 ④에 넣지 않은 곳은 '회신 옴 · 넣기 전'
   const replied = (r: (typeof rows)[number]) => !!r.quote || !!demoReply(r.pick.id);
   const waiting = rows.filter((r) => !replied(r)).length;
+  const byItem = useMemo(() => {
+    const m = new Map<string, { itemId: string; asked: number; quotes: number }>();
+    for (const r of rows) {
+      const g = m.get(r.itemId) ?? { itemId: r.itemId, asked: 0, quotes: 0 };
+      g.asked += 1;
+      if (r.quote) g.quotes += 1;
+      m.set(r.itemId, g);
+    }
+    return [...m.values()].sort((a, b) => b.quotes - a.quotes);
+  }, [rows]);
   const shown = rows.filter((r) => (f === 'all' ? true : f === 'waiting' ? !replied(r) : replied(r)));
   const demoBanner = demoOn() && (
     <div className="rv-demo" role="note">
@@ -69,6 +80,29 @@ export function InboxPage() {
     <>
       {head}
       {demoBanner}
+      {/* 1/2 혜인(12/31 멘토 8 '받은 견적함 보고하기'): 품목마다 견적이 몇 곳 모였는지. 실제 견적 2곳 이상이면 ⑤에서 비교해 보고해요. */}
+      <section className="inbox-report" aria-label="품목별 보고">
+        {byItem.map((g) => {
+          const ok = g.quotes >= MIN_QUOTES_TO_ADOPT;
+          return (
+            <div key={g.itemId} className={`inbox-report__card${ok ? ' is-ok' : ''}`}>
+              <div className="inbox-report__head">
+                <strong>{name(g.itemId)}</strong>
+                <span className="small muted">
+                  요청 {g.asked}곳 · 견적 <b>{g.quotes}곳</b>
+                </span>
+              </div>
+              {ok ? (
+                <a className="btn primary btn-strong fl-sm" href={toHash('review', g.itemId, 'record')}>
+                  견적 {g.quotes}곳 비교해 보고하기 ›
+                </a>
+              ) : (
+                <p className="small inbox-report__need">견적 {MIN_QUOTES_TO_ADOPT - g.quotes}곳을 더 받으면 비교해 보고할 수 있어요.</p>
+              )}
+            </div>
+          );
+        })}
+      </section>
       <div className="rv-tabs" role="tablist">
         {(
           [
@@ -121,7 +155,7 @@ export function InboxPage() {
                     <td className="hist-conv">
                       <a href={toHash('review', itemId, 'request')}>{name(itemId)}</a>
                       <div className="small">
-                        {pick.name} · {pick.type}
+                        {pick.name}{pick.type ? ` · ${pick.type}` : ''}
                       </div>
                     </td>
                     <td>

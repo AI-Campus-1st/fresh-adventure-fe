@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { cleanQuote, loadMemos, MAX_MEMOS, memoEntries, memoLabel, noteLimit, saveMemos, type Memo } from './memoLogic';
 import './memo.css';
+import { ToPanel, usePanel } from '../ask/SidePanel';
+import { AskNext } from '../ask/AskNext';
 
 interface Props {
   /** The document whose text can be dragged. */
@@ -17,6 +19,8 @@ interface Props {
   onSend: (notes: string[]) => void;
   busy: boolean;
   error: string | null;
+  /** 1/2 혜인: 패널에서 [질문]으로 바꿨을 때 '보고 있는 품목'(리포트 품목). */
+  askCur?: string[];
 }
 
 export interface Spot {
@@ -31,7 +35,9 @@ const TIPS = ['상사 보고용으로 더 짧게', '표로 정리해 줘', '근�
 let seq = 0;
 const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-export function MemoLayer({ scope, researchId, kind, onSend, busy, error }: Props) {
+export function MemoLayer({ scope, researchId, kind, onSend, busy, error, askCur = [] }: Props) {
+  // 1/2 혜인: 리포트 화면 패널은 [고칠 점 | 질문] 둘 다 받아요. 기본은 고칠 점.
+  const [mode, setMode] = useState<'memo' | 'ask'>('memo');
   const [memos, setMemos] = useState<Memo[]>(() => loadMemos(researchId));
   const [focused, setFocused] = useState(false);
   // 메모 목록은 접어 두고, 개수 줄을 눌러 펼쳐요 (12/31 혜인: 리포트를 덜 가리게).
@@ -113,9 +119,13 @@ export function MemoLayer({ scope, researchId, kind, onSend, busy, error }: Prop
     };
   }, [scope, quotesKey]);
 
+  const panel = usePanel();
   const add = (quote: string | null, note: string) => {
     if (!note.trim() || full) return;
     update((ms) => [...ms, { id: newId(), quote, note: note.trim() }]);
+    // 1/2 혜인: 담으면 AI 패널을 열고 [고칠 점]으로 — 담긴 게 바로 보여요.
+    panel?.setOpen(true);
+    setMode('memo');
   };
   const entries = memoEntries(memos);
   const addGeneral = () => {
@@ -141,7 +151,7 @@ export function MemoLayer({ scope, researchId, kind, onSend, busy, error }: Prop
           }}
           data-testid="memo-fab"
         >
-          ✎ 수정 메모
+          + AI 담기
         </button>
       )}
       {pop && (
@@ -158,6 +168,19 @@ export function MemoLayer({ scope, researchId, kind, onSend, busy, error }: Prop
       )}
       {/* 12/31 혜인: 장바구니 버튼 대신 상품 인텔리전스·후보 비교와 같은 아래 고정 질문 알약. 적은 말은 '전체 메모'로 담기고,
           문장을 드래그해 단 메모와 함께 위 칸에 모였다가 'n개로 수정하기'로 보내요. */}
+      {/* 1/2 혜인: 고칠 점은 오른쪽 AI 패널에서 (리포트 아래 고정 질문칸은 없앰). 드래그 메모·목록·보내기도 패널 아래 칸에 모여요. */}
+      <ToPanel slot="ask">
+      <div className="ai-mode" role="group" aria-label="패널에 적을 것">
+        <button type="button" aria-pressed={mode === 'memo'} className={mode === 'memo' ? 'is-on' : undefined} onClick={() => setMode('memo')}>
+          고칠 점{memos.length ? ` ${memos.length}` : ''}
+        </button>
+        <button type="button" aria-pressed={mode === 'ask'} className={mode === 'ask' ? 'is-on' : undefined} onClick={() => setMode('ask')}>
+          질문
+        </button>
+      </div>
+      {mode === 'ask' ? (
+        <AskNext view="other" cur={askCur} />
+      ) : (
       <div className="ask-next memo-float memo-dock">
         {(memos.length > 0 || showTips || error) && (
           <div className="ask-next__pop memo-dock__pop" id={panelId} role="region" aria-label="수정 메모">
@@ -279,6 +302,8 @@ export function MemoLayer({ scope, researchId, kind, onSend, busy, error }: Prop
           )}
         </div>
       </div>
+      )}
+      </ToPanel>
     </>
   );
 }
@@ -299,7 +324,7 @@ export function QuotePop({ spot, full, onCancel, onSave, where }: { spot: Spot; 
       }}
     >
       {where && <span className="small muted">{where}</span>}
-      <span className="mq">“{spot.quote}”</span>
+      {spot.quote && <span className="mq">“{spot.quote}”</span>}
       {full ? (
         <p className="small muted">메모는 {MAX_MEMOS}개까지 담을 수 있어요. 바구니에서 하나를 지우고 다시 담아 주세요.</p>
       ) : (
@@ -308,7 +333,7 @@ export function QuotePop({ spot, full, onCancel, onSave, where }: { spot: Spot; 
           rows={3}
           maxLength={noteLimit(spot.quote, where)}
           value={note}
-          placeholder="어떻게 고칠지 적어 주세요. 예: 수박은 빼고 참외로 바꿔 줘"
+          placeholder={spot.quote ? "어떻게 고칠지 적어 주세요. 예: 수박은 빼고 참외로 바꿔 줘" : "리포트에 어떻게 넣을지 적어 주세요. 예: 이 그래프에서 비싼 달을 표로 넣어 줘"}
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') onCancel();
@@ -320,7 +345,7 @@ export function QuotePop({ spot, full, onCancel, onSave, where }: { spot: Spot; 
           취소
         </button>
         <button type="button" className="btn sm primary" disabled={full || !note.trim()} onClick={() => onSave(note)}>
-          메모 담기
+          AI 담기
         </button>
       </div>
     </div>

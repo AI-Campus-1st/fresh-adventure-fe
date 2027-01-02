@@ -270,5 +270,9 @@ export interface MarketOverview {
     last_ym: string | null;
   } | null;
   retail: { price: number; ym: string | null; unit: string | null; per_kg: number | null } | null;
+  /** be #53 (요청 중): 카드에 쓴 달, KAMIS 전체 최신 달, 고를 수 있는 달(최근 24개월 중 도매가가 있는 달). 없으면 달 고르기를 숨겨요. */
+  ym?: string | null;
+  latest_ym?: string | null;
+  months?: string[];
 }
 export type TargetPlanBody = ApiEnvelope<TargetPlan>;

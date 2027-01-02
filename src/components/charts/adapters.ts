@@ -345,7 +345,7 @@ export function sparseMonthlyPrice(resp: PricesMonthlyResponse, opts: MonthlyPri
     coveredMonths,
     totalMonths: yms.length,
     seasonLabel: season,
-    text: `${why} ${yms.length}개월 흐름을 보여 드리기엔 자료가 부족해요. 월별 가격 흐름은 아래 월별 가격 지수에서 볼 수 있어요.`,
+    text: `${why} ${yms.length}개월 가격 선은 그리지 않아요. 월별 흐름은 아래 월별 가격 지수에서 봐요.`,
   };
 }
 
