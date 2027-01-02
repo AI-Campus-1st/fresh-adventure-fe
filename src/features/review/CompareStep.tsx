@@ -5,7 +5,7 @@ import { NextBar } from './StepBar';
 import { type ReactNode, useState } from 'react';
 import { toHash } from '../../app/router';
 import type { Simulation } from '../../services/api/simulationTypes';
-import { ASK_TERMS, basicAsk, openMail, priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, slotOf, sourceOf, useFlow, usePlan, useSims, type Pick, type SimAsk } from './flow';
+import { ASK_TERMS, basicAsk, belowMoq, openMail, priceOf, SHIP_EXTRA_NOTE, shipExtra, simWait, slotOf, sourceOf, useFlow, usePlan, useSims, type Pick, type SimAsk } from './flow';
 import { PALETTE, PALETTE_SOFT } from '../../components/charts/theme';
 import type { CSSProperties } from 'react';
 import { num, pct, unitWord, won, wonMan } from './labels';
@@ -336,6 +336,32 @@ export function CompareStep({ itemId, itemName, steps, draft, promo, target }: F
                     return (
                       <td key={c.id} className={colCls(c)} style={colSty(c)}>
                         {q ? `${q.grade || '-'} · ${q.shelf || '-'}` : <span className="ts-muted">견적 요청 메일에서 물어봐요</span>}
+                      </td>
+                    );
+                  })}
+                  {pendTds(() => <span className="ts-muted">견적 요청 메일에서 물어봐요</span>)}
+                </tr>
+                {/* 1/2 민지(멘토 피드백 7): 견적에 적힌 거래 조건도 나란히. 초도 물량이 MOQ보다 적으면 알려 줘요. */}
+                <tr>
+                  <th>MOQ (최소 주문)</th>
+                  {cols.map((c) => {
+                    const q = flow.quotes[c.alt ? c.id.replace(/-alt$/, '') : c.id];
+                    return (
+                      <td key={c.id} className={colCls(c)} style={colSty(c)}>
+                        {q?.moq ? q.moq : <span className="ts-muted">{q ? '견적에 없음 · 확인 필요' : '견적 요청 메일에서 물어봐요'}</span>}
+                        {belowMoq(q?.moq, c.qty ?? draft.quantity.value, u) && <small className="fl-sub fl-sub--warn">초도 물량이 MOQ보다 적어요</small>}
+                      </td>
+                    );
+                  })}
+                  {pendTds(() => <span className="ts-muted">견적 요청 메일에서 물어봐요</span>)}
+                </tr>
+                <tr>
+                  <th>출고·포장</th>
+                  {cols.map((c) => {
+                    const q = flow.quotes[c.alt ? c.id.replace(/-alt$/, '') : c.id];
+                    return (
+                      <td key={c.id} className={colCls(c)} style={colSty(c)}>
+                        {q ? `${q.ship || '-'} · ${q.pack || '-'}` : <span className="ts-muted">견적 요청 메일에서 물어봐요</span>}
                       </td>
                     );
                   })}

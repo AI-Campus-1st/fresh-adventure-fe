@@ -89,7 +89,8 @@ export function restoreDraft(saved: Partial<Draft>, itemId: string): Draft {
   const base = emptyDraft(itemId);
   for (const k of ASSUMPTION_NAMES) {
     const v = saved[k];
-    if (!v || v.start) continue;
+    // 판매가·초도 물량 시작값은 ①에서만 채워져요: 버리면 ②~⑤에서 새로고침했을 때 비어서 목표 원가가 안 나와요.
+    if (!v || (v.start && isCost(k))) continue;
     base[k] = { ...base[k], ...v };
   }
   return base;

@@ -331,6 +331,20 @@
 .fl-table tr.warn { background: #fff7e6; }
 .fl-chk { width: 22px; height: 22px; border-radius: 4px; border: 1.5px solid var(--mole-700); background: #fff; color: #fff; font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
 .fl-chk.on { background: var(--mole-700); }
+.fl-tools select { font: inherit; color: var(--text); background: #fff; }
+.fl-table.fl-sup { min-width: 760px; table-layout: fixed; } /* AI 패널이 열린 1440px에서도 단가 등록일까지 보이게 */
+.fl-sup th, .fl-sup td:not(:nth-child(2)) { white-space: nowrap; }
+.fl-sup tr.own td:nth-child(4) { white-space: normal; }
+/* 걸러도 칸이 움직이지 않게 너비를 정해요. 남는 너비는 공급사 칸이 써요. */
+.fl-sup th:nth-child(1) { width: 46px; } .fl-sup th:nth-child(3) { width: 100px; } .fl-sup th:nth-child(4) { width: 128px; }
+.fl-sup th:nth-child(5) { width: 108px; } .fl-sup th:nth-child(6) { width: 88px; } .fl-sup th:nth-child(7) { width: 126px; }
+.fl-tools label.on { border-color: #0f8a68; background: #ecfaf4; color: #0f6b50; font-weight: 600; }
+.fl-count__now { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #ecfaf4; color: #0f6b50; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.fl-more { display: block; margin: 14px auto 4px; }
+.fl-count { margin: 4px 0 8px; font-size: 14px; color: var(--text-2); }
+.fl-count b { color: var(--text); }
+.fl-sub { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--text-3); overflow-wrap: anywhere; }
+.fl-sub--warn { color: #b45309; font-weight: 600; }
 .fl-pill { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #f1efed; margin-left: 4px; white-space: nowrap; }
 .fl-dash { padding: 8px 12px; border: 1px dashed var(--mole-700); border-radius: 8px; font: inherit; font-size: 14px; background: #fff; color: var(--text); cursor: pointer; }
 .fl-add { display: flex; flex-wrap: wrap; gap: 8px; }

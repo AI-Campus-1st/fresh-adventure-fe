@@ -1,11 +1,11 @@
 // ② 공급사 찾기 (캔버스 시안 Suppliers). ①의 목표 원가를 기준선으로 온라인도매시장 판매자 목록을 보고, MD가
-// [이 등록 단가로 비교]를 눌러 ③으로 가져가요. 순서는 등록 단가 낮은 순(12/31 멘토 피드백 '싼 가격부터', 1/2 팀 구두 협의),
-// 단가가 같으면 서버 순서(최근 등록순), 단가 없는 곳은 맨 아래. 업체를 평가하지 않아요.
+// [이 등록 단가로 비교]를 눌러 ③으로 가져가요. 처음 순서는 등록 단가 낮은 순(12/31 멘토 피드백 '싼 가격부터', 1/2 팀 구두 협의),
+// 단가가 같으면 서버 순서(최근 등록순), 단가 없는 곳은 맨 아래. 최근 등록순으로 바꿀 수 있어요. 업체를 평가하지 않아요.
 // 목록은 be #43 모양의 목업 응답이에요. 목표 원가와 차이·지역·MOQ·30일 넘음은 be #43에 없어 목업이 붙여요.
 import { type ReactNode, useState } from 'react';
 import { NextBar } from './StepBar';
 import { toHash } from '../../app/router';
-import { addPick, byPrice, listedDay, MAX_PICKS, useFlow, usePlan, useSims, useSuppliers, type Pick } from './flow';
+import { addPick, FIRST_ROWS, firstRows, listedDay, MAX_PICKS, pickRows, supplierCounts, useFlow, usePlan, useSims, useSuppliers, type Pick, type SupplierSort } from './flow';
 import { goLogin, useLogin } from '../auth/login';
 import { num, unitWord, won } from './labels';
 import { josa } from '../briefing/format';
@@ -62,11 +62,13 @@ export function Baseline({ itemId, draft, promo, target }: Omit<FlowProps, 'item
 }
 
 export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }: FlowProps) {
-  const { plan } = usePlan(itemId, draft, promo, target);
+  const { plan, loading: planLoading } = usePlan(itemId, draft, promo, target);
   const max = plan?.regular?.max_purchase_price ?? null;
   const list = useSuppliers(itemId, max);
   const [flow, change] = useFlow(itemId);
   const [onlyWithin, setOnlyWithin] = useState(false);
+  const [sort, setSort] = useState<SupplierSort>('price');
+  const [type, setType] = useState(''); // '' = 전체
   // 서버가 잠갔다고 하면(로그인 만료 등) 화면도 잠근 모양으로 그려요.
   const loggedIn = useLogin() && !list?.data.locked;
   const [adding, setAdding] = useState(false);
@@ -87,11 +89,19 @@ export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }:
     change((f) => ({ ...f, picks: picked(p.id, p.name) ? f.picks.filter((x) => !same(x, p.id, p.name)) : addPick(f.picks, p) }));
   const full = flow.picks.length >= MAX_PICKS;
 
-  // 1/2 혜인: 등록 단가 낮은 순(구두 협의, flow.ts byPrice).
-  const rows = byPrice((list?.data.suppliers ?? []).filter((r) => !onlyWithin || r.within));
+  // 1/2 혜인: 등록 단가 낮은 순(구두 협의, flow.ts byPrice)으로 시작해요. 1/2 민지(멘토 피드백 7): 최근 등록순·업체 구분을 고를 수 있어요.
+  const all = list?.data.suppliers ?? [];
+  const rows = pickRows(all, { sort, type, onlyWithin: onlyWithin && max !== null });
+  // 처음에는 10곳만. 품목·정렬·조건을 바꾸면 key가 달라져서 다시 10곳부터예요.
+  const viewKey = [itemId, sort, type, onlyWithin && max !== null].join('|');
+  const [more, setMore] = useState({ key: viewKey, all: false });
+  if (more.key !== viewKey) setMore({ key: viewKey, all: false });
+  const shown = firstRows(rows, more.all ? rows.length : FIRST_ROWS, (r) => picked(r.supplier_id, r.supplier_name));
+  const { count, byType } = supplierCounts(list?.data);
+  const filtered = type !== '' || (onlyWithin && max !== null);
   // 실제 목록(be #43)에는 MOQ·30일 넘음이 없어요: 값이 있을 때만 칸과 안내를 둬요(fe #96 민지 3번, 예시 모드에는 있어요).
-  const hasMoq = rows.some((r) => r.moq);
-  const hasStale = rows.some((r) => r.stale);
+  const hasMoq = all.some((r) => r.moq);
+  const hasStale = all.some((r) => r.stale);
   const known = flow.picks.filter((p) => p.price !== null);
   const unknown = flow.picks.filter((p) => p.price === null);
 
@@ -114,8 +124,10 @@ export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }:
             info={
               <>
                 등록 단가는 공급사가 올린 <b>판매 희망가</b>예요. 실제 거래가나 견적이 아니라서, 목표 원가보다 높아도 협상 여지가 있고 낮아도 그
-                값에 산다는 뜻은 아니에요. 순서는 등록 단가 낮은 순이고 <b>추천 순위가 아니에요</b>. ✓는 [이 등록 단가로 비교]를 누른 곳이에요(자동으로
+                값에 산다는 뜻은 아니에요. 낮은 단가순도 최근 등록순도 <b>추천 순위가 아니에요</b>. 공급사 이름 아래는 그 단가로
+                올린 상품 이름이에요: 품종과 포장이 서로 달라서 같이 봐 주세요. ✓는 [이 등록 단가로 비교]를 누른 곳이에요(자동으로
                 넣지 않아요).{hasStale ? ' 30일 넘은 등록은 흐리게 보여요.' : ''}
+                {hasMoq ? '' : ' 최소 주문 수량(MOQ)은 이 자료에 없어서 견적을 요청할 때 물어봐요.'}
                 {list?.notes.map((n) => (
                   <span key={n}>
                     <br />
@@ -126,12 +138,46 @@ export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }:
             }
           />
           <div className="fl-tools">
-            <label>
-              <input type="checkbox" checked={onlyWithin} onChange={(e) => setOnlyWithin(e.target.checked)} /> 목표 원가 이하만
+            <label className={onlyWithin && max !== null ? 'on' : undefined} title={max === null ? '목표 원가를 정하면 쓸 수 있어요' : undefined}>
+              <input type="checkbox" checked={onlyWithin && max !== null} disabled={max === null} onChange={(e) => setOnlyWithin(e.target.checked)} /> 목표 원가 이하만
             </label>
-            <span>등록 단가 낮은 순</span>
+            <select aria-label="업체 구분" value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">전체 구분 ({count})</option>
+              {byType.map(([t, n]) => (
+                <option key={t} value={t}>
+                  {t} ({n})
+                </option>
+              ))}
+            </select>
+            <select aria-label="정렬" value={sort} onChange={(e) => setSort(e.target.value as SupplierSort)}>
+              <option value="price">낮은 단가순</option>
+              <option value="recent">최근 등록순</option>
+            </select>
           </div>
         </div>
+        {loggedIn && list && (
+          <p className="fl-count">
+            공급사 <b>{count}곳</b> · 단가 있는 {list.data.priced_count}곳
+            {list.data.within_count !== null && (
+              <>
+                {' '}
+                중 목표 원가 이하 <b>{list.data.within_count}곳</b>
+              </>
+            )}
+            {max === null && !planLoading && (
+              <>
+                {' '}
+                · <a href={toHash('review', itemId, 'target')}>목표 원가를 정하면</a> 이하인 곳만 볼 수 있어요
+              </>
+            )}
+            {/* 낮은 단가순이면 위쪽 줄은 원래 이하라서, 걸러도 첫 화면이 그대로예요: 몇 곳이 빠졌는지 말해 줘요. */}
+            {filtered && (
+              <span className="fl-count__now" role="status">
+                조건에 맞는 {rows.length}곳 · {count - rows.length}곳 빠짐
+              </span>
+            )}
+          </p>
+        )}
         {!loggedIn && (
           <div className="ask-answer">
             <p>
@@ -143,21 +189,21 @@ export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }:
           </div>
         )}
         <div className={`fl-scroll${loggedIn ? '' : ' ask-lock__blur'}`} aria-hidden={!loggedIn}>
-          <table className="fl-table">
+          <table className={`fl-table${hasMoq ? '' : ' fl-sup'}`}>
             <thead>
               <tr>
                 <th>비교</th>
                 <th>공급사</th>
                 <th>구분 · 지역</th>
                 <th>등록 단가 (1{u} 환산)</th>
-                <th>목표 원가와 차이</th>
+                <th>목표 원가</th>
                 <th>판매 단위</th>
                 {hasMoq && <th>MOQ</th>}
-                <th>등록일</th>
+                <th>단가 등록일</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {shown.map((r) => {
                 const on = picked(r.supplier_id, r.supplier_name);
                 return (
                   <tr key={r.supplier_id} className={r.stale ? 'dim' : undefined}>
@@ -193,22 +239,35 @@ export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }:
                     <td>
                       <b>{r.supplier_name}</b>
                       {!r.has_email && <span className="fl-pill">메일 정보 없음</span>}
+                      {r.product && <small className="fl-sub">{r.product}</small>}
                     </td>
                     <td>
                       {r.supplier_type}
                       {r.region ? ` · ${r.region}` : ''}
                     </td>
                     <td>{r.unit_price !== null ? won(r.unit_price) : <span className="ts-muted">단가 모름</span>}</td>
-                    <td className={r.price_gap == null ? '' : r.price_gap > 0 ? 'over' : 'under'}>{r.price_gap == null ? '—' : signed(r.price_gap)}</td>
+                    {/* 서버는 이하인지만 알려 줘요(be #43 within). 차이 금액은 예시 모드에만 있어요. */}
+                    <td className={r.within === null ? '' : r.within ? 'under' : 'over'}>
+                      {r.within === null ? '—' : r.within ? '이하' : '초과'}
+                      {r.price_gap != null && ` ${signed(r.price_gap)}`}
+                    </td>
                     <td>{r.pack_kg ? `${num(r.pack_kg)}kg 상자` : '—'}</td>
                     {hasMoq && <td>{r.moq ? `${num(r.moq)}${u}` : '—'}</td>}
                     <td>
-                      {listedDay(r.last_listed_on)}
+                      {listedDay(r.price_listed_on ?? r.last_listed_on)}
+                      {r.price_listed_on && r.price_listed_on !== r.last_listed_on && <small className="fl-sub">최근 등록 {listedDay(r.last_listed_on)}</small>}
                       {r.stale && <span className="fl-pill">30일 넘음</span>}
                     </td>
                   </tr>
                 );
               })}
+              {list && loggedIn && rows.length === 0 && (
+                <tr>
+                  <td colSpan={hasMoq ? 8 : 7} className="ts-muted">
+                    조건에 맞는 공급사가 없어요.
+                  </td>
+                </tr>
+              )}
               {own.map((p) => {
                 const s = ownSims[p.id];
                 const gap = s?.target_margin?.purchase_price_gap ?? null;
@@ -232,9 +291,9 @@ export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }:
                         <span className="ts-muted">단가 모름</span>
                       )}
                     </td>
-                    <td className={gap === null ? '' : gap > 0 ? 'over' : 'under'}>{gap === null ? '—' : signed(gap)}</td>
+                    <td className={gap === null ? '' : gap > 0 ? 'over' : 'under'}>{gap === null ? '—' : `${gap > 0 ? '초과' : '이하'} ${signed(gap)}`}</td>
                     <td>—</td>
-                    <td>—</td>
+                    {hasMoq && <td>—</td>}
                     <td>직접 입력</td>
                   </tr>
                 );
@@ -242,6 +301,11 @@ export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }:
             </tbody>
           </table>
         </div>
+        {loggedIn && shown.length < rows.length && (
+          <button type="button" className="btn fl-more" onClick={() => setMore({ key: viewKey, all: true })}>
+            더보기 ({shown.length} / {rows.length}곳)
+          </button>
+        )}
         {adding ? (
           <form
             className="fl-add"

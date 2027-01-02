@@ -241,6 +241,8 @@ export interface SupplierRow {
   product: string | null;
   pack_kg: number | null;
   unit_price: number | null;
+  /** 대표 단가를 올린 날. 최근 등록일보다 이를 수 있어요. */
+  price_listed_on?: string | null;
   within: boolean | null;
   /** 아래 넷은 be #43에 없어요 (목업만). */
   region?: string;
@@ -259,6 +261,33 @@ export function byPrice<T extends { unit_price: number | null }>(rows: readonly 
     return a.unit_price - b.unit_price;
   });
 }
+export type SupplierSort = 'price' | 'recent';
+/** 화면에서 고른 조건으로 목록을 추려요. 'recent'는 서버 순서(최근 등록순) 그대로예요. */
+export function pickRows(rows: readonly SupplierRow[], o: { sort: SupplierSort; type: string; onlyWithin: boolean }): SupplierRow[] {
+  const kept = rows.filter((r) => (!o.onlyWithin || r.within === true) && (o.type === '' || r.supplier_type === o.type));
+  return o.sort === 'price' ? byPrice(kept) : kept;
+}
+/** 처음에 보여 주는 공급사 수. [더보기]를 누르면 전부 나와요. */
+export const FIRST_ROWS = 10;
+/** 앞에서부터 `limit`곳. 고른 공급사는 더 뒤에 있어도 보여 줘요: 숨으면 체크가 풀린 것처럼 보여요. */
+export function firstRows<T>(rows: readonly T[], limit: number, picked: (r: T) => boolean): T[] {
+  return rows.filter((r, i) => i < limit || picked(r));
+}
+
+/**
+ * 초도 물량이 견적의 MOQ보다 적은지. MOQ는 견적 글 그대로라 '150kg', '최소 1톤'처럼 수가 하나이고 단위를 알 때만 견줘요.
+ * '10kg 상자 20개', '20상자', 단위 없는 수, 빈칸은 null: 틀리게 알려 주지 않으려고 아무 말도 하지 않아요.
+ */
+export function belowMoq(moq: string | null | undefined, qty: string, unit: string): boolean | null {
+  const nums = (moq ?? '').match(/\d[\d,]*(?:\.\d+)?/g) ?? [];
+  const q = Number(qty);
+  if (nums.length !== 1 || !qty.trim() || !Number.isFinite(q)) return null;
+  const word = /\d\s*(kg|킬로|톤|t(?![a-z])|개|통)/i.exec(moq ?? '')?.[1]?.toLowerCase();
+  const count = word === '개' || word === '통';
+  if (!word || count !== (unit === '개')) return null;
+  return q < Number(nums[0]!.replaceAll(',', '')) * (word === '톤' || word === 't' ? 1000 : 1);
+}
+
 export interface SupplierList {
   base_unit: 'kg' | 'count';
   max_price: number | null;
