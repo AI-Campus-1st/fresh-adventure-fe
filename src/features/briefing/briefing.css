@@ -121,11 +121,15 @@
 .brief-return.pos b, .brief-return.pos strong { color: #14694a; }
 .brief-return.neg { background: #fef1ef; }
 .brief-return.neg b, .brief-return.neg strong { color: #b42318; }
-/* Narrow columns: the number goes under the name instead of beside it. */
-@media (min-width: 901px) and (max-width: 1240px) {
+/* By the width of the briefing itself, not the window: the AI panel can take a third of the window. */
+.brief-zone { container: brief / inline-size; }
+.brief-return label { flex-wrap: wrap; white-space: nowrap; }
+/* Narrow columns: the number goes under the name instead of beside it, and every legend takes two lines. */
+@container brief (min-width: 641px) and (max-width: 900px) {
   .brief-return { grid-template-columns: minmax(0, 1fr); }
   .brief-return b { grid-area: auto; }
+  .brief-trend__item dl { flex-direction: column; }
 }
-@media (max-width: 900px) {
-  .brief-trend__items { grid-template-columns: minmax(0, 1fr); }
+@container brief (max-width: 640px) {
+  .sig-cards, .brief-trend__items { grid-template-columns: minmax(0, 1fr); }
 }
