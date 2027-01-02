@@ -5,6 +5,7 @@ import { InfoTitle } from '../../components/common/InfoTitle';
 import type { BriefingData } from '../../services/api/briefingTypes';
 import { signedPct } from '../intel/format';
 import { multipleText, SEASON_BADGE_HELP, SEASON_BADGE_TEXT, weekLabel, weeksAheadText } from './format';
+import { BriefCharts } from './BriefCharts';
 import { SignalDetail } from './SignalDetail';
 import { CARD_ORDER, EMPTY_SIGNAL, SIGNAL_ICON, SIGNAL_TITLE, naText, type SignalKey } from './signals';
 
@@ -127,6 +128,8 @@ export function BriefingZone({ briefing, isExample, open, onOpen }: BriefingZone
           ))}
         </div>
       )}
+      {/* 12/31 민지: 카드 아래 그래프. 예시 데이터는 실제 월별 값과 시점이 달라 그리지 않아요. */}
+      {!open && !isExample ? <BriefCharts b={briefing} /> : null}
       {!open ? (
         <p className="brief-foot">
           <button type="button" className="as-link" onClick={() => onOpen('evidence_gap')}>
