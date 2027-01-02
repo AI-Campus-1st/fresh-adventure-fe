@@ -370,8 +370,8 @@ export function IntelPage({ itemId }: { itemId: string | null }) {
 
       <Section id="sec-supplier" title="공급사" icon="package.png">
         <div id="ask-supplier" className={fx('supplier')}>
-          {/* 1/2 혜인: 인텔에서는 등록 단가 낮은 순 TOP 3만, 나머지는 도입 검토 ② 공급사 찾기에서. */}
-          <p className="small muted">{SUPPLIER_SOURCE} · 등록 단가 낮은 순 TOP 3</p>
+          {/* 1/2 혜인: 인텔에서는 등록 단가 낮은 순 3곳만, 나머지는 도입 검토 ② 공급사 찾기에서. 'TOP 3'은 추천 순위처럼 읽혀서 뺐어요(fe #105 민지). */}
+          <p className="small muted">{SUPPLIER_SOURCE} · 등록 단가 낮은 순 3곳</p>
           {!sup ? (
             <Pending>공급사 목록을 불러오는 중이에요.</Pending>
           ) : !supCount ? (
