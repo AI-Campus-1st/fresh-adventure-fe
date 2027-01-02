@@ -24,7 +24,8 @@ export interface DraftInput {
   source: string;
   /** YYYY-MM-DD or ''. */
   checkedOn: string;
-  /** Costs only: the value is still the screen's starting value (cleared when the MD types). */
+  /** The value is still the screen's starting value (cleared when the MD types): costs (BUSINESS_ANALYTICS v0.19), and
+   *  판매가 from the KAMIS 대형마트 price of the 시세 참고 month (1/1 혜인, 12/31 팀 대면 동의). */
   start?: boolean;
 }
 
@@ -88,7 +89,7 @@ export function restoreDraft(saved: Partial<Draft>, itemId: string): Draft {
   const base = emptyDraft(itemId);
   for (const k of ASSUMPTION_NAMES) {
     const v = saved[k];
-    if (!v || (isCost(k) && v.start)) continue;
+    if (!v || v.start) continue;
     base[k] = { ...base[k], ...v };
   }
   return base;
@@ -220,8 +221,9 @@ export function useSimulation(itemId: string | null) {
   }, [reqKey]);
 
   // Typing in a cost makes it the MD's own value: its 시작값 mark goes away (§5.7 screen text).
+  // 판매가 시작값도 같아요. 화면이 시작값을 넣을 때는 `start: true`를 같이 줘요.
   const update = (k: AssumptionName, patch: Partial<DraftInput>) =>
-    setDraft((d) => ({ ...d, [k]: { ...d[k], ...patch, ...(isCost(k) && patch.value !== undefined ? { start: false } : {}) } }));
+    setDraft((d) => ({ ...d, [k]: { ...d[k], ...patch, ...(patch.value !== undefined && patch.start === undefined ? { start: false } : {}) } }));
 
   return {
     draft,

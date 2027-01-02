@@ -3,14 +3,17 @@
 // existing GET endpoints are read (features/compare/useCandidates.ts). Values are shown as the backend returns them;
 // an empty value stays empty (never 0). Chip order = colour order = column, heatmap row and bar order (DESIGN §8.1).
 // 7: the C6 radar overlays the candidates in the same order (DESIGN §8.6·§14.4 7, fe #84), at every V4 stage.
+import { ItemReports } from '../features/intel/ItemReports';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { CMP_EVT, loadCandidates, saveCandidates } from '../features/compare/pending';
 import { AskAnswer, AskNext, useStartReport } from '../features/ask/AskNext';
+import { ToPanel } from '../features/ask/SidePanel';
 import { useOpenItems } from '../features/ask/openItems';
 import { setAsk, useAsk } from '../features/ask/askState';
 import { FOCUS_NAMES, josa, type Focus } from '../features/ask/askPlan';
 import { useEffect } from 'react';
 import { NextSplit } from '../components/common/NextSplit';
+import { PdfBlock, PdfButton } from '../components/common/PdfSave';
 import { ReportFocus } from '../features/memo/ReportFocus';
 import { InfoTitle } from '../components/common/InfoTitle';
 import { RadarGuideInfo } from '../features/intel/GradeSection';
@@ -38,9 +41,13 @@ import { Pending, Section } from '../features/intel/Section';
 import { useApi } from '../hooks/useApi';
 import type { EvidenceStatus, ItemsBody, ItemSummary } from '../services/api/intelTypes';
 import '../features/intel/intel.css';
+import '../features/review/review.css';
+import { ItemPickCard } from '../features/intel/ItemPickCard';
+import { AiLead } from '../components/common/AiLead';
 import '../features/research/research.css';
 import '../features/compare/compare.css';
 import { NoteIcon } from '../components/common/NoteIcon';
+import { MemoPin } from '../features/memo/MemoPin';
 
 export const MAX_CANDIDATES = 4;
 
@@ -106,10 +113,45 @@ interface Row {
   /** DQ01 indicator for the per-cell evidence mark (BI02: every cell carries its evidence status). */
   evidenceId?: string;
   period?: PeriodOf;
+  /** 1/2 혜인: 높을수록 앞서는 행의 서버 값(순위 표시용). 행마다 가장 높은 칸에 '1위', 비교표 위 한 줄에 이름. */
+  value?: (c: CandidateData | undefined) => number | null;
+  /** 비교표 위 한 줄에 쓰는 짧은 이름. */
+  short?: string;
+}
+
+/** 1/2: 값이 있는 후보가 2개 이상이고 모두 같지 않을 때, 가장 높은 후보(같으면 모두). 서버 값을 크기 순으로 세울 뿐 새 계산은 없어요. */
+export function topIds(values: Array<[string, number | null]>): string[] {
+  const has = values.filter((v): v is [string, number] => v[1] !== null && Number.isFinite(v[1]));
+  if (has.length < 2) return [];
+  const max = Math.max(...has.map((v) => v[1]));
+  if (has.every((v) => v[1] === max)) return [];
+  return has.filter((v) => v[1] === max).map((v) => v[0]);
 }
 
 const marketPeriod: PeriodOf = (c) =>
   c.market.state === 'ok' ? `${c.market.body.data.recent_from}~${c.market.body.data.recent_to}` : null;
+
+
+/** 1/2: 항목별 1위 칸과 맨 위 한 줄. 후보 비교와 리포트(여러 품목)가 같이 써요. 서버 값을 크기 순으로 세울 뿐 새 계산은 없어요. */
+export function compareLead(
+  rows: Row[],
+  ids: string[],
+  data: Record<string, CandidateData>,
+  name: (id: string) => string,
+): { tops: Map<string, string[]>; leadLine: string | null } {
+  const cands = ids.map((id) => data[id]);
+  const tops = new Map<string, string[]>();
+  for (const r of rows) if (r.value && rowComparable(r, cands)) tops.set(r.label, topIds(ids.map((id) => [id, r.value!(data[id])])));
+  const leadParts = rows
+    .filter((r) => r.short && (tops.get(r.label)?.length ?? 0) > 0)
+    .map((r) => ({ what: r.short!, who: tops.get(r.label)!.map(name).join('·') }));
+  const leadLine: string | null = !leadParts.length
+    ? null
+    : leadParts.length > 1 && leadParts.every((p) => p.who === leadParts[0]!.who)
+      ? `${leadParts.map((p) => p.what).join('과 ')} 모두 ${josa(leadParts[0]!.who, '이', '가')} 가장 높아요.`
+      : leadParts.map((p, i) => `${josa(p.what, '은', '는')} ${i === leadParts.length - 1 ? josa(p.who, '이', '가') + ' 가장 높아요.' : p.who + ','}`).join(' ');
+  return { tops, leadLine };
+}
 
 const GRADE_ROW = '소싱 등급';
 
@@ -117,6 +159,8 @@ export const ROWS: Row[] = [
   { label: GRADE_ROW, tag: gradeNotes, cell: (c) => gradeCell(c) },
   {
     label: '거래 성장률 (12개월)',
+    short: '거래 성장률',
+    value: (c) => (c?.market.state === 'ok' && c.market.body.data.status !== 'na' ? c.market.body.data.growth_pct : null),
     evidenceId: 'bs01',
     period: marketPeriod,
     cell: (c) => {
@@ -137,6 +181,9 @@ export const ROWS: Row[] = [
   },
   {
     label: '지속 관심 (3개월)',
+    short: '지속 관심',
+    value: (c) =>
+      c?.interest.state === 'ok' && c.interest.body.data.rel_status !== 'na' ? c.interest.body.data.interest_growth_yoy_rel_pct : null,
     evidenceId: 'mk01_rel',
     period: (c) => (c.interest.state === 'ok' ? `${c.interest.body.data.latest_from}~${c.interest.body.data.latest_to}` : null),
     cell: (c) => {
@@ -324,6 +371,8 @@ export function ComparePage() {
   const DROP = new Set(['최근 12개월 거래량', '가격 변동성']);
   const rows = (shown && !shown.grade && !shown.score ? ROWS.filter((r) => r.label !== GRADE_ROW) : ROWS).filter((r) => !DROP.has(r.label));
   const notComparable = rows.filter((r) => !rowComparable(r, cands));
+  // 1/2 혜인: 항목별 1위 — 행마다 가장 높은 칸에 '1위', 비교표 위에 한 줄. 품목 전체 순위·추천은 하지 않아요(V4 (b), #190 Model E 뒤).
+  const { tops, leadLine } = compareLead(rows, ids, data, name);
   const warns = [
     ...ids.flatMap((id) => naNotes(name(id), data[id])),
     ...notComparable.map((r) => `${r.label}: 후보끼리 기간이 달라 이 행은 비교할 수 없어요`),
@@ -333,14 +382,111 @@ export function ComparePage() {
     }),
   ];
   // 12/31 혜인: '+ 후보 추가'도 열린 품목만 (상품 인텔리전스와 같은 규칙).
-  const { isOpen } = useOpenItems();
+  const { isOpen, brief: briefIds, recent: recentIds } = useOpenItems();
+  // 1/2 혜인(품목 선택 강조 시안): 2개를 고르기 전에는 빈 칸 4개와 품목 고르기 카드. 칩을 다시 누르면 빠져요.
+  const few = ids.length < 2;
+  // 1/2 혜인: 2개 이상 고르면 상품 인텔리전스처럼 제목 안에서 바꿔요 — '[미나리 ⌄] [참외 ⌄] [+] 후보 비교'.
+  // 품목 이름을 누르면 다른 품목으로 바꾸거나 뺄 수 있고, +로 더 담아요(최대 4개). 색 점은 넣지 않아요(1/2 혜인).
+  const REMOVE = '__remove';
+  const swap = (from: string, to: string) => (to === REMOVE ? remove(from) : setIds((cur) => cur.map((x) => (x === from ? to : x))));
+  const freeOpts = (cur: string | null) =>
+    (['Fruit', 'Vegetable'] as const).map((grp) => (
+      <optgroup key={grp} label={grp === 'Fruit' ? '과일' : '채소'}>
+        {list
+          .filter((i) => i.item_group === grp && (i.item_id === cur || (!ids.includes(i.item_id) && isOpen(i.item_id))))
+          .map((i) => (
+            <option key={i.item_id} value={i.item_id}>
+              {i.item_name_ko}
+            </option>
+          ))}
+      </optgroup>
+    ));
+  const candTitle = (
+    <span className="ts-title cmp-title">
+      {ids.map((id) => (
+        <span key={id} className="ts-title__pick">
+          <span className="ts-title__name" aria-hidden="true">
+            {name(id)}
+          </span>
+          <label className="item-picker">
+            <span className="item-picker__label">{name(id)} 바꾸기</span>
+            <select className="item-picker__select" value={id} onChange={(e) => swap(id, e.target.value)}>
+              {freeOpts(id)}
+              <option value={REMOVE}>이 후보 빼기</option>
+            </select>
+          </label>
+        </span>
+      ))}
+      {ids.length < MAX_CANDIDATES && (
+        <span className="ts-title__pick cmp-title__add">
+          <span className="cmp-title__plus" aria-hidden="true">+ 추가</span>
+          <label className="item-picker">
+            <span className="item-picker__label">후보 추가</span>
+            <select className="item-picker__select" value="" onChange={(e) => e.target.value && add(e.target.value)}>
+              <option value="" disabled>
+                후보 추가
+              </option>
+              {freeOpts(null)}
+            </select>
+          </label>
+        </span>
+      )}
+      <span>후보 비교</span>
+    </span>
+  );
   const free = list.filter((i) => !ids.includes(i.item_id) && isOpen(i.item_id));
 
   return (
     <>
-      <PageHead icon="balance_scale.png" title="후보 비교" description="2–4개 품목을 같은 관찰 기간과 단위로 비교해요." />
+      <PageHead
+        icon="balance_scale.png"
+        title={few || items.state !== 'ok' ? '후보 비교' : candTitle}
+        description={null}
+        aside={!few && items.state === 'ok' ? <PdfButton /> : undefined}
+      />
 
-      <div className="cmp-pickbar">
+      {/* 1/2 혜인: 항목별 1위 한 줄은 비교표 구역 안이 아니라 화면 맨 처음에, AI가 말하는 모양(✦ 아이콘만, 이름은 빼요 — 1/2 혜인)으로. */}
+      {!few && leadLine && <AiLead>{leadLine}</AiLead>}
+
+      {few && items.state === 'ok' && (
+        <>
+          <div className="ipc-slots">
+            {Array.from({ length: MAX_CANDIDATES }, (_, i) => {
+              const id = ids[i];
+              return id ? (
+                <div key={i} className="ipc-slot is-on">
+                  <small>{i + 1}번</small>
+                  <b>{name(id)}</b>
+                  <button type="button" className="cmp-chip__x" onClick={() => remove(id)} aria-label={`${name(id)} 빼기`}>
+                    ×
+                  </button>
+                </div>
+              ) : (
+                <div key={i} className="ipc-slot">
+                  <small>
+                    {i + 1}번 · {i < 2 ? '필수' : '선택'}
+                  </small>
+                  <b>+ 품목 담기</b>
+                </div>
+              );
+            })}
+          </div>
+          <p className="ipc-left">{2 - ids.length}개만 더 고르면 비교표가 나와요.</p>
+          <ItemPickCard
+            items={list}
+            heading="비교할 품목을 2~4개 골라요"
+            sub="누를 때마다 위 칸에 차례로 담겨요. 다시 누르면 빠져요."
+            picked={ids}
+            isOpen={isOpen}
+            brief={briefIds}
+            recent={recentIds}
+            askExample="미나리·참외 비교해 줘"
+            onPick={(id) => (ids.includes(id) ? remove(id) : add(id))}
+          />
+        </>
+      )}
+
+      {items.state !== 'ok' && <div className="cmp-pickbar">
         {ids.map((id, i) => (
           <span key={id} className="cmp-chip">
             <i className="cmp-chip__dot" style={{ background: PALETTE[i] }} aria-hidden="true" />
@@ -375,7 +521,7 @@ export function ComparePage() {
             모두 빼기
           </button>
         ) : null}
-      </div>
+      </div>}
 
       {items.state === 'error' ? <p className="load-error">품목 목록을 불러오지 못했어요. ({items.message})</p> : null}
 
@@ -413,7 +559,7 @@ export function ComparePage() {
 
       {ids.length < 2 ? (
         <>
-          <Pending>비교할 품목을 2개 이상 골라 주세요. 최대 {MAX_CANDIDATES}개까지 나란히 볼 수 있어요.</Pending>
+          {items.state !== 'ok' && <Pending>비교할 품목을 2개 이상 골라 주세요. 최대 {MAX_CANDIDATES}개까지 나란히 볼 수 있어요.</Pending>}
           {ids.length === 1 && ask.askOne && (
             <div className="ask-answer">
               <span className="ask-answer__q">후보가 하나 남았어요</span>
@@ -473,6 +619,7 @@ export function ComparePage() {
                       >
                         <th scope="row">
                           {r.label}
+                          <MemoPin label={r.label} className="block-memo--inline" />
                           {r.tag
                             ? r.tag(cands).map((t) => (
                                 <div key={t}>
@@ -488,6 +635,7 @@ export function ComparePage() {
                           return (
                             <td key={id} className="cmp-col" style={colStyle(i)}>
                               {cell.text}
+                              {tops.get(r.label)?.includes(id) && <span className="cmp-top">1위</span>}
                               {cell.note ? <div className="cmp-note">{cell.note}</div> : null}
                               {r.evidenceId ? <EvidenceMark c={c} indicatorId={r.evidenceId} /> : null}
                               {!ok && c && r.period ? <div className="cmp-note">{r.period(c)}</div> : null}
@@ -501,8 +649,8 @@ export function ComparePage() {
                     <th scope="row">다음</th>
                     {ids.map((id, i) => (
                       <td key={id} className="cmp-col" style={colStyle(i)}>
-                        <a className="cmp-go" href={toHash('review', id, 'target')}>
-                          {name(id)} 도입 검토하기
+                        <a className="cmp-go" href={toHash('review', id, 'target')} aria-label={`${name(id)} 도입 검토`}>
+                          도입 검토
                         </a>
                       </td>
                     ))}
@@ -513,10 +661,13 @@ export function ComparePage() {
           </Section>
 
           <Section id="cmp-heat" title="월별 가격 지수" icon="bar_chart.png">
+            <div className="pin-host">
+            <MemoPin label="월별 가격 지수" />
             <p className="small muted">{HEATMAP_NOTE}</p>
             {failed('index') ? (
               <p className="load-error">월별 가격 지수를 불러오지 못했어요. ({failed('index')})</p>
             ) : !heat ? <p className="muted small">불러오는 중…</p> : heat.ok ? <PriceIndexHeatmap {...heat.props} /> : <p className="load-error">히트맵을 그리지 못했어요. ({heat.message})</p>}
+            </div>
           </Section>
 
           <Section id="cmp-radar" title={radarTitle(shown)} icon="gem_stone.png">
@@ -536,6 +687,8 @@ export function ComparePage() {
                   label="백분위 설명 보기"
                   info={<RadarGuideInfo n={radar.props.cohortSize} />}
                 />
+                <div className="pin-host">
+                <MemoPin label="레이더" />
                 <GradeRadar
                   {...radar.props}
                   noGuide
@@ -559,6 +712,7 @@ export function ComparePage() {
                     </div>
                   }
                 />
+                </div>
 
                 {/* 12/31 혜인: 레이더 축 이름이나 아래 탭을 누르면 그 지표의 원래 값 막대 하나 (예전 '지표 비교' 섹션을 합침) */}
                 {(() => {
@@ -566,6 +720,7 @@ export function ComparePage() {
                   if (!b) return null;
                   return (
                     <div id="cmp-axis-bar" role="tabpanel" className="chart-block axis-bar">
+                      <MemoPin label={b.title} />
                       <h3 className="chart-block__title">
                         {b.title}
                         {axis === 'bs02' && <span className="small muted"> · 낮을수록 가격 안정성이 높아요</span>}
@@ -589,7 +744,7 @@ export function ComparePage() {
           </Section>
 
           <Section id="cmp-history" title="리서치 이력 비교" icon="flashlight.png">
-            <Pending>고른 품목이 나온 리포트는 리포트 API가 준비되면 보여요.</Pending>
+            <ItemReports ids={ids} />
           </Section>
 
           <NextSplit
@@ -610,6 +765,7 @@ export function ComparePage() {
                 />
               ),
             }}
+            pdf={<PdfBlock what={`${ids.map(name).join('·')} 비교 화면을 그대로 파일로 남겨요. 회의 자료에 붙이거나 메일로 보낼 때 써요.`} />}
             review={{
               icon: 'abacus.png',
               title: '도입 검토',
@@ -623,8 +779,8 @@ export function ComparePage() {
                       </option>
                     ))}
                   </select>
-                  <a className="btn primary" href={toHash('review', nextPick || ids[0], 'target')}>
-                    도입 검토하기 →
+                  <a className="btn primary btn-strong" href={toHash('review', nextPick || ids[0], 'target')}>
+                    도입 검토
                   </a>
                 </>
               ),
@@ -632,7 +788,9 @@ export function ComparePage() {
           />
         </>
       )}
-      <AskNext view="compare" cur={ids} />
+      <ToPanel slot="ask">
+        <AskNext view="compare" cur={ids} />
+      </ToPanel>
     </>
   );
 }

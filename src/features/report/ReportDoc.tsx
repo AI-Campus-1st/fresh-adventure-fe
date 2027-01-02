@@ -7,7 +7,7 @@
 //   from AI text (the AI has no grade tool and must not state grades). 마케팅 분석 carries the season bands.
 // Text and values are shown as returned; nothing here computes an analytical result (CLAUDE.md).
 import { setCandidates } from '../compare/pending';
-import { useId, useMemo, type ReactNode } from 'react';
+import { Fragment, useId, useMemo, type ReactNode } from 'react';
 import { toHash } from '../../app/router';
 import type { ItemsResponse } from '../../components/charts';
 import { useApiMany, type Loaded } from '../../hooks/useApi';
@@ -22,8 +22,10 @@ import type {
 import { dataYear, isoWeekText } from '../../components/charts/adapters';
 import { GRADE_HIDDEN, GRADE_MEANING, GradeBadge, INPUT_NAME, gradeView, pctText, valueText } from '../intel/GradeSection';
 import { EvidenceTable, NOT_ADVICE, NOT_VALIDATED, Refs, evidenceNumbers, type EvidenceStatusCell } from '../research/ResearchView';
+import { REPORT_ORDER, REPORT_ORDER_MULTI, orderSections, periodText, reportItemIds } from './reportLogic';
 import { ReportBands } from './ReportBands';
-import { orderSections, periodText } from './reportLogic';
+import { ReportLead, ReportRadar, ReportSeason, ReportTrend } from './ReportCharts';
+import { ReportNumbers } from './ReportNumbers';
 import { parseMemoEntry, questionParts } from '../memo/memoLogic';
 import { AttachBox, AttachedReviews, latestRecords, useAttach } from './ReviewAttach';
 import '../memo/memo.css';
@@ -148,7 +150,7 @@ interface OutlineProps {
 
 /** 초안 = 구성안: the 10 sections and their key points, then 리포트 생성하기. */
 // 12/31 혜인: 리포트 생성이 잠긴 이유와 다음에 할 일 (답을 찾은 초안에서만 생성 — 이유를 말해요).
-const NEXT = "아래 '이 초안에서 고칠 점'에 다른 방향을 적어 수정 초안을 만들거나, 질문을 바꿔 다시 물어보세요.";
+const NEXT = "품목 이름을 넣어 질문을 바꿔 다시 물어보거나, 오른쪽 AI 패널에 고칠 점을 적어 다시 만들어 보세요.";
 export function lockedText(outcome: string | null | undefined): string {
   switch (outcome) {
     case 'insufficient_evidence':
@@ -162,6 +164,22 @@ export function lockedText(outcome: string | null | undefined): string {
     default:
       return `답을 찾은 초안에서만 리포트를 만들 수 있어요. ${NEXT}`;
   }
+}
+
+/**
+ * 1/2 혜인: 초안 단계는 없앴어요. 답을 못 찾은 초안(자료 부족 등)은 초안 구성을 보여 주지 않고,
+ * 리포트를 만들지 못한 이유와 다시 물어보는 방법만 보여요.
+ */
+export function NoReportView({ data }: { data: ResearchData }) {
+  const r = data.result;
+  return (
+    <article className="rp-doc" data-testid="report-none">
+      <ReportIntro question={data.question} understood={r?.outline?.understood ?? ''} period={r?.outline?.period ?? null} notes={data.notes} kind="리포트" />
+      <div className="rs-note" role="status">
+        <b>리포트를 만들지 못했어요.</b> {lockedText(r?.outcome)}
+      </div>
+    </article>
+  );
 }
 
 export function OutlineView({ data, onGenerate, generating, generateError }: OutlineProps) {
@@ -228,6 +246,8 @@ interface ReportDocProps {
 /** 리포트: the 10 numbered sections. */
 export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }: ReportDocProps) {
   const scope = useId();
+  // 1/2 혜인: 붙인 검토 기록은 결론 구역 안이 아니라 결론 다음 따로 된 칸(MD 도입 검토)에 보여요.
+  const att = useAttach(data.research_id);
   const r = data.result;
   const report = r?.report;
   if (!r || !report) return <p className="rs-msg">리포트 내용이 없어요.</p>;
@@ -235,7 +255,29 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
   const it = items.state === 'ok' ? items.body.data : [];
   const name = (id: string) => it.find((x) => x.item_id === id)?.item_name_ko ?? id;
   // The refreshed line sits under the season bands; with no bands it goes under the evidence table.
-  const hasBands = report.sections.some((sec) => sec.key === 'marketing' && sec.item_ids.length > 0);
+  const hasBands = report.sections.some((sec) => sec.key === 'marketing') && (report.sections.some((sec) => sec.key === 'marketing' && sec.item_ids.length > 0) || reportItemIds(data).length > 0);
+  // 1/2 혜인: 결론부터(REPORT_ORDER), 쓴 내용이 없는 구역은 숨겨요(번호도 다시 매겨요). 품목 하나면 후보 비교 요약도 숨겨요.
+  const reportItems = reportItemIds(data);
+  // 1/2: AI 문장이 검증에서 빠져도(고정 문장) 그래프가 있는 구역은 남겨요. 구역의 item_ids가 비면 리포트 품목을 써요.
+  const secItems = (sec: ReportSection) => (sec.item_ids.length ? sec.item_ids : reportItems);
+  const has = (sec: ReportSection): boolean => {
+    if (sec.key === 'comparison') return secItems(sec).length > 1;
+    if (sec.key === 'business') return sec.paragraphs.length > 0 || reportItems.length > 0;
+    if (sec.key === 'risks') return r.limitations.length > 0 || sec.paragraphs.length > 0;
+    if (sec.key === 'marketing') return sec.paragraphs.length > 0 || secItems(sec).length > 0;
+    if (sec.key === 'conclusion') return sec.paragraphs.length > 0 || sec.item_ids.length > 0 || data.item_ids.length > 0;
+    if (sec.key === 'items') return sec.paragraphs.length > 0;
+    if (sec.source === 'grade_api') return sec.item_ids.length > 0;
+    if (sec.source === 'evidence') return r.evidence.length > 0;
+    return sec.paragraphs.length > 0;
+  };
+  // 1/2 혜인: 품목이 여럿이면(후보 비교에서 온 리포트) 후보 비교 화면 순서로, 핵심 숫자 표는 '후보 비교' 안으로 합쳐요.
+  const multi = reportItems.length > 1;
+  const shown = orderSections(report.sections, multi ? REPORT_ORDER_MULTI : REPORT_ORDER).filter(has);
+  const numbersInCompare = multi && shown.some((x) => x.key === 'comparison');
+  // 핵심 숫자 표는 요약 바로 뒤(요약이 없으면 결론 뒤)에 와요.
+  const numbersAt =
+    reportItems.length && !numbersInCompare ? Math.max(shown.findIndex((x) => x.key === 'summary'), shown.findIndex((x) => x.key === 'conclusion')) : -1;
   return (
     <article className="rp-doc" data-testid="report-doc">
       <ReportIntro question={data.question} understood={report.understood} period={report.period} notes={data.notes} kind="리포트" />
@@ -245,9 +287,11 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
           {r.fallback_reason ? ` (${r.fallback_reason})` : ''}
         </p>
       ) : null}
-      {orderSections(report.sections).map((sec, i) => (
-        <section key={sec.key} className="rp-sec" data-section={sec.key} data-source={sec.source}>
-          <SectionTitle no={i + 1} title={sec.title} />
+      {multi && <ReportLead itemIds={reportItems} name={name} />}
+      {shown.map((sec, i) => (
+        <Fragment key={sec.key}>
+        <section className="rp-sec" data-section={sec.key} data-source={sec.source}>
+          <SectionTitle no={i + 1 + (numbersAt >= 0 && i > numbersAt ? 1 : 0)} title={sec.title} />
           {/* `limitations` first, the AI paragraphs under them ([Proposed] fe #64 question 2). 12/31: 제목이 '리스크·한계'라 경고 아이콘 없이 점 목록. */}
           {sec.key === 'risks' && r.limitations.length > 0 && (
             <ul className="risk-list">
@@ -258,11 +302,15 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
           )}
           {sec.source === 'ai' && <Paragraphs sec={sec} no={no} scope={scope} year={dataYear(data)} />}
           {sec.key === 'summary' && <p className="small muted">{NOT_ADVICE}</p>}
-          {sec.key === 'comparison' && <ComparisonLine itemIds={sec.item_ids} items={items} />}
+          {sec.key === 'comparison' && <ComparisonLine itemIds={secItems(sec)} items={items} />}
+          {sec.key === 'comparison' && numbersInCompare && <ReportNumbers itemIds={reportItems} items={items} />}
+          {sec.key === 'business' && <ReportTrend itemIds={reportItems} items={items} name={name} />}
           {sec.key === 'items' && <ItemLinks itemIds={sec.item_ids} name={name} />}
-          {sec.key === 'marketing' && <ReportBands itemIds={sec.item_ids} items={items} asOfLine={refreshedLine} heading={false} />}
+          {sec.key === 'marketing' && multi && <ReportBands itemIds={secItems(sec)} items={items} asOfLine={refreshedLine} heading={false} />}
+          {sec.key === 'marketing' && !multi && <ReportSeason itemIds={secItems(sec)} items={items} name={name} asOfLine={refreshedLine} />}
+          {sec.source === 'grade_api' && <ReportRadar itemIds={sec.item_ids} />}
           {sec.source === 'grade_api' && <GradeRows itemIds={sec.item_ids} name={name} />}
-          {sec.key === 'conclusion' && <NextPerItem researchId={data.research_id} itemIds={sec.item_ids.length ? sec.item_ids : data.item_ids} name={name} />}
+          {sec.key === 'conclusion' && <NextPerItem att={att} itemIds={sec.item_ids.length ? sec.item_ids : data.item_ids} name={name} />}
           {sec.source === 'evidence' && (
             <EvidenceTable
               evidence={r.evidence}
@@ -278,13 +326,31 @@ export function ReportDoc({ data, items, status, evidenceFooter, refreshedLine }
             />
           )}
         </section>
+        {sec.key === 'conclusion' && (
+          <AttachedReviews
+            recs={(() => {
+              const recs = latestRecords(sec.item_ids.length ? sec.item_ids : data.item_ids);
+              return att.ids.map((id) => recs.get(id)).filter((x): x is NonNullable<typeof x> => !!x);
+            })()}
+            name={name}
+            onRemove={att.remove}
+          />
+        )}
+        {i === numbersAt && (
+          <section className="rp-sec" data-section="numbers">
+            <SectionTitle no={i + 2} title="핵심 숫자" />
+            <ReportNumbers itemIds={reportItems} items={items} />
+          </section>
+        )}
+        </Fragment>
       ))}
     </article>
   );
 }
 
 function Paragraphs({ sec, no, scope, year }: { sec: ReportSection; no: Map<string, number>; scope: string; year?: number }) {
-  if (!sec.paragraphs.length) return sec.key === 'risks' ? null : <p className="small muted">이 구역에 쓴 내용이 없어요.</p>;
+  // 그래프가 붙는 구역(후보 비교·비즈니스·마케팅)은 문장이 없으면 그래프만 보여요.
+  if (!sec.paragraphs.length) return ['risks', 'comparison', 'business', 'marketing'].includes(sec.key) ? null : <p className="small muted">이 구역에 쓴 내용이 없어요.</p>;
   return (
     <>
       {sec.paragraphs.map((p, j) => (
@@ -420,32 +486,23 @@ function GradeRows({ itemIds, name }: { itemIds: string[]; name: (id: string) =>
 }
 
 /** 결론 아래 품목마다 다음 행동 (캔버스 시안 Report 10번): 리포트에 나온 순서 그대로, 어느 품목이 낫다고 표시하지 않아요. */
-function NextPerItem({ researchId, itemIds, name }: { researchId: string; itemIds: string[]; name: (id: string) => string }) {
-  // 12/31 혜인: 저장된 도입 검토 기록이 있으면 [리포트에 붙이기] — 누를 때만 결론 아래에 기록 표가 붙어요.
+function NextPerItem({ att, itemIds, name }: { att: ReturnType<typeof useAttach>; itemIds: string[]; name: (id: string) => string }) {
+  // 12/31 혜인: 저장된 도입 검토 기록이 있으면 [리포트에 붙이기] — 누를 때만 결론 다음 'MD 도입 검토' 칸에 들어가요(1/2).
   const recs = latestRecords(itemIds);
-  const att = useAttach(researchId);
   if (!itemIds.length) return null;
   return (
-    <>
-      {/* 12/31 혜인: 품목마다 한 줄. 도입 검토 기록이 있으면 그 줄이 민트 네모 칸이 되고 기록 안내·붙이기가 함께 들어가요. */}
-      <div className="rp-next2">
-        {itemIds.map((id) => (
-          <AttachBox
-            key={id}
-            itemId={id}
-            rec={recs.get(id)}
-            name={name(id)}
-            on={att.ids.includes(id)}
-            onAdd={() => att.add(id)}
-            onRemove={() => att.remove(id)}
-          />
-        ))}
-      </div>
-      <AttachedReviews
-        recs={att.ids.map((id) => recs.get(id)).filter((r): r is NonNullable<typeof r> => !!r)}
-        name={name}
-        onRemove={att.remove}
-      />
-    </>
+    <div className="rp-next2">
+      {itemIds.map((id) => (
+        <AttachBox
+          key={id}
+          itemId={id}
+          rec={recs.get(id)}
+          name={name(id)}
+          on={att.ids.includes(id)}
+          onAdd={() => att.add(id)}
+          onRemove={() => att.remove(id)}
+        />
+      ))}
+    </div>
   );
 }

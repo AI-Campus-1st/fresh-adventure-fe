@@ -14,6 +14,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { LoginPage } from '../pages/LoginPage';
 import { ReviewsPage } from '../pages/ReviewsPage';
 import { InboxPage } from '../pages/InboxPage';
+import { PanelProvider, SidePanel } from '../features/ask/SidePanel';
 
 function Screen({ route }: { route: Route }) {
   switch (route.name) {
@@ -59,12 +60,16 @@ export function App() {
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>
         본문으로 건너뛰기
       </a>
-      <div className="app">
-        <Sidebar route={route} />
-        <main id="main" className="main" tabIndex={-1} ref={main}>
-          <Screen route={route} />
-        </main>
-      </div>
+      <PanelProvider>
+        {/* 12/31 AI 사이드 패널: 로그인 화면만 빼고 모든 화면 오른쪽에 */}
+        <div className={`app${route.name === 'login' ? '' : ' has-panel'}`}>
+          <Sidebar route={route} />
+          <main id="main" className="main" tabIndex={-1} ref={main}>
+            <Screen route={route} />
+          </main>
+          {route.name !== 'login' && <SidePanel />}
+        </div>
+      </PanelProvider>
     </>
   );
 }

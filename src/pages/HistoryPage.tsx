@@ -9,7 +9,7 @@ import { PageHead } from '../components/common/PageHead';
 import { SearchPill } from '../components/common/SearchPill';
 import { toHash } from '../app/router';
 import { dateTimeText } from '../features/report/reportLogic';
-import type { Conversation, ConvEntry } from '../layouts/conversations';
+import { convTitle, type Conversation, type ConvEntry } from '../layouts/conversations';
 import { GemButton } from '../features/favorites/GemButton';
 import { useConversations } from '../layouts/useConversations';
 import '../features/intel/intel.css';
@@ -24,6 +24,8 @@ import { useApi } from '../hooks/useApi';
 import type { ReportListResponse } from '../services/api/researchTypes';
 import { useFavorites } from '../features/favorites/favorites';
 import { FavoriteRows, favoriteNames } from './FavoritesPage';
+import { NewReportCard } from '../features/report/NewReportCard';
+import { useItemName } from '../features/ask/AskNext';
 
 /** Conversations whose question contains the search text (spaces ignored at the ends). */
 export function filterConvs(convs: Conversation[], q: string): Conversation[] {
@@ -93,7 +95,18 @@ export function HistoryTable({
             return (
               <tr key={c.id}>
                 <td className="hist-conv">
-                  <a href={toHash('chat', c.id)}>{c.title}</a>
+                  {/* 1/2 혜인: 질문 글('이를 바탕으로 리포트 만들어줘')만으로는 무슨 리포트인지 몰라서, 품목이 있으면 '품목 리포트'를 제목으로, 질문은 작게 */}
+                  {(() => {
+                    const t = convTitle(c, nameOf);
+                    return t.byItems ? (
+                      <>
+                        <a href={toHash('chat', c.id)}>{t.title}</a>
+                        <div className="small muted hist-q">질문 “{c.title}”</div>
+                      </>
+                    ) : (
+                      <a href={toHash('chat', c.id)}>{c.title}</a>
+                    );
+                  })()}
                   {newest && (
                     <div className="small">
                       최근 {newest.draft ? '[초안] ' : ''}
@@ -122,9 +135,10 @@ export function HistoryPage() {
   const { convs, error } = useConversations('history');
   const [q, setQ] = useState('');
   const favorites = useFavorites();
+  const itemName = useItemName();
   const list = useApi<ReportListResponse>(favorites.list.length ? '/reports?limit=100' : null);
   const names = useMemo(() => favoriteNames(favorites.list, list.state === 'ok' ? list.body : null), [favorites.list, list]);
-  const head = <PageHead icon="spiral_notepad.png" title="리포트" description="AI 소싱에서 시작한 대화와 리포트예요. 별을 눌러 즐겨찾기한 리포트가 맨 위에 와요." />;
+  const head = <PageHead icon="spiral_notepad.png" title="리포트" description="AI 패널에서 시작한 대화와 리포트예요. 별을 눌러 즐겨찾기한 리포트가 맨 위에 와요." />;
   if (convs === null) {
     return (
       <>
@@ -147,8 +161,10 @@ export function HistoryPage() {
     return (
       <>
         {head}
+        {/* 1/2 혜인(멘토 피드백 5): 처음 들어오면 빈 화면 대신 이번 주 브리핑 품목으로 채운 '새 리포트 만들기' */}
+        <NewReportCard />
         <EmptyScene>
-          아직 대화가 없어요. <a href={toHash('ai')}>AI 소싱</a>에서 질문하면 여기에 기록돼요.
+          아직 리포트가 없어요. 위에서 만들거나 오른쪽 AI 패널에서 질문하면 여기에 기록돼요.
         </EmptyScene>
       </>
     );
@@ -164,6 +180,10 @@ export function HistoryPage() {
   return (
     <>
       {head}
+      <details className="nrc-wrap">
+        <summary>+ 새 리포트 만들기 (이번 주 브리핑 품목으로 시작)</summary>
+        <NewReportCard />
+      </details>
       <SearchPill value={q} onChange={setQ} label="리포트 찾기" placeholder="질문이나 리포트 제목으로 찾기" />
       {/* 12/31 혜인(멘토 테스트): 즐겨찾기만 보던 화면 대신 전체를 보여 주고, 즐겨찾기한 리포트를 맨 위에 둬요. */}
       {shownFavs.length > 0 && (
@@ -177,6 +197,7 @@ export function HistoryPage() {
         {shown.length ? (
           <HistoryTable
             convs={shown}
+            nameOf={itemName}
             isFav={favorites.has}
             onFav={(e, c) => favorites.toggle({ research_id: e.id, title: e.name, question: c.title })}
           />

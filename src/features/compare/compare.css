@@ -23,3 +23,12 @@
 .cmp-ev--not_applicable { background: #f1f5f9; color: #475569; }
 .cmp-row-tag { margin-top: 2px; font-size: 11px; font-weight: 700; color: #b91c1c; }
 .cmp-table .sim-label { margin-top: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+/* 1/2 제목 안 후보 고르기: '[미나리 ⌄] [참외 ⌄] [+] 후보 비교' */
+.cmp-title { gap: 4px 10px; }
+.cmp-title__add { padding: 0; margin-left: 2px; align-self: center; }
+.cmp-title__plus { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid #bcd7cc; border-radius: 999px; background: #fff; color: var(--key-700, #0b6e57); font-size: 14px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+.cmp-title__add:hover .cmp-title__plus, .cmp-title__add:focus-within .cmp-title__plus { background: var(--key-50, #eefbf6); border-color: #8fdcc2; }
+.cmp-title__add::after { display: none; }
+/* 1/2 항목별 1위 */
+/* 1/2 혜인: 비교표 '다음' 줄 버튼은 '도입 검토'로 짧게, 굵게 */
+.app .cmp-go { font-weight: 700; }

@@ -1,5 +1,6 @@
 // ⑤ 결정·기록 (캔버스에 Step4 시안 없음 · Main 설명: 도입 / 보류(조건) / 포기, 보고용 요약) 과 다시 검토(시안 Recheck).
 // 저장은 POST /v1/reviews (목업: 메모리) + 이 브라우저 localStorage(다시 검토가 읽어요). 숫자는 서버 값만 써요.
+import { NextBar } from './StepBar';
 import { useState } from 'react';
 import { toHash } from '../../app/router';
 import { ApiError, apiPost } from '../../services/api/client';
@@ -40,7 +41,32 @@ export interface SavedRecord {
   profit?: number | null;
   orderAmount?: number | null;
   maxPurchase?: number | null;
+  /** 1/2 혜인: 저장할 때 ③에서 비교한 공급사 전부 (보고용 비교표·그래프). 이전 기록에는 없어요. */
+  compared?: ComparedRow[];
+  /** 1/2 혜인: 고른 공급사로 한 서버 계산 그대로 (기록 화면의 판매가 구성·매입가별 이익 그래프). 이전 기록에는 없어요. */
+  sim?: Simulation;
 }
+
+/** 저장할 때 비교한 공급사 한 곳. 값은 그때 서버 계산 그대로예요. */
+export interface ComparedRow {
+  id: string;
+  name: string;
+  /** quote = 받은 견적, listed = 온라인도매시장 등록 단가, own = 직접 입력·지난 단가 */
+  source: 'quote' | 'listed' | 'own';
+  price: number;
+  quote: Quote | null;
+  netMargin: number | null;
+  gap: number | null;
+  beQty: number | null;
+  beRate: number | null;
+  orderAmount: number | null;
+  shipExtra: boolean;
+}
+
+/** 1/2 혜인(멘토: 실제 견적 최소 2곳 비교 후 상부 보고): '도입(결재 요청)'은 받은 견적이 이만큼 있어야 저장돼요. */
+export const MIN_QUOTES_TO_ADOPT = 2;
+/** 도입(결재 요청)만 막아요. 보류·포기는 견적 수와 상관없이 저장해요(1/2 혜인). */
+export const adoptBlockedBy = (decision: Decision, quoteCount: number) => decision === 'adopt' && quoteCount < MIN_QUOTES_TO_ADOPT;
 const recKey = (id: string) => `${accountPrefix('fa.review.records.')}${id}`; // 계정마다 따로
 export function loadRecords(itemId: string): SavedRecord[] {
   try {
@@ -56,7 +82,7 @@ function summary(name: string, itemName: string, price: number, s: Simulation | 
   return `${itemName} · ${name} ${won(price)}/${u} 기준 마진율 ${s.net_margin_pct !== null ? pct(s.net_margin_pct) : '-'} (목표 ${target || '-'}%) · ${be} · 총 매입 ${s.order_amount != null ? wonMan(s.order_amount) : '-'}. 넣은 값으로 한 계산이에요.`;
 }
 
-export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps) {
+export function RecordStep({ itemId, itemName, steps, draft, promo, target }: FlowProps) {
   const [flow] = useFlow(itemId);
   const { plan } = usePlan(itemId, draft, promo, target);
   const u = unitWord(plan?.base_unit ?? 'kg');
@@ -69,14 +95,17 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
   const loggedIn = useLogin();
   const chosen = cols.find((c) => c.id === pick) ?? cols[0];
   const price = chosen ? (priceOf(chosen, flow) as number) : null;
-  const simSt = useSims(itemId, draft, target, chosen && price !== null ? [{ key: chosen.id, price }] : []);
+  // 1/2: 비교한 공급사 전부 계산해서 같이 저장해요 (기록 보고서의 비교표·그래프).
+  const simSt = useSims(itemId, draft, target, cols.map((c) => ({ key: c.id, price: priceOf(c, flow) as number })));
+  const quoteCount = cols.filter((c) => !!flow.quotes[c.id]).length;
+  const adoptBlocked = adoptBlockedBy(decision, quoteCount);
   const s = chosen ? simSt.sims[chosen.id] : undefined;
   const extraShip = chosen ? shipExtra(flow.quotes[chosen.id]?.terms) : false;
   const text = chosen && price !== null ? summary(chosen.name, itemName, price, s, u, target) : '';
 
   const save = async () => {
     if (!loggedIn) return goLogin('save');
-    if (!chosen || price === null) return;
+    if (!chosen || price === null || adoptBlocked) return;
     const opinion = [`[${DECISION_LABEL[decision]}] ${chosen.name} ${won(price)}/${u}`, decision === 'hold' && condition ? `조건: ${condition}` : '', memo]
       .filter(Boolean)
       .join('\n');
@@ -106,6 +135,24 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
         profit: s?.profit ?? null,
         orderAmount: s?.order_amount ?? null,
         maxPurchase: s?.target_margin?.max_purchase_price ?? null,
+        sim: s ?? undefined,
+        compared: cols.map((c) => {
+          const cs = simSt.sims[c.id];
+          const q = flow.quotes[c.id] ?? null;
+          return {
+            id: c.id,
+            name: c.name,
+            source: q ? 'quote' : c.source === 'listed' ? 'listed' : 'own',
+            price: priceOf(c, flow) as number,
+            quote: q,
+            netMargin: cs?.net_margin_pct ?? null,
+            gap: cs?.target_margin?.purchase_price_gap ?? null,
+            beQty: cs?.break_even_qty ?? null,
+            beRate: cs?.break_even_rate_pct ?? null,
+            orderAmount: cs?.order_amount ?? null,
+            shipExtra: shipExtra(q?.terms),
+          };
+        }),
       };
       localStorage.setItem(recKey(itemId), JSON.stringify([rec, ...loadRecords(itemId)]));
       setSaved(`저장했어요 (${loadRecords(itemId).length}차 검토).`);
@@ -123,13 +170,14 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
   return (
     <>
       <div className="ts-head">
-        <h1>{itemName} 결정·기록</h1>
+        {/* 1/2 혜인: 품목 이름은 화면 제목 '[품목 ⌄] 도입 검토'로 옮기고 단계 제목 줄은 뺐어요. 단계 이름은 단계 표시에 있어요. */}
+        {steps}
         <p>비교와 견적을 보고 도입·보류·포기를 정해 기록으로 남겨요. 결정은 직접 해요. 보류하면 조건을 적어 두고 나중에 같은 계산을 다시 열어요.</p>
       </div>
 
       {cols.length === 0 ? (
         <section className="fl-box">
-          <p className="ts-muted">기록할 공급사가 없어요. ②에서 공급사를 고르거나 ④에서 견적을 넣어 주세요.</p>
+          <p className="ts-muted">기록할 공급사가 없어요. 공급사 찾기에서 공급사를 고르거나 요청·견적 받기에서 견적을 넣어 주세요.</p>
         </section>
       ) : (
         <section className="ts-set" aria-labelledby="rec-set-title">
@@ -166,8 +214,18 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
               <span>메모 (의견)</span>
               <textarea className="fl-input" rows={4} value={memo} onChange={(e) => setMemo(e.target.value)} />
             </label>
-            <button type="button" className="btn primary" onClick={save}>
-              {loggedIn ? '⑤ 기록 저장' : '⑤ 기록 저장 · 로그인'}
+            <p className={`rec-quotes${quoteCount >= MIN_QUOTES_TO_ADOPT ? ' is-ok' : ''}`}>
+              비교한 공급사 {cols.length}곳 · 받은 견적 <b>{quoteCount}곳</b>
+              {quoteCount < MIN_QUOTES_TO_ADOPT && ' · 도입(결재 요청)은 실제 견적 2곳 이상을 비교해야 올릴 수 있어요'}
+            </p>
+            {adoptBlocked && (
+              <p className="rec-block" role="alert">
+                견적 {MIN_QUOTES_TO_ADOPT - quoteCount}곳을 더 받아야 도입으로 저장할 수 있어요. 등록 단가는 견적으로 치지 않아요.{' '}
+                <a href={toHash('review', itemId, 'request')}>요청·견적 받기 ›</a> <a href={toHash('inbox')}>받은 견적함 ›</a>
+              </p>
+            )}
+            <button type="button" className="btn primary" onClick={save} disabled={adoptBlocked}>
+              {loggedIn ? '기록 저장' : '기록 저장 · 로그인'}
             </button>
             {saved && (
               <p className="ts-muted">
@@ -212,18 +270,14 @@ export function RecordStep({ itemId, itemName, draft, promo, target }: FlowProps
         </section>
       )}
 
-      <div className="sim-next">
-        <a className="btn" href={toHash('review', itemId, 'request')}>
-          ← ④ 요청·견적 받기
-        </a>
-      </div>
+      <NextBar itemId={itemId} back={{ step: 'request', label: '요청·견적 받기' }} status="마지막 단계예요. 도입·보류·포기 중 하나로 남겨요." />
     </>
   );
 }
 
 const same = (a: string, b: string) => (a.trim() || '-') === (b.trim() || '-');
 
-export function RecheckStep({ itemId, itemName, draft, target }: FlowProps) {
+export function RecheckStep({ itemId, draft, target }: FlowProps) {
   const [flow] = useFlow(itemId);
   const loggedIn = useLogin();
   const rec = loadRecords(itemId).find((r) => r.decision === 'hold');
@@ -249,9 +303,9 @@ export function RecheckStep({ itemId, itemName, draft, target }: FlowProps) {
     return (
       <section className="fl-box">
         <h2>다시 검토</h2>
-        <p className="ts-muted">보류한 기록이 없어요. ⑤에서 보류로 저장하면 여기서 다시 열 수 있어요.</p>
+        <p className="ts-muted">보류한 기록이 없어요. 결정·기록에서 보류로 저장하면 여기서 다시 열 수 있어요.</p>
         <a className="btn fl-self" href={toHash('review', itemId, 'record')}>
-          ⑤ 결정·기록으로
+          결정·기록으로
         </a>
       </section>
     );
@@ -288,8 +342,8 @@ export function RecheckStep({ itemId, itemName, draft, target }: FlowProps) {
       </div>
       <div className="ts-head">
         <p>{rec.at} 보류한 검토를 다시 열었어요 · 지난 기준과 비용 가정을 그대로 불러왔어요</p>
-        <h1>
-          {itemName} · {rec.supplierName} {q ? '새 견적' : '지난 단가'} {now !== null ? `${won(now)}/${u}` : ''}
+        <h1 className="ts-title">
+          {rec.supplierName} {q ? '새 견적' : '지난 단가'} {now !== null ? `${won(now)}/${u}` : ''}
         </h1>
       </div>
       <section className={`fl-recheck${ok ? ' ok' : ''}`}>
@@ -345,10 +399,10 @@ export function RecheckStep({ itemId, itemName, draft, target }: FlowProps) {
       )}
       <div className="fl-row fl-row--start">
         <a className="btn primary" href={toHash('review', itemId, 'record')}>
-          ⑤ 결정·기록으로
+          결정·기록으로
         </a>
         <a className="btn" href={toHash('review', itemId, 'compare')}>
-          ③ 다른 견적과 다시 비교
+          다른 견적과 다시 비교
         </a>
       </div>
     </>

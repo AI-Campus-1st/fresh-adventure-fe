@@ -177,6 +177,7 @@ describe('SimResult', () => {
 
   it('splits 1kg into the server unit_breakdown amounts', () => {
     const html = renderToStaticMarkup(<SimResult sim={base} />);
+    expect(html).toContain('줄일 수 있는 비용 찾기');
     expect(html).toContain('판매가 구성 · 1kg 3,000원');
     expect(html).toContain('매입가 2,000원, 수수료 300원, 배송·포장비 400원, 고정비 200원, 남는 돈 100원');
     expect(html).toContain('sim-useg profit');
@@ -209,7 +210,7 @@ describe('SimResult', () => {
     expect(html).toContain('1,980원/kg');
     expect(html).toContain('2,000원/kg');
     expect(html).toContain('2,138원/kg');
-    expect(html).toContain('509kg<span class="sim-vtable__sub"> · 500kg으로는 못 미침');
+    expect(html).toContain('509kg<span class="sim-vtable__sub"><span class="sim-vtable__dot"> · </span>500kg으로는 못 미침');
     expect(html).toContain('최근 24개월 도매가 변동 폭을 적용한 참고 계산');
   });
 

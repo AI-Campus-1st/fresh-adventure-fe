@@ -3,6 +3,10 @@
 // them, hides the discount limits while 행사가 is shown (BUSINESS_ANALYTICS v0.18 §5.2.1), and never computes (CLAUDE.md).
 import { InfoTitle } from '../../components/common/InfoTitle';
 import type { HistoryMonth, KamisHistory, NoteKey, Simulation } from '../../services/api/simulationTypes';
+import { useMemo } from 'react';
+import { EChart } from '../../components/charts/EChart';
+import type { ChartOption } from '../../components/charts/options';
+import { CHART } from '../../components/charts/theme';
 import { pct, unitWord, won, wonK } from './labels';
 
 const note = (s: Simulation, key: NoteKey) => s.notes.find((n) => n.key === key)?.text ?? null;
@@ -114,56 +118,118 @@ const COMPARE_WORD: Record<HistoryMonth['compare'], string> = {
   higher: '도매가가 매입가보다 높은 달',
 };
 
+const BAR_COLOR: Record<HistoryMonth['compare'], string> = { lower: '#3cc9a3', equal: '#9bdcc8', higher: '#cfd8e3' };
+
 /**
- * 12/31 혜인: KAMIS 달별 칸. 도매가가 있는 달만, 시간 순서로, 칸마다 월·가격을 글자로. 달이 끊기면(출하 없는 달) 줄을 나눠요.
- * 칸 색은 서버의 `compare` 그대로 (매입가보다 싼 달 = 진한 바탕). 빈 달은 칸을 만들지 않아요.
+ * 1/2 혜인: 달별 칸 24개 대신 작은 막대 그래프(① 목표 원가·계산 화면 같이). 막대 = KAMIS 달 도매가(서버 rows), 점선 = 목표 원가,
+ * 막대 색 = 서버 `compare` 그대로(싼 달만 민트). 값이 없는 달은 빈 자리로 남겨요. 달별 금액은 마우스를 대면 보여요.
  */
-function HistChips({ h, u }: { h: KamisHistory; u: string }) {
-  const idx = (ym: string) => {
-    const [y = 0, m = 1] = ym.split('-').map(Number);
-    return y * 12 + m - 1;
-  };
-  const rows = [...h.rows].sort((p, q) => idx(p.ym) - idx(q.ym));
-  const groups: HistoryMonth[][] = [];
-  for (const r of rows) {
-    const last = groups[groups.length - 1];
-    const prev = last?.[last.length - 1];
-    if (last && prev && idx(r.ym) - idx(prev.ym) === 1) last.push(r);
-    else groups.push([r]);
-  }
+function HistBars({ h, u, mine, mineLabel }: { h: KamisHistory; u: string; mine: number | null; mineLabel: string }) {
+  const option = useMemo<ChartOption>(() => {
+    const months = windowMonths(h.from_ym, h.to_ym);
+    const by = new Map(h.rows.map((r) => [r.ym, r]));
+    const last = months.length - 1;
+    return {
+      animation: false,
+      grid: { left: 4, right: 4, top: 10, bottom: 22, containLabel: false },
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (ps: unknown) => {
+          const p = (Array.isArray(ps) ? ps[0] : ps) as { dataIndex: number } | undefined;
+          const r = p ? by.get(months[p.dataIndex]!) : undefined;
+          if (!p || !r) return `${months[p?.dataIndex ?? 0] ?? ''} · 값 없음`;
+          return `${r.ym} · ${won(Math.round(r.price))}/${u}<br/>${mine === null ? COMPARE_WORD[r.compare] : r.compare === 'lower' ? `${mineLabel}보다 싸요` : r.compare === 'equal' ? `${mineLabel}와 같아요` : `${mineLabel}보다 비싸요`}`;
+        },
+      },
+      xAxis: {
+        type: 'category',
+        data: months.map((m) => m.slice(2)),
+        axisTick: { show: false },
+        axisLine: { lineStyle: { color: CHART.grid } },
+        axisLabel: { color: CHART.axisText, fontSize: 11, interval: (i: number) => i === 0 || i === last || i % 6 === 0 },
+      },
+      yAxis: { type: 'value', show: false, min: 0 },
+      series: [
+        {
+          type: 'bar',
+          barCategoryGap: '28%',
+          data: months.map((m) => {
+            const r = by.get(m);
+            return r ? { value: Math.round(r.price), itemStyle: { color: BAR_COLOR[r.compare], borderRadius: [3, 3, 0, 0] } } : null;
+          }),
+        },
+        ...(mine === null
+          ? []
+          : [
+              {
+                type: 'line' as const,
+                data: months.map(() => mine),
+                symbol: 'none',
+                silent: true,
+                tooltip: { show: false },
+                lineStyle: { color: '#0f6b50', width: 1.5, type: 'dashed' as const },
+                z: 5,
+              },
+            ]),
+      ],
+    } as ChartOption;
+  }, [h, u, mine, mineLabel]);
   return (
-    <div className="sim-hchips">
-      {groups.map((g) => (
-        <ol key={g[0]!.ym} className="sim-hchips__row">
-          {g.map((r) => (
-            <li key={r.ym} className={r.compare} title={COMPARE_WORD[r.compare]}>
-              <span>{r.ym.slice(2)}</span>
-              <b>
-                {wonK(Math.round(r.price))}
-                <small>/{u}</small>
-              </b>
-            </li>
-          ))}
-        </ol>
-      ))}
+    <div className="sim-hbars">
+      <EChart option={option} height={120} />
+      <ul className="sr-only">
+        {h.rows.map((r) => (
+          <li key={r.ym}>
+            {r.ym} {won(Math.round(r.price))}/{u} {COMPARE_WORD[r.compare]}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-/**
- * 24개월 비교: one cell per calendar month, toned by the server's `compare`; months without a price are blank, never
- * filled. Counts and sentences are the server's (`months_*`, `kamis_history_*` notes).
- */
-export function KamisHistoryStrip({ sim }: { sim: Simulation }) {
+export function KamisHistoryStrip({ sim, mineLabel = '내 매입가', compact = false, heading = '견적 단가를 시세와 비교하기' }: { sim: Simulation; mineLabel?: string; compact?: boolean; heading?: string }) {
   const h: KamisHistory | null | undefined = sim.kamis_history;
   if (!h) return null;
   const u = unitWord(sim.base_unit);
   const pv = sim.assumptions.purchase_price.value;
   const mine = typeof pv === 'number' ? pv : typeof pv === 'string' && pv.trim() !== '' && !Number.isNaN(Number(pv)) ? Number(pv) : null;
+  const sayRaw = note(sim, 'kamis_history_result');
+  const say = sayRaw && mineLabel !== '내 매입가' ? sayRaw.replace('입력한 매입가', mineLabel) : sayRaw;
+  const foot = [note(sim, 'kamis_history'), note(sim, 'kamis_history_mixed')].filter(Boolean).join(' ');
+  // 1/2 혜인: ① 오른쪽 칸(compact)은 서버 개수로 짧은 결론 한 줄, 긴 문장과 안내는 ⓘ 안으로.
+  const lead =
+    compact && h.status !== 'na' && mine !== null
+      ? h.months_lower === 0
+        ? <>KAMIS 값 있는 {h.months_with_price}개월 동안 <b className="neg">{mineLabel}보다 싼 달이 없었어요</b></>
+        : <>KAMIS 값 있는 {h.months_with_price}개월 중 <b className="pos">{h.months_lower}개월</b>이 {mineLabel}보다 쌌어요</>
+      : null;
   return (
     <section className="sim-hist" aria-label="KAMIS 도매가 24개월 비교">
       <div className="sim-vh">
-        <h2>KAMIS 도매가 24개월과 비교</h2>
+        {compact && (say || foot) ? (
+          <InfoTitle
+            as="h2"
+            title={
+              <>
+                {heading} <small className="sim-h2sub">KAMIS 도매가 24개월</small>
+              </>
+            }
+            label="비교 설명 보기"
+            info={
+              <>
+                {say}
+                {say && foot && <br />}
+                {foot}
+              </>
+            }
+          />
+        ) : (
+          <h2>
+            {heading} <small className="sim-h2sub">KAMIS 도매가 24개월</small>
+          </h2>
+        )}
         <span className="small">
           {h.from_ym} ~ {h.to_ym}
         </span>
@@ -172,22 +238,26 @@ export function KamisHistoryStrip({ sim }: { sim: Simulation }) {
         <p className="sim-na">{h.na_reason}</p>
       ) : (
         <>
-          {note(sim, 'kamis_history_result') && <p className="sim-hist__say">{note(sim, 'kamis_history_result')}</p>}
-          <HistChips h={h} u={u} />
+          {lead ? <p className="sim-lead">{lead}</p> : say && <p className="sim-hist__say">{say}</p>}
+          <HistBars h={h} u={u} mine={mine} mineLabel={mineLabel} />
           <ul className="sim-hist__legend">
             <li>
               <i className="lower" />
-              {mine === null ? COMPARE_WORD.lower : `내 매입가 ${wonK(mine)}보다 싼 달`}
+              {mine === null ? COMPARE_WORD.lower : `${mineLabel} ${wonK(mine)}보다 싼 달`}
             </li>
             <li>
               <i className="higher" />
               {mine === null ? COMPARE_WORD.higher : '비싼 달'}
             </li>
+            {mine !== null && (
+              <li>
+                <i className="line" />
+                {mineLabel} {wonK(mine)}
+              </li>
+            )}
           </ul>
           {/* 12/31 혜인: 최저·최고는 점 그래프에서 보여서 kamis_history_range 줄은 빼요 (점에 마우스를 대면 값) */}
-          <p className="sim-foot">
-            {note(sim, 'kamis_history')} {note(sim, 'kamis_history_mixed')}
-          </p>
+          {!compact && <p className="sim-foot">{foot}</p>}
         </>
       )}
     </section>

@@ -1,7 +1,7 @@
 /* 도입 검토 (BS03) — fe #30 이선진 화면 구성, prototype-v2/sim.css (DESIGN v0.7 §14.5) carried over.
    한 화면: 왼쪽 '내 가정' + 오른쪽 결론·막대·지표·매입가 변동. 막대 색 (12/10 A, v0.7 E안 분홍): 빨간색은 손해일 때만. */
 
-.sim-page {
+.sim-page, .ts-atbuy, .rv-graphs {
   --sim-purchase: #94a3b8;   /* 매입가 — 12/31 혜인: 비용은 연한 슬레이트 한 계열(진함→옅음), 남는 돈은 밝은 민트 (시안 A) */
   --sim-commission: #cbd5e1; /* 수수료 */
   --sim-delivery: #e2e8f0;   /* 배송·포장비 */
@@ -224,11 +224,21 @@
 @media (max-width: 720px) { .sim-target__rows > div { grid-template-columns: 1fr; gap: 2px; } }
 
 /* ---- 도입 검토 단계 (main #202 §1, 기획안 v5.6 §4.1): 위 단계 바, 단계 제목, 아래 '다음' 줄 ---- */
-.sim-steps { margin: 4px 0 18px; }
-.sim-steps ol { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
-.sim-steps a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: #fff; color: var(--text); font-size: 13px; text-decoration: none; }
-.sim-steps a:hover { background: var(--cream-50); }
-.sim-steps a[aria-current="step"] { background: var(--sim-ink, var(--mole-700)); border-color: var(--sim-ink, var(--mole-700)); color: #fff; font-weight: 700; }
+/* 단계 표시: 번호 동그라미 + 잇는 선 (멘토 12/28: 다음 단계가 있는지 몰랐음). 색은 브랜드 그라데이션(--grad).
+   제목(품목 + 단계 이름)보다 눈에 덜 띄게: 상자 없이 작게 (1/1 혜인) */
+.sim-steps { margin: 40px 0 8px; max-width: 760px; }
+.sim-steps ol { list-style: none; display: flex; margin: 0; padding: 0; }
+.sim-steps li { flex: 1; position: relative; min-width: 0; }
+.sim-steps li + li::before { content: ''; position: absolute; top: 15px; right: calc(50% + 22px); left: calc(-50% + 22px); height: 2px; background: var(--border); border-radius: 2px; }
+.sim-steps li.is-done + li::before, .sim-steps li.is-now::before { background: var(--grad, linear-gradient(115deg, #5ef0b6, #7cc8f2)); }
+.sim-steps__item { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 0 2px; color: var(--text-3, #8a94a0); font-size: 14px; text-decoration: none; text-align: center; }
+.sim-steps__dot { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--border-strong); background: #fff; color: var(--text-3, #8a94a0); font-size: 14px; font-weight: 700; transition: transform 0.15s; }
+.sim-steps .is-done .sim-steps__dot { border: 0; background: var(--grad-soft, rgba(94, 240, 182, 0.16)), #fff; box-shadow: inset 0 0 0 1.5px rgba(32, 201, 151, 0.45); color: var(--key-700, #0b6e57); }
+.sim-steps .is-done .sim-steps__item { color: var(--text-2); }
+.sim-steps .is-now .sim-steps__dot { border: 0; background: var(--grad, linear-gradient(115deg, #5ef0b6, #7cc8f2)); color: var(--key-ink, #0d2a23); box-shadow: 0 2px 8px rgba(47, 200, 160, 0.35); }
+.sim-steps .is-now .sim-steps__item { color: var(--key-700, #0b6e57); font-weight: 700; }
+.ts-head .sim-steps + p { margin-top: 18px; }
+.sim-steps__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .sim-steptitle { margin: 0 0 16px; }
 .sim-steptitle h2 { margin: 0 0 4px; font-size: 22px; }
 .sim-steptitle p { margin: 0; font-size: 14px; color: var(--text-2); }
@@ -238,7 +248,7 @@
 
 /* ---- ① 목표 원가 (캔버스 시안 Step1). 행사 색에 분홍은 쓰지 않아요(혜인 12/29): 행사는 초록 ---- */
 .ts-head { margin: 0 0 16px; }
-.ts-head h1 { margin: 0 0 4px; font-size: 26px; }
+.ts-head h1 { margin: 0 0 4px; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
 .ts-head p { margin: 0; font-size: 14px; color: var(--text-2); }
 .ts-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .ts-in { flex: 1 1 340px; max-width: 420px; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; }
@@ -430,7 +440,7 @@
 .app .ts-kpi--mine strong { color: var(--key-700, #0b6e57); }
 @media (max-width: 1100px) { .app .ts-mkt__kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; } }
 
-.app .ts-wrap { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.app .ts-wrap { display: grid; grid-template-columns: minmax(280px, 330px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 960px) { .app .ts-wrap { grid-template-columns: 1fr; } }
 .app .ts-in { max-width: none; gap: 12px; }
 .app .ts-cost { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--text-2); }
@@ -442,13 +452,18 @@
 .app .ts-promo > summary::before { content: '+ '; color: var(--key-600, #0f8a6c); }
 .app .ts-promo[open] > summary::before { content: '− '; }
 .app .ts-promo[open] { border-style: solid; padding-bottom: 12px; }
-.app .ts-promo > .ts-f { margin: 0 12px 10px; }
-.app .ts-promo__ref { margin: 0 12px; font-size: 12px; color: var(--key-700, #0b6e57); }
+.app .ts-promo > summary { padding: 12px 16px; }
+.app .ts-promo > .ts-f { margin: 0 16px 10px; }
+/* 행사 계획 안 시작값 안내: 칸과 같은 안쪽 여백, 다음 칸과 간격 (1/1 혜인: 상자 끝에 붙어 보였음) */
+.app .ts-promo > .ts-start-note { margin: -2px 16px 18px; }
+.app .ts-promo__ref { display: inline-block; margin: 2px 16px 0; font-size: 12px; color: var(--key-700, #0b6e57); }
 
 .app .ts-out { gap: 0; }
-.app .ts-card--main { position: sticky; top: 16px; gap: 14px; }
+.app .ts-card--main { gap: 14px; } /* 1/2 혜인: 아래에 결과가 붙어서 따라붙기(sticky) 끔 */
 .app .ts-pline { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--n-100, #eef0f2); }
 .app .ts-pline h3 { margin: 0; font-size: 14px; }
+/* 정가 줄과 행사 줄 사이 (1/1 혜인: 붙어 보였음) */
+.app .ts-pline .ts-line + .ts-line { margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--n-100, #eef0f2); }
 .app .ts-next { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--n-100, #eef0f2); font-size: 12px; color: var(--text-3); }
 
 .app .ts-card--promo { margin-top: 16px; }
@@ -475,11 +490,12 @@
 .pm-table td a { color: inherit; }
 .pm-table td a:hover { color: var(--key-700, #0b6e57); }
 .pm-off { font-style: normal; font-weight: 600; color: var(--key-700, #0b6e57); }
-/* 품목 이름 칸 폭 고정 (12/30 혜인): 상품 인텔리전스 품목 선택처럼 고정 폭 상자. 딸기·복숭아처럼 이름 길이가 달라도
-   상자와 ▾, '목표 원가' 자리가 움직이지 않아요. 폭 = 가장 긴 이름(3글자) + ▾. */
-.ts-title__pick { width: 5.2em; box-sizing: border-box; margin-left: 0; padding: 2px 14px 4px; border: 1px solid rgba(32, 201, 151, .35); border-radius: 14px; background: #fff; align-items: center; }
-.ts-title__name { display: flex; align-items: center; justify-content: space-between; width: 100%; white-space: nowrap; text-decoration: none; }
-.ts-title__name::after { transform: translateY(-3px) rotate(45deg); }
+/* 품목 이름 (1/1 혜인 A안): 상자 없이 브랜드 그라데이션 글자 + 점선 밑줄 + 작은 ⌄. 밑줄은 자리를 차지하지 않게
+   ::after로 그려서, 품목 이름과 옆 단계 이름의 글자 높이가 맞아요. (12/30 고정 폭 상자 대신) */
+.ts-title__pick { width: auto; padding: 0 4px; margin-left: -4px; border: 0; border-radius: 8px; background: transparent; align-items: center; }
+.ts-title__pick::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: -3px; border-top: 2px dashed rgba(32, 201, 151, .5); pointer-events: none; }
+.ts-title__name { display: inline-flex; align-items: center; white-space: nowrap; text-decoration: none; background: var(--grad, linear-gradient(115deg, #5ef0b6, #7cc8f2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ts-title__name::after { width: 7px; height: 7px; margin: 0 0 0 8px; border-color: #2bb38a; border-width: 0 2px 2px 0; border-style: solid; transform: translateY(-3px) rotate(45deg); }
 .ts-title { align-items: center; }
 
 /* ① 목표 원가 설정 (12/30 혜인): 입력 상자 + 결과를 한 구역으로, 제목·선은 시세 참고·11번가와 같게 */
@@ -791,3 +807,151 @@
 .fl-paste__say { margin: 0; font-size: 13px; color: #0f6b50; }
 .fl-paste__say.none { color: var(--text-2); }
 .fl-qform input.fl-auto { background: #ecfaf4; border-color: #7fd9c9; }
+/* ① 시세 참고 기준 달 (be #53)·판매가 시세 시작값 (1/1 혜인) */
+/* 기준 달: '시세 참고' 제목 바로 옆, 글자 없이 선택만 (1/1 혜인) */
+.ts-mkt__head .ts-month { align-self: center; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font: inherit; font-size: 13px; color: var(--text-2); }
+.ts-mkt__head .ts-month + span { margin-right: auto; }
+.ts-month-note { margin: 6px 0 0; font-size: 13px; color: var(--text-3); }
+.ts-start-note { margin: -6px 0 12px; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+.ts-start-note--ask { padding: 8px 10px; border-radius: 8px; background: var(--bg); color: var(--text-2); }
+
+/* 목표 마진 참고표 팝업 (KAMIS 유통실태 소매상 이윤 + 감모, 1/1 혜인) */
+.ts-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(15, 23, 20, 0.35); }
+.ts-modal__box { width: min(560px, 100%); max-height: calc(100vh - 48px); overflow: auto; padding: 18px 20px; border-radius: 14px; background: var(--bg); box-shadow: 0 12px 40px rgba(15, 23, 20, 0.18); }
+.ts-modal__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.ts-modal__head h3 { margin: 0; font-size: 16px; }
+.ts-modal__x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; font-size: 22px; line-height: 1; color: var(--text-2); cursor: pointer; }
+.ts-modal__x:hover, .ts-modal__x:focus-visible { background: var(--n-100); }
+.ts-margin-ref { font-size: 12.5px; }
+.ts-margin-ref table { width: 100%; margin: 8px 0; border-collapse: collapse; }
+.ts-margin-ref th, .ts-margin-ref td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: right; font-weight: 400; }
+.ts-margin-ref th[scope='row'], .ts-margin-ref thead th:first-child { text-align: left; }
+.ts-margin-ref thead th { color: var(--text-3); }
+.ts-margin-ref tr.is-now { background: #e3f7ef; }
+.ts-margin-ref small { color: var(--text-3); }
+
+/* 입력 칸 아래 안내: 민트색 느낌표 */
+.ts-start-note { display: flex; gap: 6px; align-items: flex-start; }
+.ts-note-icon { flex: none; margin-top: 2px; color: #2bb38a; }
+.ts-margin-ref h4 { margin: 14px 0 2px; font-size: 13.5px; }
+
+
+/* 단계 이동 바 (1/1 혜인 A안): 본문 아래에 붙어 늘 보여요 */
+.step-nav { position: sticky; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 14px; margin: 40px 0 0; padding: 14px 4px 18px; border-top: 1px solid var(--border); background: rgba(255, 255, 255, 0.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.step-nav__back { flex: none; font-size: 14px; font-weight: 600; color: var(--text-2); text-decoration: none; padding: 8px 4px; }
+.step-nav__back:hover { color: var(--text); text-decoration: underline; }
+.step-nav__status { flex: 1; min-width: 0; text-align: right; font-size: 13px; color: var(--text-2); }
+.step-nav__extra { flex: none; }
+.app .step-nav__go { flex: none; padding: 13px 26px; border-radius: 999px; font-size: 16px; font-weight: 800; }
+.ts-costedit .sim-warn { grid-column: 1 / -1; }
+
+/* ① 목표 원가로 샀을 때 (1/1 혜인): 계산 화면의 판매가 구성·매입가별 이익·24개월 비교를 목표 원가 기준으로 */
+.app .ts-atbuy { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line, #e6ebe9); display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; align-items: stretch; }
+.app .ts-atbuy__t { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.app .ts-card--main .ts-tile__be { margin: 6px 0 2px; padding-top: 10px; border-top: 1px solid rgba(15, 138, 104, 0.15); font-size: 14px; color: var(--text); }
+.app .ts-card--main .ts-tile__be b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.app .ts-card--main .ts-tile__be span { font-size: 12.5px; color: var(--text-3); }
+.app .ts-atbuy--side { margin-top: 18px; padding-top: 0; border-top: 0; }
+.app .ts-atbuy--side .sim-ulegend { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
+.app .ts-atbuy--side { gap: 26px; }
+.app .ts-atbuy--side .sim-vh { flex-wrap: wrap; row-gap: 2px; }
+.app .ts-atbuy--side .sim-vtable { font-size: 13px; }
+.app .ts-atbuy--side .sim-vtable th, .app .ts-atbuy--side .sim-vtable td { padding: 9px 6px; }
+.app .ts-atbuy--side .sim-vtable td:last-child { white-space: normal; }
+.app .ts-atbuy--side .sim-vtable thead small { display: block; }
+.app .ts-atbuy--side .sim-hchips__row li { min-width: 0; flex: 1 0 calc(25% - 6px); padding: 6px 8px; }
+.app .ts-atbuy--side .sim-vtable td:last-child { white-space: normal; word-break: keep-all; }
+.app .ts-atbuy--side .sim-vtable__sub { display: block; font-size: 11.5px; font-weight: 500; }
+/* 1/2 혜인: 결과가 길어져서 왼쪽 입력 카드는 스크롤을 따라와요 */
+.app .ts-wrap > .ts-in { position: sticky; top: 12px; }
+.app .ts-atbuy--side .sim-vtable__dot { display: none; }
+/* 1/2 혜인: ① 24개월 막대 그래프 */
+.sim-hbars { margin: 10px 0 6px; }
+.sim-hist__legend i.line { width: 16px; height: 0; border-radius: 0; background: none; border: 0; border-top: 2px dashed #0f6b50; vertical-align: 3px; }
+.sim-hist__legend i.lower { background: #3cc9a3; border-color: #3cc9a3; }
+.sim-hist__legend i.higher { background: #cfd8e3; border-color: #cfd8e3; }
+/* 1/2 혜인: ① 오른쪽 칸 가독성 — 한 줄 결론, 부분 사이 구분선 */
+.sim-lead { margin: 4px 0 10px; font-size: 15px; color: var(--text); line-height: 1.5; }
+.sim-lead b { font-weight: 800; }
+.sim-lead b.pos { color: #0f8a68; }
+.sim-lead b.neg { color: #c62828; }
+.app .ts-atbuy--side { gap: 0; }
+.app .ts-atbuy--side > * + * { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+.app .ts-atbuy--side h2 { font-size: 16px; }
+/* 1/2 혜인: 제목은 MD가 할 일(행동형), 원래 이름은 옆에 작게 */
+.sim-h2sub { margin-left: 6px; font-size: 12.5px; font-weight: 500; color: var(--text-3, #8a817c); letter-spacing: 0; }
+.sim-h2sub { white-space: nowrap; }
+/* 제목 → ⓘ 한 줄, 원래 이름은 그 아래 줄 (①·계산 화면) */
+.app .ts-atbuy--side h2:has(.sim-h2sub), .app .sim-main h2:has(.sim-h2sub) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.app .ts-atbuy--side .sim-h2sub, .app .sim-main .sim-h2sub { order: 3; flex-basis: 100%; margin: 3px 0 0; }
+/* 1/2 혜인: 목표 원가 카드 가독성 — 태그 · 조건 · 큰 숫자 · 손해 나는 선 */
+.app .ts-card--main .ts-tile { gap: 0; padding: 18px 20px; }
+.app .ts-card--main .ts-tile__tag { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin: 0; padding: 3px 10px; border-radius: 999px; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--key-700, #0b6e57); }
+.app .ts-card--main .ts-tile--green .ts-tile__tag { color: #3f7f36; }
+.app .ts-card--main .ts-tile__cond { margin: 10px 0 2px; font-size: 13px; color: var(--text-2); }
+.app .ts-card--main .ts-tile__big { margin: 0; font-size: 16px; font-weight: 700; color: var(--text); }
+.app .ts-card--main .ts-tile__big strong { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.app .ts-card--main .ts-tile__u { margin-left: 2px; font-size: 18px; font-weight: 700; }
+.app .ts-card--main .ts-tile__gap { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: #3f7f36; }
+.app .ts-card--main .ts-tile__be { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid rgba(15, 138, 104, 0.15); font-size: 14px; color: var(--text); }
+.app .ts-card--main .ts-tile__be b { font-size: 15px; font-weight: 800; color: #c62828; font-variant-numeric: tabular-nums; }
+/* 1/2 혜인: ③ 단가 모르는 곳 열 — 흐린 점선, 계산 칸은 '—' */
+.fl-cmp th.rv-col.pend, .fl-cmp td.rv-col.pend { color: var(--text-3, #8a817c); background: repeating-linear-gradient(135deg, #fafafa 0 6px, #f4f4f3 6px 12px); }
+.fl-cmp th.rv-col.pend { color: var(--text-2); }
+.fl-src.pend { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; border: 1px dashed #c9c2bd; background: #fff; font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+/* 1/2: 단계 제목 줄을 빼서 단계 표시가 맨 위에 와요 — 위 여백을 줄여요. */
+.ts-head > .sim-steps:first-child { margin-top: 8px; }
+
+/* 1/2 혜인: 보고용 기록 — 견적 수, 비교표, 선택·새 견적 표시 */
+.rec-quotes { margin: 6px 0 10px; font-size: 14px; color: #9a3412; }
+.rec-quotes.is-ok { color: var(--text-2); }
+.rec-quotes b { font-weight: 700; }
+.rec-block { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: 14px; line-height: 1.6; }
+.rec-block a { margin-left: 6px; font-weight: 600; }
+.rec-cmp tr.is-pick > * { background: #f1fbf7; }
+.rec-cmp tr.is-pick th { font-weight: 700; }
+.rec-cmp tr.is-new > * { background: #fffbeb; }
+.rec-pick, .rec-new { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: .1em; }
+.rec-pick { background: #0ca678; color: #fff; }
+.rec-new { background: #fde68a; color: #78350f; }
+.rv-head__side { display: flex; align-items: center; gap: 10px; }
+/* 받은 견적함 품목별 보고 (1/2) */
+.inbox-report { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 4px 0 18px; }
+.inbox-report__card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: #fff; }
+.inbox-report__card.is-ok { border-color: rgba(32, 201, 151, .45); background: #f3fcf8; }
+.inbox-report__head { display: flex; flex-direction: column; gap: 2px; }
+.inbox-report__head strong { font-size: 16px; }
+.inbox-report__need { margin: 0; color: #9a3412; }
+/* ④ 견적 검토 의견 (1/2) */
+.quote-advice { list-style: none; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #f6f9fb; border: 1px solid var(--border); display: grid; gap: 4px; font-size: 13.5px; line-height: 1.55; }
+.quote-advice li::before { content: '•'; margin-right: 6px; }
+.quote-advice__ok { color: #0b5a45; }
+.quote-advice__warn { color: #9a3412; }
+.quote-advice__info { color: var(--text-2); }
+.fl-qform .quote-advice { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+/* 1/2 검토 기록 수익성 그래프 */
+.rv-sec__sub { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 8px; }
+.rv-graphs { display: grid; grid-template-columns: 1fr; gap: 28px; margin-top: 24px; }
+.rv-graphs > * { margin: 0; }
+.rv-graphs__none { margin-top: 12px; }
+@media print { .rv-graphs { grid-template-columns: 1fr; } .rv-graphs > * { break-inside: avoid; } }
+.rec-cmp th[scope="row"] { min-width: 200px; max-width: 260px; }
+.rec-terms { margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--text-2); line-height: 1.45; }
+.rec-cmp .fl-src { white-space: nowrap; }
+.rec-cmp td.num { white-space: nowrap; }
+/* 1/2 혜인: 인쇄(A4)에서 공급사 비교표가 오른쪽으로 잘리지 않게 — 글자·여백 줄이고 최소 폭 풀기 */
+@media print {
+  .rec-cmp { width: 100%; table-layout: auto; font-size: 10.5px; }
+  .rec-cmp th, .rec-cmp td { padding: 6px 6px; }
+  .rec-cmp thead th { white-space: normal; }
+  .rec-cmp th[scope="row"] { min-width: 0; max-width: none; width: 30%; }
+  .rec-cmp td.num { white-space: normal; }
+  .rec-cmp .cmp-top, .rec-cmp .rec-pick, .rec-cmp .fl-src { font-size: 9.5px; padding: 1px 5px; }
+  .rec-terms { font-size: 9.5px; }
+  .table-wrap:has(.rec-cmp) { overflow: visible; }
+  .rv-crumb, .rv-head .star-btn { display: none !important; }
+}
+@media print {
+  .rv-sec__title { break-after: avoid; }
+  .rv-sec[aria-label="MD 의견"] { break-inside: avoid; }
+}

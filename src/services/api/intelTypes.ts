@@ -52,6 +52,8 @@ export type InterestBody = ApiEnvelope<
     rel_status: ApiStatus;
     rel_na_reason: string | null;
     interest_growth_yoy_rel_pct: number | null;
+    /** 1/2: 전체 품목의 작년 대비 관심 변화 중앙값(상대 관심의 기준). */
+    median_yoy_pct?: number | null;
     latest_from: string;
     latest_to: string;
     prior_year_from: string;

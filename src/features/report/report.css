@@ -95,11 +95,43 @@
 .rp-att__say { display: flex; flex-direction: column; gap: 2px; }
 .rp-att__say strong { font-size: 14px; color: var(--ink); }
 .rp-att__btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.rp-next2 { display: flex; flex-direction: column; gap: 8px; max-width: 760px; margin-top: 12px; }
-.rp-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border: 1px solid transparent; border-radius: 10px; }
-.rp-item.has-rec { border-color: #b8ecd9; background: #f3fcf8; }
+/* 1/2 혜인: 결론의 품목 줄 → 작은 카드를 나란히 (이름 위, 버튼 아래). 도입 검토 기록이 있는 카드는 한 줄 전체. */
+.rp-next2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
+.rp-item { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border: 1px solid var(--line, #e5e9ee); border-radius: 12px; background: #fff; }
+.rp-item.has-rec { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; border-color: #b8ecd9; background: #f3fcf8; }
 .rp-item__say { display: flex; flex-direction: column; gap: 2px; }
-.rp-item__say strong { font-size: 15px; color: var(--ink); }
+.rp-item__say strong { font-size: 16px; font-weight: 700; color: var(--ink); }
 .rp-item__btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .rp-focus { display: flex; flex-wrap: wrap; gap: 6px; }
 .rp-generate__why { max-width: 640px; line-height: 1.6; }
+.rp-heat { margin-top: 22px; }
+/* 리포트 그래프 (1/2 혜인) */
+.rp-charts { margin-top: 18px; display: grid; gap: 14px; }
+.rp-chart__item { font-size: 15px; font-weight: 700; margin: 6px 0 2px; }
+.rp-radar { margin-top: 12px; }
+
+.rp-charts--grid { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); column-gap: 18px; }
+.rp-head__side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.rp-head__side .page-month { margin: 0; }
+/* 1/2 새 리포트 만들기 시작값 */
+.nrc { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 14px 0 6px; padding-top: 14px; border-top: 1px solid var(--border); }
+.nrc-q { flex: 1 1 360px; display: grid; gap: 6px; font-size: 13px; color: var(--text-2); }
+.nrc-q input { width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 15px; color: var(--text); }
+.nrc .load-error { flex-basis: 100%; margin: 0; }
+.nrc-reset { padding: 6px 12px; font-size: 12.5px; }
+.nrc-wrap { margin: 0 0 18px; }
+.nrc-wrap > summary { display: inline-flex; cursor: pointer; list-style: none; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border); font-weight: 700; font-size: 14px; color: var(--key-700, #0b6e57); background: #fff; }
+.nrc-wrap > summary::-webkit-details-marker { display: none; }
+.nrc-wrap[open] > summary { margin-bottom: 12px; }
+@media print { .nrc-wrap, .ipc { display: none !important; } }
+/* 1/2 MD 도입 검토 (결론 다음, AI가 쓴 글 아님) */
+.rp-md { padding: 18px 20px 6px; border: 1px solid #cfeee2; border-radius: 16px; background: #f7fcfa; }
+.rp-md .rp-sec__title { display: flex; align-items: center; gap: 8px; }
+.rp-md__tag { padding: 2px 9px; border-radius: 999px; background: #fff; border: 1px solid #cfeee2; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.rp-md__one { margin: 16px 0 14px; padding-top: 14px; border-top: 1px dashed #cfeee2; display: grid; gap: 10px; }
+.rp-md__one:first-of-type { border-top: 0; padding-top: 0; }
+.rp-md__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rp-md__btns { margin-left: auto; display: flex; gap: 6px; }
+.rp-md__lead { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.55; }
+.rp-md__kpis { margin-top: 4px; }
+@media print { .rp-md__btns { display: none !important; } .rp-md { break-inside: auto; } .rp-md__one { break-inside: avoid; } }

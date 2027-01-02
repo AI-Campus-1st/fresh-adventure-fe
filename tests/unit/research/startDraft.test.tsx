@@ -18,6 +18,15 @@ describe('startDraft', () => {
     expect(calls).toEqual([['/research', { mode: 'draft', question: '봄에 들여올 과일' }]]);
   });
 
+  it('sends the items on screen with the question (1/2: 후보 비교에서 "이를 바탕으로 리포트")', async () => {
+    const calls: [string, unknown][] = [];
+    await startDraft('이를 바탕으로 리포트 만들어줘', async (path, body) => {
+      calls.push([path, body]);
+      return { data: { research_id: 'd2', state: 'queued' }, meta: { as_of: null, sources: [], notes: [] } };
+    }, ['V02', 'F03']);
+    expect(calls).toEqual([['/research', { mode: 'draft', question: '이를 바탕으로 리포트 만들어줘', item_ids: ['V02', 'F03'] }]]);
+  });
+
   it('rejects when the post fails', async () => {
     await expect(
       startDraft('q', async () => {

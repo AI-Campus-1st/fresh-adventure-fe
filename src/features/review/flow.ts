@@ -248,6 +248,17 @@ export interface SupplierRow {
   price_gap?: number | null;
   stale?: boolean;
 }
+
+/**
+ * 공급사 목록 순서 (1/2 혜인, 12/31 멘토 피드백 '싼 가격부터' · 팀 구두 협의): 등록 단가 낮은 순, 단가 없는 곳은 맨 아래,
+ * 같으면 서버 순서(최근 등록순) 그대로. ② 공급사 찾기와 상품 인텔리전스가 같이 써요. 추천 순위가 아니에요.
+ */
+export function byPrice<T extends { unit_price: number | null }>(rows: readonly T[]): T[] {
+  return rows.slice().sort((a, b) => {
+    if (a.unit_price === null || b.unit_price === null) return a.unit_price === null ? (b.unit_price === null ? 0 : 1) : -1;
+    return a.unit_price - b.unit_price;
+  });
+}
 export interface SupplierList {
   base_unit: 'kg' | 'count';
   max_price: number | null;
@@ -317,3 +328,7 @@ export async function openMail(itemId: string, supplierName: string, subject: st
 
 /** 견적 요청 글에서 단가·부가세·배송비 포함 여부와 함께 묻는 것(기획안 §4.9, fe #94 선진 리뷰 12/31). 우리 가격(목표 원가·행사가)은 먼저 알리지 않아요. */
 export const ASK_TERMS = '품종 · 원산지 · MOQ · 등급·크기 · 수확일과 출고일 · 유통기한 · 포장 단위 · 견적 유효 기간';
+
+/** 단가 모르는 곳에 보내는 기본 견적 요청 문구. 목표 원가는 넣지 않아요(기획안 4-9). 1/2 혜인: ②의 상자 대신 ③ 비교표의 단가 모름 열에서 보내요. */
+export const basicAsk = (name: string, itemName: string, qty: string, u: string) =>
+  `${name} · ${itemName} 견적을 부탁드립니다. 초도 물량 ${qty}입니다. 1${u} 단가와 부가세·배송비 포함 여부, ${ASK_TERMS}도 함께 알려 주세요.`;

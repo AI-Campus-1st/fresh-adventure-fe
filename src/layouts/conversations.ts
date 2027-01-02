@@ -21,6 +21,8 @@ export interface ConvEntry {
   state: ReportSummary['state'];
   /** The row this one was revised from with memos (`↳ 리포트 k에서 수정`); null for the first question's row. */
   revisedFrom: string | null;
+  /** 1/2 혜인: 목록 제목을 '품목 리포트'로 (질문 글 대신). */
+  itemIds: string[];
 }
 
 export interface Conversation {
@@ -93,6 +95,7 @@ export function groupConversations(rows: readonly ReportSummary[]): Conversation
         createdAt: r.created_at,
         state: r.state,
         revisedFrom: from,
+        itemIds: r.item_ids ?? [],
       };
     });
     // Point `revisedFrom` at the row name (a hidden draft is its report's row).
@@ -135,4 +138,14 @@ export function rowTag(data: { notes?: string[]; result: { candidates: { item_na
   const names = data.result.candidates.map((c) => c.item_name_ko);
   if (names.length === 0) return '후보 없음';
   return `${names.slice(0, 2).join('·')}${names.length > 2 ? ` 외 ${names.length - 2}` : ''} 후보`;
+}
+
+/** 1/2 혜인: 대화 제목 — 품목이 있으면 '미나리·참외 리포트'(질문 글만으로는 무슨 리포트인지 몰라서), 없으면 질문 그대로.
+ *  기록 › 리포트 목록과 대화 화면이 같은 제목을 써요. */
+export function convTitle(c: Conversation, nameOf: (id: string) => string): { title: string; byItems: boolean } {
+  const ids = c.entries.find((e) => (e.itemIds ?? []).length)?.itemIds ?? [];
+  if (!ids.length) return { title: c.title, byItems: false };
+  const newest = c.entries[0];
+  const kind = newest?.name.startsWith('AI 해석') ? 'AI 해석' : newest?.name.startsWith('답변') ? '답변' : '리포트';
+  return { title: `${ids.map(nameOf).join('·')} ${kind}`, byItems: true };
 }

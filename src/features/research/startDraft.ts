@@ -11,8 +11,10 @@ export type Post = (path: string, body: unknown) => Promise<unknown>;
 export const MAX_QUESTION = 500;
 
 /** POST /v1/research in draft mode; resolves with the new draft's research_id. */
-export async function startDraft(question: string, post: Post = apiPost): Promise<string> {
-  const body: ResearchRequest = { mode: 'draft', question: question.trim() };
+export async function startDraft(question: string, post: Post = apiPost, itemIds: string[] = []): Promise<string> {
+  // 1/2 혜인: 후보 비교·상품 인텔리전스에서 '이를 바탕으로 리포트 만들어줘'라고 하면 보고 있던 품목을 같이 보내요.
+  // 안 보내면 be가 품목을 몰라 '자료 부족'으로 끝나고 리포트가 안 만들어졌어요.
+  const body: ResearchRequest = { mode: 'draft', question: question.trim(), ...(itemIds.length ? { item_ids: itemIds } : {}) };
   const res = (await post('/research', body)) as ResearchStartResponse;
   return res.data.research_id;
 }

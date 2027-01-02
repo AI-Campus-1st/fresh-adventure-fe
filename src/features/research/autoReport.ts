@@ -28,7 +28,8 @@ export function reportFor(draftId: string, get: Get = apiGet, post: Post = apiPo
   if (running) return running;
   const p = (async () => {
     const list = (await get('/reports?limit=100')) as ReportListResponse;
-    const made = list.data.items.find((r) => r.mode === 'report' && r.parent_research_id === draftId);
+    // 실패한 리포트(AI 시간 초과 등)는 건너뛰고 새로 만들어요 (1/2).
+    const made = list.data.items.find((r) => r.mode === 'report' && r.parent_research_id === draftId && r.state !== 'failed');
     const id = made
       ? made.research_id
       : ((await post('/research', { mode: 'report', parent_research_id: draftId } satisfies ResearchRequest)) as ResearchStartResponse).data
@@ -43,4 +44,21 @@ export function reportFor(draftId: string, get: Get = apiGet, post: Post = apiPo
   pending.set(draftId, p);
   p.catch(() => pending.delete(draftId));
   return p;
+}
+
+/** 실패한 리포트의 '다시 만들기' (1/2): 기억해 둔 주소를 지우고 같은 초안에서 리포트를 새로 만들어요. */
+export async function retryReport(draftId: string, post: Post = apiPost): Promise<string> {
+  try {
+    sessionStorage.removeItem(KEY(draftId));
+  } catch {
+    /* ignore */
+  }
+  pending.delete(draftId);
+  const id = ((await post('/research', { mode: 'report', parent_research_id: draftId } satisfies ResearchRequest)) as ResearchStartResponse).data.research_id;
+  try {
+    sessionStorage.setItem(KEY(draftId), id);
+  } catch {
+    /* ignore */
+  }
+  return id;
 }

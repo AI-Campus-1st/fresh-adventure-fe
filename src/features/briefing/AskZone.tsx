@@ -25,8 +25,11 @@ export function AskZone({ chipsLabel, questions, onSend, busy = false, error = n
 
   const canSend = Boolean(onSend) && !busy && draft.trim().length > 0;
   const d = describe && draft.trim() ? describe(draft.trim()) : null;
+  // 12/31 사이드 패널: 대화창처럼 보내면 칸을 비워요.
   const send = () => {
-    if (canSend) onSend?.(draft.trim());
+    if (!canSend) return;
+    onSend?.(draft.trim());
+    setDraft('');
   };
 
   const place = (q: string) => setDraft(q);

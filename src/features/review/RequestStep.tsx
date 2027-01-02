@@ -1,9 +1,11 @@
 // ④ 요청·견적 받기 (캔버스 시안 Step2b). 요청한 곳과 받은 견적을 카드로 모아요. 견적이 오면 ③ 비교의 그 칸 단가가
 // 견적으로 바뀌어요. 목표 원가와 차이는 공급사마다 POST /v1/simulations로 받아요(서버 값).
 // 12/31 혜인: 회신 글을 붙여 넣으면 브라우저 안에서 규칙으로 읽어 칸을 미리 채워요(parseQuote, LLM·서버 전송 없음). MD가 확인하고 저장해요.
+import { NextBar } from './StepBar';
 import { useEffect, useState } from 'react';
 import { toHash } from '../../app/router';
-import { SHIP_EXTRA_NOTE, shipExtra, useFlow, useSims, type Quote } from './flow';
+import { SHIP_EXTRA_NOTE, shipExtra, useFlow, usePlan, useSims, type Quote } from './flow';
+import { MIN_QUOTES_TO_ADOPT } from './RecordStep';
 import { unitWord, won } from './labels';
 import { Baseline, type FlowProps } from './SuppliersStep';
 import { PARSE_LABEL, parseQuote, type ParsedKey } from './parseQuote';
@@ -29,7 +31,7 @@ const FIELDS: Array<[keyof Quote, string]> = [
 ];
 const BLANK = { id: '', price: '', terms: '', moq: '', grade: '', ship: '', shelf: '', pack: '', promoShare: '', via: '메일', on: '' };
 
-export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProps) {
+export function RequestStep({ itemId, steps, draft, promo, target }: FlowProps) {
   const [flow, change] = useFlow(itemId);
   const [form, setForm] = useState<typeof BLANK | null>(null);
   const [paste, setPaste] = useState('');
@@ -65,6 +67,8 @@ export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId]);
   const u = unitWord(itemId === 'F02' ? 'count' : 'kg');
+  const { plan } = usePlan(itemId, draft, promo, target);
+  const maxBuy = plan?.regular?.max_purchase_price ?? null;
   const requested = flow.picks.filter((p) => flow.requested.includes(p.id));
   const got = requested.filter((p) => flow.quotes[p.id]);
   const waiting = requested.filter((p) => !flow.quotes[p.id]);
@@ -87,7 +91,8 @@ export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProp
   return (
     <>
       <div className="ts-head">
-        <h1>{itemName} 요청·견적 받기</h1>
+        {/* 1/2 혜인: 품목 이름은 화면 제목 '[품목 ⌄] 도입 검토'로 옮기고 단계 제목 줄은 뺐어요. 단계 이름은 단계 표시에 있어요. */}
+        {steps}
       </div>
       <Baseline itemId={itemId} draft={draft} promo={promo} target={target} />
 
@@ -112,9 +117,9 @@ export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProp
         </div>
         {requested.length === 0 ? (
           <div className="fl-empty">
-            <p>아직 요청한 곳이 없어요. ③ 비교표에서 메일로 요청하고 [요청 보냄]을 체크하면 여기 모여요.</p>
+            <p>아직 요청한 곳이 없어요. 매입 조건 비교표에서 메일로 요청하고 [요청 보냄]을 체크하면 여기 모여요.</p>
             <a className="btn primary" href={toHash('review', itemId, 'compare')}>
-              ③ 비교표로 가기
+              비교표로 가기
             </a>
             <span className="fl-empty__or">요청 없이 받은 견적이 있으면 {addBtn(false)}</span>
           </div>
@@ -194,6 +199,15 @@ export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProp
           }}
         >
           <h2>견적 넣기</h2>
+          <QuoteAdvice
+            maxBuy={maxBuy}
+            target={target}
+            u={u}
+            price={form.price ? Number(form.price.replace(/[^\d.]/g, '')) : null}
+            listed={flow.picks.find((p) => p.id === form.id)?.source === 'listed' ? (flow.picks.find((p) => p.id === form.id)?.price ?? null) : null}
+            extraShip={shipExtra(form.terms)}
+            quotes={Object.keys(flow.quotes).filter((k) => k !== form.id).length + (form.price && form.id ? 1 : 0)}
+          />
           <div className="fl-paste">
             <label>
               회신 글 붙여 넣기 (선택)
@@ -267,21 +281,67 @@ export function RequestStep({ itemId, itemName, draft, promo, target }: FlowProp
         </form>
       ) : null}
       <div className="sim-foot rv-foot">
-        <p>견적이 하나 올 때마다 ③ 표가 다시 계산돼요(단가 자리가 견적으로 바뀌어요). 판촉비 분담 답도 ③의 '판촉비 분담' 줄에 들어가요.</p>
-        <p>견적을 넣으면 받은 날·경로와 ①의 기준이 함께 남아요.</p>
-        <p>기다리는 곳이 있어도 ⑤로 갈 수 있어요.</p>
+        <p>견적이 하나 올 때마다 비교표가 다시 계산돼요(단가 자리가 견적으로 바뀌어요). 판촉비 분담 답도 비교표의 '판촉비 분담' 줄에 들어가요.</p>
+        <p>견적을 넣으면 받은 날·경로와 목표 원가 기준이 함께 남아요.</p>
       </div>
 
-      <div className="sim-next">
-        {got.length > 0 && (
-          <a className="btn" href={toHash('review', itemId, 'compare')}>
-            견적 반영해서 ③ 다시 비교
-          </a>
-        )}
-        <a className="btn primary" href={toHash('review', itemId, 'record')}>
-          ⑤ 결정·기록으로 →
-        </a>
-      </div>
+      <NextBar
+        itemId={itemId}
+        back={{ step: 'compare', label: got.length > 0 ? '견적 반영해서 다시 비교' : '매입 조건 비교' }}
+        status={waiting.length > 0 ? `기다리는 곳 ${waiting.length}곳 · 기다리지 않고 넘어가도 돼요` : got.length > 0 ? `받은 견적 ${got.length}곳` : null}
+        next={{ step: 'record', label: '결정·기록' }}
+      />
     </>
+  );
+}
+
+/**
+ * 견적 넣기 전·넣는 중 한 줄 검토 의견 (1/2 혜인, 12/31 멘토 8 '견적 입력 전 간단한 검토 의견').
+ * 규칙으로 만든 문장이에요(AI 아님). 새 숫자를 계산하지 않고 목표 원가·등록 단가와 높고 낮음만 견줘요.
+ */
+export interface AdviceIn {
+  maxBuy: number | null;
+  target: string;
+  u: string;
+  price: number | null;
+  listed: number | null;
+  extraShip: boolean;
+  quotes: number;
+}
+export type AdviceLine = { tone: 'ok' | 'warn' | 'info'; text: string };
+/** ④ 검토 의견 문장들 (규칙, AI 아님). 테스트에서 씀. */
+export function quoteAdviceLines({ maxBuy, target, u, price, listed, extraShip, quotes }: AdviceIn): AdviceLine[] {
+  const lines: AdviceLine[] = [];
+  if (maxBuy != null) {
+    if (price == null || !Number.isFinite(price) || price <= 0)
+      lines.push({ tone: 'info', text: `목표 원가는 ${won(maxBuy)}/${u}예요. 견적 단가가 이보다 낮아야 목표 마진 ${target || '-'}%를 넘어요.` });
+    else if (price <= maxBuy) lines.push({ tone: 'ok', text: `이 단가는 목표 원가 ${won(maxBuy)}/${u} 이하예요. 목표 마진 안에 들어요.` });
+    else lines.push({ tone: 'warn', text: `이 단가는 목표 원가 ${won(maxBuy)}/${u}보다 높아요. 이대로면 목표 마진에 못 미쳐요. 단가나 물량 조건을 다시 물어보세요.` });
+  } else {
+    lines.push({ tone: 'info', text: '① 목표 원가를 먼저 잡으면 견적이 목표 안에 드는지 바로 알려 드려요.' });
+  }
+  if (price != null && listed != null && price > listed)
+    lines.push({ tone: 'warn', text: `온라인도매시장 등록 단가 ${won(listed)}보다 높은 견적이에요. 같은 규격인지 확인해 보세요.` });
+  if (extraShip) lines.push({ tone: 'warn', text: '배송비가 별도라 마진 계산에 안 들어가요. 배송비를 따로 물어보세요.' });
+  lines.push({
+    tone: quotes >= MIN_QUOTES_TO_ADOPT ? 'ok' : 'info',
+    text:
+      quotes >= MIN_QUOTES_TO_ADOPT
+        ? `이 견적까지 ${quotes}곳이에요. ⑤에서 비교해 도입(결재 요청)으로 올릴 수 있어요.`
+        : `도입(결재 요청)은 실제 견적 ${MIN_QUOTES_TO_ADOPT}곳 이상을 비교해야 올릴 수 있어요. 지금 ${quotes}곳이에요.`,
+  });
+  return lines;
+}
+
+function QuoteAdvice(props: AdviceIn) {
+  const lines = quoteAdviceLines(props);
+  return (
+    <ul className="quote-advice" aria-label="견적 검토 의견">
+      {lines.map((l) => (
+        <li key={l.text} className={`quote-advice__${l.tone}`}>
+          {l.text}
+        </li>
+      ))}
+    </ul>
   );
 }

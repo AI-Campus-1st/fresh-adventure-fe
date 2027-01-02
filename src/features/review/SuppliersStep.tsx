@@ -1,12 +1,15 @@
 // ② 공급사 찾기 (캔버스 시안 Suppliers). ①의 목표 원가를 기준선으로 온라인도매시장 판매자 목록을 보고, MD가
-// [이 등록 단가로 비교]를 눌러 ③으로 가져가요. 순서는 최근 등록순만(가격순 없음), 업체를 평가하지 않아요.
+// [이 등록 단가로 비교]를 눌러 ③으로 가져가요. 순서는 등록 단가 낮은 순(12/31 멘토 피드백 '싼 가격부터', 1/2 팀 구두 협의),
+// 단가가 같으면 서버 순서(최근 등록순), 단가 없는 곳은 맨 아래. 업체를 평가하지 않아요.
 // 목록은 be #43 모양의 목업 응답이에요. 목표 원가와 차이·지역·MOQ·30일 넘음은 be #43에 없어 목업이 붙여요.
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { NextBar } from './StepBar';
 import { toHash } from '../../app/router';
-import { addPick, ASK_TERMS, listedDay, MAX_PICKS, useFlow, usePlan, useSims, useSuppliers, type Pick } from './flow';
+import { addPick, byPrice, listedDay, MAX_PICKS, useFlow, usePlan, useSims, useSuppliers, type Pick } from './flow';
 import { goLogin, useLogin } from '../auth/login';
 import { num, unitWord, won } from './labels';
 import { josa } from '../briefing/format';
+import { InfoTitle } from '../../components/common/InfoTitle';
 import type { Draft } from './useSimulation';
 
 export interface FlowProps {
@@ -15,6 +18,10 @@ export interface FlowProps {
   draft: Draft;
   promo: string;
   target: string;
+  /** 제목 안 품목 고르기 (1/1 혜인). */
+  picker?: ReactNode;
+  /** 단계 표시: 제목 바로 아래에 둬요 (1/1 혜인). */
+  steps?: ReactNode;
 }
 
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${num(Math.abs(v))}원`;
@@ -31,7 +38,7 @@ export function Baseline({ itemId, draft, promo, target }: Omit<FlowProps, 'item
       <h2 className="rv-sec__title">
         내가 정한 기준
         <a className="rv-sec__link" href={toHash('review', itemId, 'target')}>
-          ①에서 바꾸기
+          목표 원가에서 바꾸기
         </a>
       </h2>
       <div className="sim-kpis rv-kpis">
@@ -54,7 +61,7 @@ export function Baseline({ itemId, draft, promo, target }: Omit<FlowProps, 'item
   );
 }
 
-export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowProps) {
+export function SuppliersStep({ itemId, itemName, steps, draft, promo, target }: FlowProps) {
   const { plan } = usePlan(itemId, draft, promo, target);
   const max = plan?.regular?.max_purchase_price ?? null;
   const list = useSuppliers(itemId, max);
@@ -64,9 +71,7 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
   const loggedIn = useLogin() && !list?.data.locked;
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: '', type: '', price: '' });
-  const [copied, setCopied] = useState<string | null>(null);
   const u = unitWord(list?.data.base_unit ?? 'kg');
-  const qty = draft.quantity.value ? `${num(Number(draft.quantity.value))}${u}` : '초도 물량';
 
   const own = flow.picks.filter((p) => p.source === 'own');
   const { sims: ownSims } = useSims(
@@ -82,31 +87,49 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
     change((f) => ({ ...f, picks: picked(p.id, p.name) ? f.picks.filter((x) => !same(x, p.id, p.name)) : addPick(f.picks, p) }));
   const full = flow.picks.length >= MAX_PICKS;
 
-  const rows = (list?.data.suppliers ?? []).filter((r) => !onlyWithin || r.within);
+  // 1/2 혜인: 등록 단가 낮은 순(구두 협의, flow.ts byPrice).
+  const rows = byPrice((list?.data.suppliers ?? []).filter((r) => !onlyWithin || r.within));
   // 실제 목록(be #43)에는 MOQ·30일 넘음이 없어요: 값이 있을 때만 칸과 안내를 둬요(fe #96 민지 3번, 예시 모드에는 있어요).
   const hasMoq = rows.some((r) => r.moq);
   const hasStale = rows.some((r) => r.stale);
   const known = flow.picks.filter((p) => p.price !== null);
   const unknown = flow.picks.filter((p) => p.price === null);
-  const ask = (name: string) =>
-    `${name} · ${itemName} 견적을 부탁드립니다. 초도 물량 ${qty}입니다. 1${u} 단가와 부가세·배송비 포함 여부, ${ASK_TERMS}도 함께 알려 주세요.`; // 12/31: 목표 원가는 요청서에 넣지 않아요(기획안 4-9)
 
   return (
     <>
       <div className="ts-head">
-        <h1>{itemName} 공급사 찾기</h1>
-        <p>①의 목표 원가와 견줘 공급사 목록을 봐요. 비교할 곳은 직접 골라요. 가격을 아는 곳은 견적을 기다리지 않고 바로 ③에서 비교해요.</p>
+        {/* 1/2 혜인: 품목 이름은 화면 제목 '[품목 ⌄] 도입 검토'로 옮기고 단계 제목 줄은 뺐어요. 단계 이름은 단계 표시에 있어요. */}
+        {steps}
+        <p>목표 원가와 견줘 공급사 목록을 봐요. 비교할 곳은 직접 골라요. 가격을 아는 곳은 견적을 기다리지 않고 바로 매입 조건 비교로 넘어가요.</p>
       </div>
       <Baseline itemId={itemId} draft={draft} promo={promo} target={target} />
 
       <section className="fl-box">
         <div className="fl-row">
-          <h2>온라인도매시장에 {itemName}{josa(itemName, '을', '를')} 올린 공급사</h2>
+          {/* 1/2 혜인: 표 아래 안내 문장(서버 notes·판매 희망가 안내)은 화면에서 빼고 ⓘ 안으로. 안내 뜻은 fe #94 그대로 */}
+          <InfoTitle
+            as="h2"
+            title={`온라인도매시장에 ${itemName}${josa(itemName, '을', '를')} 올린 공급사`}
+            label="목록 읽는 법 보기"
+            info={
+              <>
+                등록 단가는 공급사가 올린 <b>판매 희망가</b>예요. 실제 거래가나 견적이 아니라서, 목표 원가보다 높아도 협상 여지가 있고 낮아도 그
+                값에 산다는 뜻은 아니에요. 순서는 등록 단가 낮은 순이고 <b>추천 순위가 아니에요</b>. ✓는 [이 등록 단가로 비교]를 누른 곳이에요(자동으로
+                넣지 않아요).{hasStale ? ' 30일 넘은 등록은 흐리게 보여요.' : ''}
+                {list?.notes.map((n) => (
+                  <span key={n}>
+                    <br />
+                    {n}
+                  </span>
+                ))}
+              </>
+            }
+          />
           <div className="fl-tools">
             <label>
               <input type="checkbox" checked={onlyWithin} onChange={(e) => setOnlyWithin(e.target.checked)} /> 목표 원가 이하만
             </label>
-            <span>최근 등록순</span>
+            <span>등록 단가 낮은 순</span>
           </div>
         </div>
         {!loggedIn && (
@@ -219,15 +242,6 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
             </tbody>
           </table>
         </div>
-        {list?.notes.map((n) => (
-          <p key={n} className="ts-muted">
-            {n}
-          </p>
-        ))}
-        <p className="ts-muted">
-          등록 단가는 공급사가 올린 <b>판매 희망가</b>예요. 실제 거래가나 견적이 아니라서, 목표 원가보다 높아도 협상 여지가 있고 낮아도 그 값에 산다는 뜻은
-          아니에요. 순서는 최근 등록순이고 <b>추천 순위가 아니에요</b>. ✓는 [이 등록 단가로 비교]를 누른 곳이에요 (자동으로 넣지 않아요).{hasStale ? ' 30일 넘은 등록은 흐리게 보여요.' : ''}
-        </p>
         {adding ? (
           <form
             className="fl-add"
@@ -256,65 +270,18 @@ export function SuppliersStep({ itemId, itemName, draft, promo, target }: FlowPr
         ) : (
           <div className="fl-row fl-row--start">
             <button type="button" className="fl-dash" disabled={full} title={full ? `최대 ${MAX_PICKS}곳까지 비교해요` : undefined} onClick={() => setAdding(true)}>
-              + 거래하던 공급사 직접 추가
+              + 공급사 직접 추가
             </button>
-            <span className="ts-muted">기존 거래처를 넣을 때 지난 단가를 알면 적어 두고 비교에 넣어요. 모르면 비워 두고 견적 요청서부터 보내요.</span>
           </div>
         )}
       </section>
 
-      <div className="fl-two">
-        <section className="fl-box fl-box--green">
-          <div className="fl-row">
-            <h2>가격을 아는 {known.length}곳 · 바로 비교</h2>
-            <span className="fl-tag">기다리지 않아요</span>
-          </div>
-          <p className="ts-muted">
-            {known.length
-              ? `${known.map((p) => `${p.name}(${p.source === 'listed' ? '등록 단가' : '직접 입력'})`).join(' · ')}. ③에서 목표 원가와 견줘 보고, 차이에 맞춘 공급사별 견적 요청서를 써요.`
-              : '목록에서 [이 등록 단가로 비교]를 누르거나 지난 단가를 넣은 거래처를 추가하면 여기에 모여요.'}
-          </p>
-          <a className="btn primary fl-self" href={toHash('review', itemId, 'compare')}>
-            ③ 먼저 비교해 보기 →
-          </a>
-        </section>
-        <section className="fl-box">
-          <div className="fl-row">
-            <h2>단가 모르는 {unknown.length}곳 · 견적 요청서 먼저</h2>
-          </div>
-          {unknown.length === 0 && <p className="ts-muted">단가를 모르는 곳을 고르면 기본 견적 요청서가 여기 나와요.</p>}
-          {unknown.map((p) => (
-            <div key={p.id} className="fl-letter">
-              <p>{ask(p.name)}</p>
-              <div className="fl-btns">
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(ask(p.name));
-                    setCopied(p.id);
-                  }}
-                >
-                  {copied === p.id ? '복사했어요' : '문구 복사'}
-                </button>
-                <a
-                  className="btn primary"
-                  href={toHash('review', itemId, 'request')}
-                  onClick={() => change((f) => ({ ...f, requested: f.requested.includes(p.id) ? f.requested : [...f.requested, p.id] }))}
-                >
-                  요청 보냄으로 표시 → ④
-                </a>
-              </div>
-            </div>
-          ))}
-        </section>
-      </div>
-
-      <div className="sim-next">
-        <a className="btn" href={toHash('review', itemId, 'target')}>
-          ← ① 목표 원가
-        </a>
-      </div>
+      <NextBar
+        itemId={itemId}
+        back={{ step: 'target', label: '목표 원가' }}
+        status={known.length || unknown.length ? `바로 비교 ${known.length}곳 · 견적 요청 ${unknown.length}곳` : '비교할 공급사를 골라 주세요.'}
+        next={{ step: 'compare', label: '매입 조건 비교' }}
+      />
     </>
   );
 }

@@ -7,10 +7,12 @@ export interface Turn {
   q: string;
   a: string;
   where: string;
+  /** 'divider': '여기부터 ○○를 새로 봐요' 구분선 (12/31, 끊긴 질문에서 새로 보기). */
+  kind?: 'divider';
 }
 const KEY = 'fa.ask.log';
 const EVT = 'fa-ask-log';
-const MAX = 8;
+const MAX = 20;
 
 export function loadLog(): Turn[] {
   try {
@@ -30,7 +32,9 @@ function save(list: Turn[]) {
 }
 export function pushTurn(t: Turn) {
   const list = loadLog();
-  if (list[list.length - 1]?.id === t.id) return;
+  // 같은 질문의 답이 바뀌면(도입 검토 '바꿀까요?' → '바꿨어요') 마지막 것을 새 답으로 바꿔 둬요.
+  const last = list[list.length - 1];
+  if (last?.id === t.id && last.a === t.a) return;
   save([...list.filter((x) => x.id !== t.id), t]);
 }
 export const clearLog = () => save([]);
@@ -50,5 +54,9 @@ export function whereNow(): string {
   const h = typeof location === 'undefined' ? '' : location.hash;
   if (h.startsWith('#/intel')) return '상품 인텔리전스';
   if (h.startsWith('#/compare')) return '후보 비교';
-  return 'AI 소싱';
+  if (h.startsWith('#/report') || h.startsWith('#/history') || h.startsWith('#/favorites') || h.startsWith('#/chat')) return '리포트';
+  if (h.startsWith('#/reviews')) return '도입 검토 기록';
+  if (h.startsWith('#/review')) return '도입 검토';
+  if (h.startsWith('#/inbox')) return '받은 견적함';
+  return '이번 주 브리핑';
 }
